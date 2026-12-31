@@ -52,7 +52,9 @@ export function normalizeMarketTechnicalFields(raw: Raw): { raw: Raw; warnings: 
     set("tipo_protecao", types[resistance]);
     if (resistance && !types[resistance]) warnings.push(`Resistência não reconhecida: ${resistance}`);
   }
-  const hidden = typeof fields["ocultavel?"] === "string" ? key(fields["ocultavel?"]) : "";
+  // A coluna aparece com e sem "?" conforme a tabela (as Kamori vêm sem).
+  const concealable = fields["ocultavel?"] ?? fields.ocultavel;
+  const hidden = typeof concealable === "string" ? key(concealable) : "";
   if (["sim","nao","parcial"].includes(hidden)) set("ocultavel", hidden, next);
   if (raw.categoria === "arma" && typeof fields.dano === "string") {
     const damage = key(fields.dano).replace(/\s*\/\s*|\s+ou\s+/g, "/");
@@ -97,7 +99,7 @@ export function normalizeMarketTechnicalFields(raw: Raw): { raw: Raw; warnings: 
     set("maos", integer(declared("Mãos")));
     const sections = Array.isArray(notion.secao) ? notion.secao as string[] : [];
     const family = sections.map(key).find(v => /^(armas brancas|armas de disparo|armas de fogo|armas de energia)$/.test(v));
-    const skills: Record<string,string> = { "armas brancas": "luta", "armas de disparo": "precisao", "armas de fogo": "balistica", "armas de energia": "balistica" };
+    const skills: Record<string,string> = { "armas brancas": "luta", "armas de disparo": "pontaria", "armas de fogo": "pontaria", "armas de energia": "pontaria" };
     if (family) set("pericia_teste", skills[family]);
     const size = sections.map(key).find(v => /armas (leves|medias|pesadas)/.test(v));
     if (size) set("slots_runa_max", size.includes("leves") ? 1 : size.includes("medias") ? 2 : 3);
@@ -109,7 +111,7 @@ export function normalizeMarketTechnicalFields(raw: Raw): { raw: Raw; warnings: 
     const included=/\((\d+\s+(?:flechas simples|virotes)) inclus[oa]s?\)/i.exec(description)?.[1];
     if (included) set("inclui_na_compra", included);
     const modes = typeof fields.dano === "string" ? fields.dano.split(";").map(part => /Corpo\s*\+\s*(\d+d\d+)\s+perfurante\s*\((arremesso|corpo a corpo)\)/i.exec(part)) : [];
-    if (modes.length === 2 && modes.every(Boolean)) set("modos_ataque", modes.map(m => ({ id: m![2] === "arremesso" ? "arremesso" : "corpo_a_corpo", dado_dano: m![1], tipo_dano: "fisico", subtipo_dano: "perfurante", soma_atributo: "corpo", pericia_teste: m![2] === "arremesso" ? "precisao" : "luta" })));
+    if (modes.length === 2 && modes.every(Boolean)) set("modos_ataque", modes.map(m => ({ id: m![2] === "arremesso" ? "arremesso" : "corpo_a_corpo", dado_dano: m![1], tipo_dano: "fisico", subtipo_dano: "perfurante", soma_atributo: "corpo", pericia_teste: m![2] === "arremesso" ? "pontaria" : "luta" })));
     const ammo = declared("Munição") ?? declared("Cargas");
     const capacity = integer(fields.municao ?? fields.cargas) ?? (ammo ? Number(/^(\d+)/.exec(ammo)?.[1]) : undefined);
     const text = key(ammo ?? "");
@@ -117,6 +119,7 @@ export function normalizeMarketTechnicalFields(raw: Raw): { raw: Raw; warnings: 
     if (family === "armas de energia") compatible = "celula_energia";
     else if (/virote/.test(text)) compatible = "virotes";
     else if (/flecha/.test(text)) compatible = "flecha_simples";
+    else if (/automatica/.test(text)) compatible = "mun_automatica";
     else if (/pistola/.test(text)) compatible = "mun_pistola";
     else if (/escopeta/.test(text)) compatible = "mun_escopeta";
     else if (/precisao/.test(text)) compatible = "mun_precisao";

@@ -38,6 +38,6 @@ export function reduzirPerdaPvDaClasse(personagem: Character, perda: number, dec
       },
     },
     perda: novaPerda,
-    efeito: { id, nome, autor: personagem.nome, detalhe: `−${perda - novaPerda} PV de perda · ${antes - estado.resource} Ímpetos gastos` },
+    efeito: { id, nome, autor: personagem.nome, detalhe: `−${perda - novaPerda} PV de perda · ${antes - estado.resource === 1 ? "1 Ímpeto gasto" : `${antes - estado.resource} Ímpetos gastos`}` },
   };
 }

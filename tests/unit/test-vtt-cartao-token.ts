@@ -33,12 +33,16 @@ const condition: ActiveCondition = {
   ativa: true,
 };
 const added = applyConsoleMutation(initial, { type: "condition_add", condition }, context);
-assert.equal(added.character.condicoes_ativas?.at(-1)?.id, condition.id);
-const removed = applyConsoleMutation(added.character, { type: "condition_remove", conditionId: condition.id, nowIso: "2026-08-25T12:01:00.000Z" }, context);
+// Condição da Biblioteca segue a regra do narrador, que cria o próprio id.
+const aplicada = added.character.condicoes_ativas?.at(-1);
+assert.equal(aplicada?.conditionId, condition.conditionId);
+assert.equal(aplicada?.ativa, true);
+const removed = applyConsoleMutation(added.character, { type: "condition_remove", conditionId: aplicada!.id, nowIso: "2026-08-25T12:01:00.000Z" }, context);
 assert.equal(removed.character.condicoes_ativas?.at(-1)?.ativa, false);
 
 const vttClient = readFileSync("src/features/vtt/VttClient.tsx", "utf8");
-const cartao = readFileSync("src/features/vtt/shell/CartaoTokenHover.tsx", "utf8");
+const cartao = readFileSync("src/features/vtt/combate/CartaoDeRecursos.tsx", "utf8");
+const mesa = readFileSync("src/features/vtt/combate/MesaDeCombate.tsx", "utf8");
 const vitals = readFileSync("src/features/ficha/console/panels/VitalsRow.tsx", "utf8");
 const identity = readFileSync("src/features/ficha/console/panels/IdentityAside.tsx", "utf8");
 const conditions = readFileSync("src/features/ficha/console/panels/PinsAndConditions.tsx", "utf8");
@@ -51,32 +55,21 @@ assert.match(identity, /export function PointResourceControls/);
 assert.match(identity, /<PointResourceControls/);
 assert.match(conditions, /export function ConditionsControls/);
 assert.match(conditions, /<ConditionsControls/);
-// O CARTÃO DE HOVER substituiu o HUD de token selecionado. O que este
-// arquivo cobre não mudou de natureza — a projeção de servidor e a
-// matemática de recurso continuam as mesmas —, mas a tela que as
-// consome, sim.
-assert.match(cartao, /ResourceValueCard/, "O valor editável tem que ser o MESMO componente da ficha — é o que garante a regra de \"-5\" sem uma segunda implementação.");
-assert.match(vttClient, /readSelectedTokenHudAction/, "A leitura continua sendo a projeção autorizada do servidor — feita pelo mapa, no hover, pra o cartão já abrir com os recursos.");
-assert.match(cartao, /mutateSelectedTokenHudAction/, "A escrita continua passando pela action, nunca direto na tabela.");
-assert.doesNotMatch(cartao, /PointResourceControls|ConditionsControls/, "PA, reações e condições saíram do mapa de propósito: elas vivem na ficha.");
-
-assert.match(vttClient, /<CartaoTokenHover/, "A mesa monta o cartão de hover.");
+// O CANTO mostra o token clicado, dentro e fora do combate; o balão em
+// cima do token saiu.
+assert.match(cartao, /readSelectedTokenHudAction/, "A leitura é a projeção autorizada do servidor.");
+assert.match(cartao, /mutateSelectedTokenHudAction/, "A escrita passa pela action, nunca direto na tabela.");
+assert.match(cartao, /corpo \? \(Object\.keys\(corpo\.cond\)/, "As condições do canto são as mesmas do mapa.");
+assert.doesNotMatch(vttClient, /CartaoTokenHover/, "O balão em cima do token não volta.");
+assert.match(mesa, /const canto = p\.noCanto \?\? /, "Em combate, o token clicado vem antes de quem age.");
 // A MONTAGEM (`<SelectedTokenHud`), não a palavra: a mesa continua
-// chamando `readSelectedTokenHudAction` e tipando com
-// `SelectedTokenHudData` — o pipeline de dados do HUD sobreviveu ao
-// componente, e é ele que alimenta o cartão.
+// tipando com `SelectedTokenHudData` — o pipeline de dados do HUD
+// sobreviveu ao componente, e é ele que alimenta o cartão.
 // O delimitador no fim importa: `useState<SelectedTokenHudData>` casa
 // com `<SelectedTokenHud` e não é montagem nenhuma.
 assert.doesNotMatch(vttClient, /<SelectedTokenHud[\s/>]/, "O HUD antigo não pode voltar a ser montado.");
-assert.match(vttClient, /onAtivarCartaoToken=\{aoAtivarCartaoToken\}/, "Clique normal preserva a abertura do cartão de status.");
-// NUNCA meio cartão: o de "só o nome" é o estado de quem não tem
-// permissão nenhuma, então mostrá-lo enquanto a leitura está em voo
-// diria a quem TEM permissão que ela não tem. Sem dados, o gesto fica
-// esperando em vez de abrir.
-assert.match(vttClient, /aguardandoCartaoRef/, "Gesto sem dados espera, não abre um cartão incompleto.");
-assert.match(vttClient, /\{cartaoHover && dadosCartao && \(/, "A montagem exige os dados.");
-assert.match(cartao, /dados: SelectedTokenHudData;/, "E o tipo do componente proíbe montar sem eles — a regra vira tipo, não convenção.");
-assert.match(vttClient, /fecharCartaoToken/, "O cartão por clique tem fechamento explícito, não depende de hover.");
+// Na Luz, o clique num token com foco abre os ajustes do foco; em todo o resto, o canto.
+assert.match(vttClient, /onAtivarCartaoToken=\{\(id\) => \{[^}]*\}[^}]*else setTokenNoCanto\(id\);/, "O clique mostra o token no canto.");
 
 // ABRIR FICHA no menu contextual do token — a porta que o HUD tinha
 // ("Ficha", ao lado de desfazer/refazer) e que precisava de um lugar

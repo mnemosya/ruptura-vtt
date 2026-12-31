@@ -211,7 +211,7 @@ checar("8. Bloqueio: modificar_margem em magia é rejeitado", validarEfeitoParaP
 // 9. Talento: modificar_margem serializa exatamente no formato real que
 //    getMarginPromotions já lê (tipo "promocao_margem", família "margem").
 // ---------------------------------------------------------------------
-const margemTalento = efeitoBase({ tipo: "modificar_margem", gatilho: "manualmente", campos: { operacao: "promover", faixaOrigem: "falha_limitada", faixaDestino: "sucesso_limitado", contexto: "ataque", pericias: ["balistica"], tags: [], contextoTexto: "ataque com pistola", confirmacaoManual: true } });
+const margemTalento = efeitoBase({ tipo: "modificar_margem", gatilho: "manualmente", campos: { operacao: "promover", faixaOrigem: "falha_limitada", faixaDestino: "sucesso_limitado", contexto: "ataque", pericias: ["pontaria"], tags: [], contextoTexto: "ataque com pistola", confirmacaoManual: true } });
 const draftTalento = {
   id: "draft-3", content_type: "talent", slug: "zz_talento_composto", version: 1,
   payload: {
@@ -228,7 +228,7 @@ const corpoTalento = serializarRascunhoParaPublicacao(draftTalento);
 const efeitoMargemSerializado = corpoTalento.niveis[0].payload_automacao.efeitos.find((e) => e.tipo === "promocao_margem");
 checar(
   "9. Talento: modificar_margem serializa como promocao_margem/família margem no formato real de getMarginPromotions",
-  efeitoMargemSerializado?.familia === "margem" && Array.isArray(efeitoMargemSerializado?.pericias) && efeitoMargemSerializado.pericias.includes("balistica") && efeitoMargemSerializado.de === "falha_limitada" && efeitoMargemSerializado.para === "sucesso_limitado",
+  efeitoMargemSerializado?.familia === "margem" && Array.isArray(efeitoMargemSerializado?.pericias) && efeitoMargemSerializado.pericias.includes("pontaria") && efeitoMargemSerializado.de === "falha_limitada" && efeitoMargemSerializado.para === "sucesso_limitado",
 );
 
 // ---------------------------------------------------------------------

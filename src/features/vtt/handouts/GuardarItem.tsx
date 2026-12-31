@@ -7,7 +7,8 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Backpack, Check } from "lucide-react";
+import { Check } from "lucide-react";
+import { MochilaIcon } from "@/features/ficha/console/tabs";
 import { guardarItemDoHandout, itemDoHandoutNaMesa, type ItemDoHandoutNaMesa } from "@/lib/campaign/handoutItemActions";
 
 export function GuardarItem({ campaignId, entryId }: { campaignId: string; entryId: string }) {
@@ -39,12 +40,12 @@ export function GuardarItem({ campaignId, entryId }: { campaignId: string; entry
         <div className="gi-linha">
           <span className="gi-ok"><Check size={15} strokeWidth={2} aria-hidden="true" /></span>
           <span className="gi-txt">Na mochila de {dono.nome}.</span>
-          {dono.meu ? <button type="button" className="u gi-desfazer" disabled={ocupado} onClick={() => void agir(dono.id, true)}>Desfazer</button> : null}
+          {dono.meu ? <button type="button" className="botao botao--neutro botao--p" disabled={ocupado} onClick={() => void agir(dono.id, true)}>Desfazer</button> : null}
         </div>
       ) : estado.personagens.map((p) => (
         <div key={p.id} className="gi-linha">
-          <button type="button" className="u prim ch6" disabled={ocupado} data-testid="handout-item-guardar-botao" onClick={() => void agir(p.id, false)}>
-            <Backpack size={14} strokeWidth={2} aria-hidden="true" />{varios ? `Guardar na mochila de ${p.nome}` : "Guardar na mochila"}
+          <button type="button" className="botao botao--laranja botao--tonal" disabled={ocupado} data-testid="handout-item-guardar-botao" onClick={() => void agir(p.id, false)}>
+            <MochilaIcon size={18} aria-hidden="true" />{varios ? `Guardar na mochila de ${p.nome}` : "Guardar na mochila"}
           </button>
         </div>
       ))}

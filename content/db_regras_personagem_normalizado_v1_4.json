@@ -52,10 +52,10 @@
     "pericias": [
       "arcanismo",
       "artes",
-      "balistica",
       "biologia",
       "carisma",
       "engenharia",
+      "finesse",
       "furtividade",
       "influencia",
       "intimidacao",
@@ -64,7 +64,7 @@
       "medicina",
       "mobilidade",
       "percepcao",
-      "precisao",
+      "pontaria",
       "psicologia",
       "reflexos",
       "robotica",
@@ -290,13 +290,13 @@
       "valor_maximo": 5,
       "maximo_criacao": 3,
       "pericias_primarias": [
-        "balistica",
+        "finesse",
         "furtividade",
         "luta",
-        "vigor",
         "mobilidade",
-        "precisao",
-        "reflexos"
+        "pontaria",
+        "reflexos",
+        "vigor"
       ],
       "pericias_alternativas": [
         {
@@ -367,7 +367,7 @@
       ],
       "pericias_alternativas": [
         {
-          "pericia": "balistica",
+          "pericia": "pontaria",
           "contexto": "quando conhecimento sobre armas, trajetória, munição ou mecanismo for mais relevante do que prática física"
         },
         {
@@ -547,42 +547,6 @@
       "updated_at": "2026-09-27"
     },
     {
-      "id": "balistica",
-      "nome": "Balística",
-      "atributos": [
-        "corpo",
-        "mente"
-      ],
-      "descricao_curta": "Domínio de armas de disparo: postura, recuo, trajetória, armas e munições.",
-      "descricao_longa": "Balística representa o domínio de armas de disparo, desde pistolas compactas até armamentos pesados. A perícia abrange postura, controle de recuo, cálculo de trajetória e conhecimento sobre armas e munições.\nEm jogo, Balística é usada para realizar ataques à distância, identificar calibres e modificações ou reconstruir disparos a partir de projéteis, impactos e trajetórias.",
-      "tags": [
-        "arma_de_fogo",
-        "arma_energetica",
-        "combate",
-        "distancia",
-        "ofensiva",
-        "pericia"
-      ],
-      "slug": "balistica",
-      "categoria": "pericia",
-      "categoria_label": "Perícia",
-      "atributo_primario": "corpo",
-      "atributos_alternativos": [
-        {
-          "atributo": "mente",
-          "contexto": "uso contextual conforme ficção e foco da ação"
-        }
-      ],
-      "valor_minimo": 0,
-      "valor_maximo": 5,
-      "maximo_criacao": 3,
-      "aparece_na_criacao": true,
-      "status": "published",
-      "versao": "1.2.0",
-      "created_at": "2026-06-24",
-      "updated_at": "2026-09-27"
-    },
-    {
       "id": "biologia",
       "nome": "Biologia",
       "atributos": [
@@ -658,6 +622,35 @@
       "categoria": "pericia",
       "categoria_label": "Perícia",
       "atributo_primario": "mente",
+      "atributos_alternativos": [],
+      "valor_minimo": 0,
+      "valor_maximo": 5,
+      "maximo_criacao": 3,
+      "aparece_na_criacao": true,
+      "status": "published",
+      "versao": "1.2.0",
+      "created_at": "2026-06-24",
+      "updated_at": "2026-09-27"
+    },
+    {
+      "id": "finesse",
+      "nome": "Finesse",
+      "atributos": [
+        "corpo"
+      ],
+      "descricao_curta": "Furtar, manipular objetos discretamente, abrir fechaduras e desarmar mecanismos de segurança.",
+      "descricao_longa": "Finesse representa a habilidade de manipular objetos com precisão e sutileza. A perícia envolve coordenação motora fina, agilidade das mãos e controle minucioso dos movimentos.\nEm jogo, Finesse permite furtar, ocultar, plantar ou substituir objetos discretamente, realizar truques de prestidigitação, manipular mecanismos delicados, desarmar armadilhas mecânicas e utilizar um Kit de Lockpicking para abrir fechaduras. Também é usada para executar manobras de precisão ao conduzir um veículo.",
+      "tags": [
+        "coordenacao",
+        "furto",
+        "mecanismos",
+        "pericia",
+        "sutileza"
+      ],
+      "slug": "finesse",
+      "categoria": "pericia",
+      "categoria_label": "Perícia",
+      "atributo_primario": "corpo",
       "atributos_alternativos": [],
       "valor_minimo": 0,
       "valor_maximo": 5,
@@ -922,27 +915,34 @@
       "updated_at": "2026-09-27"
     },
     {
-      "id": "precisao",
-      "nome": "Precisão",
+      "id": "pontaria",
+      "nome": "Pontaria",
       "atributos": [
-        "corpo"
+        "corpo",
+        "mente"
       ],
-      "descricao_curta": "Movimentos calculados e exatos: disparo, arremesso e mecanismos sensíveis.",
-      "descricao_longa": "Precisão representa a capacidade de executar movimentos calculados com firmeza e exatidão. A perícia envolve coordenação entre olhos e mãos, alinhamento e controle minucioso.\nEm jogo, Precisão é usada para atacar à distância com armas de disparo ou arremesso, manipular mecanismos sensíveis e utilizar um Kit de Lockpicking contra fechaduras mecânicas. Também serve de base para magias Cinéticas e Energéticas que exigem direcionamento preciso.",
+      "descricao_curta": "Atacar à distância, arremessar objetos e analisar armamentos, munições e trajetórias.",
+      "descricao_longa": "Pontaria representa o domínio de armas à distância e a capacidade de atingir alvos com precisão. A perícia envolve postura, controle de recuo, cálculo de trajetórias e conhecimento sobre armas e munições.\nEm jogo, Pontaria é usada para realizar ataques à distância com armas de fogo, de energia, de disparo ou de arremesso. Também permite arremessar objetos, identificar calibres e modificações em armamentos ou reconstruir disparos a partir de projéteis, impactos e trajetórias.",
       "tags": [
+        "arma_de_fogo",
+        "arma_energetica",
         "arremesso",
-        "cinetica",
-        "coordenacao",
-        "energetica",
+        "combate",
+        "distancia",
         "mira",
         "ofensiva",
         "pericia"
       ],
-      "slug": "precisao",
+      "slug": "pontaria",
       "categoria": "pericia",
       "categoria_label": "Perícia",
       "atributo_primario": "corpo",
-      "atributos_alternativos": [],
+      "atributos_alternativos": [
+        {
+          "atributo": "mente",
+          "contexto": "uso contextual conforme ficção e foco da ação"
+        }
+      ],
       "valor_minimo": 0,
       "valor_maximo": 5,
       "maximo_criacao": 3,

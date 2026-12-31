@@ -71,7 +71,7 @@ export function EstadoErro({
       <AlertTriangle size={14} aria-hidden="true" />
       <span className="rv-pn-estado-texto">{mensagem}</span>
       {onTentarDeNovo && (
-        <button type="button" className="rv-pn-retry" onClick={onTentarDeNovo}>
+        <button type="button" className="botao botao--neutro botao--ghost botao--p rv-pn-retry" onClick={onTentarDeNovo}>
           Tentar de novo
         </button>
       )}

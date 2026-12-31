@@ -29,6 +29,8 @@ export interface PaginaArquivo {
   parent_id: string | null;
   /** Página de personagem de jogador (senão, PN). */
   pj: boolean;
+  /** Ficha ligada à página: só o narrador recebe. */
+  fichaId: string | null;
   /** Texto puro, para a busca. */
   corpo: string;
   novo: boolean;
@@ -58,6 +60,7 @@ export async function arquivoDoJogador(campaignId: string): Promise<Resultado<Pa
         // A de fora que o jogador não lê: a de dentro sobe para a raiz.
         parent_id: r.parent_id && ids.has(r.parent_id) ? r.parent_id : null,
         pj: !!r.character_id && pj.has(r.character_id),
+        fichaId: a.role === "narrator" ? r.character_id : null,
         corpo: r.corpo ?? "",
         novo: !lidas.has(r.id),
         mudou: lidas.has(r.id) && (lidas.get(r.id) ?? 0) < r.versao,

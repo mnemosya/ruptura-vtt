@@ -9,7 +9,7 @@
    Organizador (.og) traz os botões dele. */
 :where(.bd button:not(.og *)) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .bd .mono { font-family: var(--font-mono), monospace; font-variant-numeric: tabular-nums; }
-.bd-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 14px 15px; overflow-y: auto; }
+.bd-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 14px 5px 14px 15px; overflow-y: auto; scrollbar-gutter: stable; }
 
 /* ── Faixa ─────────────────────────────────────────────────────────── */
 .bd-faixa { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 14px; background: linear-gradient(160deg, rgba(0, 212, 255, .1), rgba(12, 21, 38, .6)); box-shadow: inset 0 0 0 1px var(--bd-fio2); }
@@ -107,9 +107,6 @@
 .bd-cab .bd-sec { flex: 1; min-width: 0; }
 .bd-cab .bd-sec span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Nova anotação: cria a entrada e abre a página dela no editor. */
-.bd .bd-novo-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 40px; font: 700 10.5px var(--font-mono), monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--bd-cy); box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .3); transition: background .15s, box-shadow .15s; }
-.bd .bd-novo-btn:hover { background: rgba(0, 212, 255, .08); box-shadow: inset 0 0 0 1px var(--bd-cy); }
-.bd-novo-btn + .bd-ent { margin-top: 0; }
 .bd-ses { display: flex; align-items: center; gap: 10px; margin-top: 2px; font: 600 10px var(--font-mono), monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--bd-faint); }
 .bd-ses i { flex: 1; height: 1px; background: var(--bd-fio); }
 .bd-ent { position: relative; margin-top: -6px; }
@@ -125,7 +122,7 @@
 .bd-ent-meta { font-size: 12px; color: #6b80a3; }
 
 /* Página da entrada: o editor do Organizador dentro do painel. */
-.bd-pag { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 18px 28px; }
+.bd-pag { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 18px 8px 28px 34px; }
 .bd-pag .og { all: unset; display: block; }
 .bd-pag-meta { margin-bottom: 6px; font: 600 10px var(--font-mono), monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--bd-faint); }
 .bd-pag-tit { all: unset; display: block; box-sizing: border-box; width: 100%; margin-bottom: 14px; font: 800 22px/1.15 var(--font-oxanium), sans-serif; letter-spacing: .02em; color: var(--bd-gelo); white-space: pre-wrap; overflow-wrap: anywhere; resize: none; }
@@ -154,3 +151,13 @@
    da esquerda para a direita, numa linha só. */
 .bd-pag .og-ed-imagem-tam { top: calc(100% + 6px); left: 0; right: auto; z-index: 5; }
 .bd-pag .og-ed-imagem-tam button { white-space: nowrap; }
+/* A margem à esquerda é da alça, com folga até a borda. Só ela, sem o + (o / faz o mesmo). */
+.bd-pag .og-ed-alca { padding-right: 2px; }
+.bd-pag .og-ed-alca button { width: 16px; }
+.bd-pag .og-ed-alca button:first-child { display: none; }
+
+/* Quem lê a entrada: o grupo ou só quem escreveu. */
+.bd-quem-le { display: inline-flex; margin: 2px 0 10px; box-shadow: inset 0 0 0 1px #1a3a4b; }
+.bd-quem-le button { all: unset; box-sizing: border-box; height: 26px; padding: 0 12px; color: #8fb0c2; font: 600 12px / 26px var(--font-corpo), sans-serif; cursor: pointer; transition: background 120ms, color 120ms; }
+.bd-quem-le button:hover, .bd-quem-le button[aria-pressed="true"] { background: rgba(0, 212, 255, .12); box-shadow: inset 0 0 0 1px #00d4ff; color: #eaf6ff; }
+.bd .botao + .bd-ent { margin-top: 0; }

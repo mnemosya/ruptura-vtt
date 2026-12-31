@@ -203,6 +203,12 @@ export function BarraAlvo({
   );
 }
 
+/** Sem acento, o botão é neutro. "Cancelar" (acento neutro) só tem contorno. */
+const APARENCIA: Record<Acento | "nenhum", string> = {
+  nenhum: "botao--neutro", neutro: "botao--neutro botao--outline", cy: "botao--tonal", am: "botao--laranja botao--tonal",
+  perigo: "botao--vermelho botao--outline", ok: "pn-btn--acento botao--tonal", magenta: "pn-btn--acento botao--tonal", mana: "pn-btn--acento botao--ghost",
+};
+
 /**
  * Botão técnico. `primario` ocupa a largura útil (é a ação principal do
  * card, como `APLICAR DANO`); os demais são compactos.
@@ -210,7 +216,7 @@ export function BarraAlvo({
 export function BotaoTecnico({
   children,
   onClick,
-  acento = "cy",
+  acento,
   primario,
   ocupado,
   desabilitado,
@@ -236,10 +242,8 @@ export function BotaoTecnico({
   return (
     <button
       type={tipo}
-      className="pn-btn"
+      className={`botao botao--p pn-btn ${APARENCIA[acento ?? "nenhum"]}${primario ? " botao--tonal botao--largo" : ""}`}
       data-acento={acento}
-      data-primario={primario ? "true" : undefined}
-      data-ocupado={ocupado ? "true" : undefined}
       onClick={onClick}
       disabled={desabilitado || ocupado}
       title={titulo}

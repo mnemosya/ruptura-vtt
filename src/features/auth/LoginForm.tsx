@@ -7,26 +7,20 @@
  * pela rota real /login (redireciona para /mesas), pela rota dev
  * /dev/login e pelo fluxo de convite por e-mail (`lockedEmail`). O que
  * mudou nesta versão foi só a INTERFACE — a lógica de auth é a mesma:
- * `signInWithPassword` / `signUpWithPassword` (Server Actions com a anon
- * key server-side, sessão em cookie httpOnly) e
- * `activatePendingEmailInvites` logo após entrar.
+ * `POST /api/auth/login` e `/api/auth/cadastro` (anon key server-side,
+ * sessão em cookie httpOnly, convites por e-mail ativados na mesma ida).
  *
  * O protótipo do Figma Make tinha três mocks aqui, todos resolvidos:
  *   - "ENTRADA RÁPIDA", que pulava a autenticação: removido;
- *   - submit com `setTimeout` fingindo sucesso: agora chama as Server
- *     Actions reais e mostra o erro real do Supabase;
+ *   - submit com `setTimeout` fingindo sucesso: agora chama as rotas
+ *     reais e mostra o erro real do Supabase;
  *   - "RECUPERAR SENHA" sem ação: agora chama `requestPasswordReset`.
  */
 
 import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { preload } from "react-dom";
-import {
-  signInWithPassword,
-  signUpWithPassword,
-  requestPasswordReset,
-} from "@/lib/auth/actions";
-import { activatePendingEmailInvites } from "@/lib/table/storage";
+import { requestPasswordReset, type AuthActionResult } from "@/lib/auth/actions";
 import {
   AlertCircle,
   Eye,
@@ -40,6 +34,7 @@ import { MarcaEntrada } from "@/components/ui/MarcaEntrada";
 import { CompendioAcesso } from "@/features/compendio/CompendioAcesso";
 import { useBotaoSinal } from "@/features/auth/botaoSinal";
 import { AuthParticles } from "@/features/auth/AuthParticles";
+import { VERSAO_ATUAL_COMPENDIO } from "@/lib/compendio/tipos";
 
 type AuthMode = "login" | "register";
 
@@ -230,8 +225,12 @@ function AuthCursor({ mundoRef }: { mundoRef: React.RefObject<HTMLDivElement | n
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const onMove = (e: MouseEvent) => {
+      // Primeiro movimento: o anel nasce no ponteiro, não vem do canto da tela.
+      if (ring.current.x <= -300) ring.current = { x: e.clientX, y: e.clientY };
       mouse.current = { x: e.clientX, y: e.clientY };
       if (dotRef.current) dotRef.current.style.transform = `translate(${e.clientX - 3}px, ${e.clientY - 3}px)`;
+      // Só agora o cursor do sistema pode sumir (ver cursor.css).
+      document.documentElement.dataset.cursorHud = "ativo";
       const target = e.target as HTMLElement | null;
       const hoverable = target?.closest?.("button, a, input, [role='tab'], label");
       if (hoverable && !hovering.current) {
@@ -282,6 +281,7 @@ function AuthCursor({ mundoRef }: { mundoRef: React.RefObject<HTMLDivElement | n
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
       cancelAnimationFrame(raf.current);
+      delete document.documentElement.dataset.cursorHud;
     };
   }, [mundoRef]);
 
@@ -377,8 +377,8 @@ export function AuthMoldura({
         <div>ALT: 1609m // SETOR: VOSEK-07</div>
       </div>
       <div className="rv-coord rv-coord-br" aria-hidden="true">
-        <div>RUPTURA VTT ENGINE v0.0.1</div>
-        <div>SYS.RUPTURA v1.2 // NÓ: <span className="rv-val--amber">AUTH-01</span></div>
+        <div>RUPTURA VTT ENGINE v{process.env.NEXT_PUBLIC_APP_VERSION}</div>
+        <div>SYS.RUPTURA v{VERSAO_ATUAL_COMPENDIO} // NÓ: <span className="rv-val--amber">AUTH-01</span></div>
       </div>
       <CompendioAcesso />
 
@@ -432,6 +432,24 @@ export function AuthMoldura({
  * a próxima rota carrega rápido. Com "reduzir movimento", vai direto.
  */
 const SAIDA_DE_CENA_MS = 2050;
+
+/**
+ * Login e cadastro vão por rota de API, não por Server Action: a action
+ * que grava cookie fazia a `/login` renderizar de novo e redirecionar
+ * sozinha para `/mesas`, antes da saída de cena (ver `lib/auth/entrada.ts`).
+ */
+async function pedirEntrada(rota: "login" | "cadastro", corpo: Record<string, string>): Promise<AuthActionResult> {
+  try {
+    const resposta = await fetch(`/api/auth/${rota}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
+    return (await resposta.json()) as AuthActionResult;
+  } catch {
+    return { ok: false, error: "Sem conexão com o servidor. Tente de novo." };
+  }
+}
 
 function sairDeCena(destino: string) {
   const calmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -531,7 +549,7 @@ export function LoginForm({
     setBusy(true);
 
     if (isLogin) {
-      const res = await signInWithPassword(email, password);
+      const res = await pedirEntrada("login", { email, password });
       if (!res.ok) {
         setBusy(false);
         setFeedback({ kind: "error", message: res.error ?? "Erro desconhecido no login." });
@@ -539,7 +557,6 @@ export function LoginForm({
         setAvisoSeq((n) => n + 1);
         return;
       }
-      await activatePendingEmailInvites().catch(() => []);
       setFeedback({ kind: "success", message: "Autenticação bem-sucedida. Iniciando sessão na malha…" });
       // Carga completa em vez de router.push + refresh: a navegação do
       // cliente, disparada junto com o refresh logo após gravar os cookies
@@ -549,7 +566,7 @@ export function LoginForm({
       return;
     }
 
-    const res = await signUpWithPassword(email, password, name);
+    const res = await pedirEntrada("cadastro", { email, password, name });
     if (!res.ok) {
       setBusy(false);
       setFeedback({ kind: "error", message: res.error ?? "Erro desconhecido no cadastro." });
@@ -562,7 +579,6 @@ export function LoginForm({
       setFeedback({ kind: "needsConfirmation", email: email.trim() });
       return;
     }
-    await activatePendingEmailInvites().catch(() => []);
     setFeedback({ kind: "success", message: "Conta criada. Iniciando sessão na malha…" });
     sairDeCena(redirectTo);
   }

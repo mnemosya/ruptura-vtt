@@ -2575,7 +2575,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -2640,7 +2640,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -2700,7 +2700,7 @@
         "duracao": {
           "texto": "1 rodada"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -2760,7 +2760,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -2879,7 +2879,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -2939,7 +2939,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3058,7 +3058,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3118,7 +3118,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3178,7 +3178,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3238,7 +3238,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3298,7 +3298,7 @@
         "duracao": {
           "texto": "3 rodadas"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3358,7 +3358,7 @@
         "duracao": {
           "texto": "1 rodada"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3418,7 +3418,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3538,7 +3538,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3598,7 +3598,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3718,7 +3718,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3778,7 +3778,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3838,7 +3838,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3898,7 +3898,7 @@
         "duracao": {
           "texto": "3 rodadas"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -3958,7 +3958,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -4018,7 +4018,7 @@
         "duracao": {
           "texto": "3 rodadas"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -4078,7 +4078,7 @@
         "duracao": {
           "texto": "3 rodadas"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -4138,7 +4138,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 5"
+        "pre_requisito": "Pontaria 5"
       },
       "payload_automacao": {
         "efeitos": [
@@ -4198,7 +4198,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 5"
+        "pre_requisito": "Pontaria 5"
       },
       "payload_automacao": {
         "efeitos": [
@@ -4258,7 +4258,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 5"
+        "pre_requisito": "Pontaria 5"
       },
       "payload_automacao": {
         "efeitos": [
@@ -6657,7 +6657,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -6777,7 +6777,7 @@
         "duracao": {
           "texto": "1 rodada"
         },
-        "pre_requisito": "Precisão 1"
+        "pre_requisito": "Pontaria 1"
       },
       "payload_automacao": {
         "efeitos": [
@@ -6837,7 +6837,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 1"
+        "pre_requisito": "Pontaria 1"
       },
       "payload_automacao": {
         "efeitos": [
@@ -6936,7 +6936,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 1"
+        "pre_requisito": "Pontaria 1"
       },
       "payload_automacao": {
         "efeitos": [
@@ -6996,7 +6996,7 @@
         "duracao": {
           "texto": "1 rodada"
         },
-        "pre_requisito": "Precisão 1"
+        "pre_requisito": "Pontaria 1"
       },
       "payload_automacao": {
         "efeitos": [
@@ -7115,7 +7115,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -7235,7 +7235,7 @@
         "duracao": {
           "texto": "24 horas"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -7295,7 +7295,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -7355,7 +7355,7 @@
         "duracao": {
           "texto": "10 minutos"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -7595,7 +7595,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -7655,7 +7655,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -7775,7 +7775,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -7835,7 +7835,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -7955,7 +7955,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -8015,7 +8015,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -8075,7 +8075,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -8135,7 +8135,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -8195,7 +8195,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -8254,7 +8254,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -8434,7 +8434,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -8494,7 +8494,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -8554,7 +8554,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -8614,7 +8614,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -8674,7 +8674,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 4"
+        "pre_requisito": "Pontaria 4"
       },
       "payload_automacao": {
         "efeitos": [
@@ -9633,7 +9633,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -9753,7 +9753,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 2"
+        "pre_requisito": "Pontaria 2"
       },
       "payload_automacao": {
         "efeitos": [
@@ -9993,7 +9993,7 @@
         "duracao": {
           "texto": "1 minuto"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [
@@ -10173,7 +10173,7 @@
         "duracao": {
           "texto": "Instantâneo"
         },
-        "pre_requisito": "Precisão 3"
+        "pre_requisito": "Pontaria 3"
       },
       "payload_automacao": {
         "efeitos": [

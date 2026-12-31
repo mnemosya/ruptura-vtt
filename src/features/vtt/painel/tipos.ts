@@ -16,7 +16,7 @@ export type AbaId = "chat" | "personagens" | "bando" | "compendio" | "imagens" |
  * (`janelas/participantes/JanelaParticipantes.tsx`). Preferência antiga
  * salva em "participantes" cai no padrão via `ehAbaId`.
  */
-export const ABAS_ORDEM: readonly AbaId[] = ["chat", "personagens", "bando", "compendio", "imagens", "arquivo"];
+export const ABAS_ORDEM: readonly AbaId[] = ["chat", "personagens", "bando", "arquivo", "imagens", "compendio"];
 
 export const ROTULO_ABA: Record<AbaId, string> = {
   chat: "Chat Log",

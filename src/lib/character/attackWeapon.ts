@@ -12,6 +12,9 @@
 import type { Character } from "./types";
 import type { ItemContent } from "./inventory";
 import type { CombatActionContent } from "./actionConsole";
+import { itemDisplayName } from "./itemDisplayName";
+import { danoDosDisparos } from "./rajada";
+import { periciaAtual } from "./periciasRenomeadas";
 
 export interface AttackWeaponCandidate {
   /** id da instância de inventário, ou null para "Ataque desarmado". */
@@ -30,7 +33,7 @@ export function getAttackWeaponCandidates(
   for (const inst of empunhadas) {
     const modelo = itemsModelo.find((m) => m.slug === inst.itemSlug);
     if (!modelo || modelo.categoria !== "arma") continue;
-    candidatos.push({ instanceId: inst.id, nome: inst.itemNome || modelo.nome, itemSlug: inst.itemSlug });
+    candidatos.push({ instanceId: inst.id, nome: inst.itemNome ? itemDisplayName(inst, modelo) : modelo.nome, itemSlug: inst.itemSlug });
   }
   candidatos.push({ instanceId: null, nome: "Ataque desarmado", itemSlug: null });
   return candidatos;
@@ -60,13 +63,15 @@ function findModoDesarmado(action: CombatActionContent): Record<string, unknown>
 /**
  * Resolve perícia/atributo/dano para o ataque. `weaponItem` null = desarmado.
  * Fallbacks (só quando o modelo não declara pericia_teste): corpo_a_corpo -> luta,
- * arremesso_disparo -> precisao, fogo -> balistica.
+ * arremesso_disparo e fogo -> pontaria.
  */
 export function resolveAttackDetails(
   character: Pick<Character, "atributos">,
   action: CombatActionContent,
   weaponItem: ItemContent | null,
   modeId?: string,
+  /** Rajada: soma o dano base de cada disparo antes do Corpo. */
+  rajada?: { disparos: number; bonusPorDisparo: number },
 ): AttackResolution {
   if (!weaponItem) {
     const desarmado = findModoDesarmado(action);
@@ -90,19 +95,19 @@ export function resolveAttackDetails(
   }
 
   const mode = weaponItem.modosAtaque?.find(m => m.id === modeId) ?? weaponItem.modosAtaque?.[0];
-  // Patch 1.1.0: corpo a corpo soma Corpo no dano (mesma regra do painel de ataque da mesa).
-  const comCorpo = (f: string | null) => (f && ataqueCorpoACorpo(weaponItem, modeId) ? somarCorpoNoDano(f, character.atributos.corpo ?? 0) : f);
-  if (mode) return {skill: mode.pericia_teste, attribute:mode.soma_atributo, danoBase:comCorpo(mode.dado_dano),tipoDano:mode.tipo_dano,subtipoDano:mode.subtipo_dano,danoEstruturado:true};
+  const comCorpo = (base: string | null) => {
+    const f = base && rajada ? danoDosDisparos(base, rajada.disparos, rajada.bonusPorDisparo) : base;
+    return f && somaCorpoNoDano(weaponItem, modeId) ? somarCorpoNoDano(f, character.atributos.corpo ?? 0) : f;
+  };
+  if (mode) return {skill: periciaAtual(mode.pericia_teste), attribute:mode.soma_atributo, danoBase:comCorpo(mode.dado_dano),tipoDano:mode.tipo_dano,subtipoDano:mode.subtipo_dano,danoEstruturado:true};
 
   const skill =
-    weaponItem.periciaAtaque ??
+    periciaAtual(weaponItem.periciaAtaque) ??
     ((weaponItem.subtipo === "corpo_a_corpo" || weaponItem.subtipo === "ARMAS BRANCAS")
       ? "luta"
-      : (weaponItem.subtipo === "arremesso_disparo" || weaponItem.subtipo === "ARMAS DE DISPARO")
-        ? "precisao"
-        : ["fogo", "energia", "ARMAS DE FOGO", "ARMAS DE ENERGIA"].includes(weaponItem.subtipo ?? "")
-          ? "balistica"
-          : null);
+      : ["arremesso_disparo", "ARMAS DE DISPARO", "fogo", "energia", "ARMAS DE FOGO", "ARMAS DE ENERGIA"].includes(weaponItem.subtipo ?? "")
+        ? "pontaria"
+        : null);
   const attribute = weaponItem.atributoAtaque ?? ((weaponItem.subtipo === "corpo_a_corpo" || weaponItem.subtipo === "ARMAS BRANCAS") ? "corpo" : null);
   return {
     skill,
@@ -114,7 +119,17 @@ export function resolveAttackDetails(
   };
 }
 
-/** Ataque corpo a corpo? (modo escolhido, ou o subtipo da arma sem modos). Patch 1.1.0: corpo a corpo soma Corpo no dano. */
+/** Corpo entra no dano? Corpo a corpo, arcos e armas arremessadas; bestas, fogo e energia não (cap. 23). */
+export function somaCorpoNoDano(
+  modelo: { subtipo?: string | null; atributoAtaque?: string | null; modosAtaque?: { id: string; soma_atributo?: string }[] } | null | undefined,
+  modoId?: string | null,
+): boolean {
+  if (!modelo) return false;
+  const modo = modelo.modosAtaque?.find((m) => m.id === modoId) ?? modelo.modosAtaque?.[0];
+  return (modo ? modo.soma_atributo : modelo.atributoAtaque) === "corpo" || ataqueCorpoACorpo(modelo, modoId);
+}
+
+/** Ataque corpo a corpo? (modo escolhido, ou o subtipo da arma sem modos). */
 export function ataqueCorpoACorpo(
   modelo: { subtipo?: string | null; modosAtaque?: { id: string }[] } | null | undefined,
   modoId?: string | null,

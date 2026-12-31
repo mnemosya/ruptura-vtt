@@ -53,15 +53,34 @@ export function lerCenaVista(campaignId: string): string | null {
 export function gravarCenaVista(campaignId: string, sceneId: string): void {
   try {
     window.localStorage.setItem(chaveCenaVista(campaignId), sceneId);
+    gravarCookieCena(`${campaignId}.${sceneId}`, 60 * 60 * 24 * 30);
   } catch {
     /* sem memória a mesa continua abrindo — na cena apresentada */
   }
+}
+
+/**
+ * A mesma lembrança num cookie, para o SERVIDOR começar a ler a cena
+ * junto com a página. Só a última mesa: um cookie por campanha viajaria
+ * em todo pedido. O `localStorage` continua sendo a memória de verdade.
+ */
+export const COOKIE_CENA_VISTA = "ruptura_cena_vista";
+
+function gravarCookieCena(valor: string, segundos: number): void {
+  document.cookie = `${COOKIE_CENA_VISTA}=${valor}; path=/mesas; max-age=${segundos}; samesite=lax`;
+}
+
+/** O id guardado no cookie, se for desta campanha. */
+export function cenaDoCookie(valor: string | undefined, campaignId: string): string | null {
+  const [campanha, cena] = (valor ?? "").split(".");
+  return campanha === campaignId && /^[0-9a-f-]{36}$/i.test(cena ?? "") ? cena : null;
 }
 
 /** Esquece a cena lembrada (ela sumiu, ou o servidor recusou). */
 export function esquecerCenaVista(campaignId: string): void {
   try {
     window.localStorage.removeItem(chaveCenaVista(campaignId));
+    gravarCookieCena("", 0);
   } catch {
     /* idem */
   }

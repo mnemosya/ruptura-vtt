@@ -47,6 +47,7 @@ import { getCampaign, listLogsForViewer, listCampaignRoster, type CampaignRoster
 import { reloadControlledCharacterIds } from "@/lib/campaign/sessionActions";
 import { setBrowserSupabaseRealtimeAuth } from "@/lib/supabase/browserClient";
 import { refreshAccessToken } from "@/lib/auth/actions";
+import { decodificarExpiracaoJwt } from "@/lib/auth/jwt";
 import { useCampaignSessionRealtime, useCampaignPresence } from "@/lib/realtime/useCampaignRealtime";
 import type { RealtimeStatus } from "@/lib/realtime/tableRealtime";
 import type { Campaign, TableLogEntry } from "@/lib/table";
@@ -173,8 +174,7 @@ export interface CampaignSessionValue {
 /**
  * O contexto é EXPORTADO só para a galeria de estilos (`/dev/estilos`),
  * que monta as abas do painel com uma sessão fabricada em vez de abrir
- * uma campanha de verdade. Mesma ideia do `dadosFixos` do
- * `CartaoTokenHover`: a mesa real nunca usa isto, e quem consome a
+ * uma campanha de verdade: a mesa real nunca usa isto, e quem consome a
  * sessão continua fazendo por `useCampaignSession`.
  */
 export const CampaignSessionContext = createContext<CampaignSessionValue | null>(null);
@@ -204,19 +204,6 @@ const MARGEM_RENOVACAO_MS = 60_000;
 const MIN_ESPERA_RENOVACAO_MS = 5_000;
 /** Espera antes de tentar de novo depois de uma falha transitória. */
 const RETENTATIVA_RENOVACAO_MS = 30_000;
-
-/** `exp` (ms desde epoch) de um JWT, ou `null` se ilegível. Nunca lança — token malformado só desativa o timer de expiração, não quebra a página. */
-function decodificarExpiracaoJwt(token: string): number | null {
-  try {
-    const payloadBase64Url = token.split(".")[1];
-    if (!payloadBase64Url) return null;
-    const payloadBase64 = payloadBase64Url.replace(/-/g, "+").replace(/_/g, "/");
-    const payload = JSON.parse(atob(payloadBase64)) as { exp?: number };
-    return typeof payload.exp === "number" ? payload.exp * 1000 : null;
-  } catch {
-    return null;
-  }
-}
 
 export function CampaignRealtimeProvider({
   campaignId,
@@ -467,17 +454,36 @@ export function CampaignRealtimeProvider({
     }
   }, [campaignId]);
 
-  const reloadLogs = useCallback(async () => {
-    const seq = ++seqLogs.current;
-    try {
-      const dados = await listLogsForViewer(campaignId, {});
-      if (seq !== seqLogs.current) return;
-      setLogs(dados);
-      definirErro("logs", null);
-    } catch (e) {
-      if (seq !== seqLogs.current) return;
-      definirErro("logs", e instanceof Error ? e.message : "Erro ao recarregar o log da mesa.");
-    }
+  // O log chega em rajadas: uma magia grava várias linhas de uma vez. Uma
+  // leitura por vez, e no máximo uma na espera, que serve a todos os avisos
+  // que chegaram no meio. Descartar a leitura em voo a cada aviso deixava a
+  // tela parada até a rajada acabar.
+  const leituraDosLogs = useRef<{ emVoo: Promise<void> | null; desde: number; proxima: Promise<void> | null }>({ emVoo: null, desde: 0, proxima: null });
+  const reloadLogs = useCallback((): Promise<void> => {
+    const fila = leituraDosLogs.current;
+    const ler = (): Promise<void> => {
+      const seq = ++seqLogs.current;
+      const leitura = (async () => {
+        try {
+          const dados = await listLogsForViewer(campaignId, {});
+          if (seq !== seqLogs.current) return;
+          setLogs(dados);
+          definirErro("logs", null);
+        } catch (e) {
+          if (seq !== seqLogs.current) return;
+          definirErro("logs", e instanceof Error ? e.message : "Erro ao recarregar o log da mesa.");
+        } finally {
+          if (seq === seqLogs.current) fila.emVoo = null;
+        }
+      })();
+      fila.emVoo = leitura;
+      fila.desde = Date.now();
+      return leitura;
+    };
+    // Uma leitura que não volta (máquina suspensa, rede caída) não prende as próximas.
+    if (!fila.emVoo || Date.now() - fila.desde > 15_000) { fila.proxima = null; return ler(); }
+    fila.proxima ??= fila.emVoo.then(() => { fila.proxima = null; return ler(); });
+    return fila.proxima;
   }, [campaignId]);
 
   const reloadMembers = useCallback(async () => {

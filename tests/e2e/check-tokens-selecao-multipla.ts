@@ -119,15 +119,16 @@ async function main() {
     await pn.waitForSelector(".rv-camada-tokens .rv-token", { timeout: 20000 });
     registrar("0 (fixture: três tokens na cena)", true, `campanha=${campaignId}`);
 
-    // --- 1. Com UM selecionado, o menu segue sendo o de um token ---
+    // --- 1. Com UM selecionado, abre o cartão do token ---
     {
       await selecionar(pn, ["AU"]);
-      await abrirMenuEm(pn, "AU");
-      const rotulos = await pn.locator(".rv-menu-item").allTextContents();
+      const box = await sigla(pn, "AU").boundingBox();
+      await pn.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2, { button: "right" });
+      const cartao = pn.locator('[data-testid="combate-cartao"]');
+      await cartao.waitFor({ timeout: 8000 });
+      const texto = await cartao.innerText();
       await pn.keyboard.press("Escape");
-      registrar("1 (seleção de um mantém o menu de token único)",
-        rotulos.some((r) => /^Virar à esquerda$/.test(r.trim())) && !rotulos.some((r) => /\(\d+\)/.test(r)),
-        `${rotulos.length} itens`);
+      registrar("1 (seleção de um abre o cartão dele)", /Alfa Um/i.test(texto) && /Editar/.test(texto) && (await pn.locator(".rv-menu-item").count()) === 0, texto.slice(0, 60));
     }
 
     // --- 2. Com três selecionados, o menu opera o conjunto e diz quantos ---
@@ -137,46 +138,32 @@ async function main() {
       const rotulos = (await pn.locator(".rv-menu-item").allTextContents()).map((r) => r.trim());
       await pn.keyboard.press("Escape");
       registrar("2 (o menu do conjunto indica a quantidade em cada ação)",
-        rotulos.length > 0 && rotulos.every((r) => /\(3\)$/.test(r)), JSON.stringify(rotulos));
+        rotulos.length > 0 && rotulos.every((r) => /\(3\)((⌘|Ctrl|Shift|Delete).*)?$/.test(r)), JSON.stringify(rotulos));
     }
 
-    // --- 3. Virar gira CADA token no próprio eixo ---
+    // --- 3. A visibilidade marca os três e o menu continua aberto ---
     {
-      const antes = await admin.from("vtt_tokens").select("id,direcao").eq("campaign_id", campaignId);
       await selecionar(pn, ["AU", "BD", "GT"]);
       await abrirMenuEm(pn, "BD");
-      await pn.locator(".rv-menu-item", { hasText: "Virar à direita" }).click();
-      // Espera pela CONDIÇÃO, não pelo relógio: o lote são N idas ao
-      // servidor, e um tempo fixo que basta na máquina ociosa falha
-      // quando ela está ocupada — este check já deu falso negativo
-      // assim, rodando junto com a triagem.
-      const depois = await esperarNoBanco(
-        async () => (await admin.from("vtt_tokens").select("id,direcao,q,r").eq("campaign_id", campaignId)),
-        (r) => (r.data ?? []).every((d) => {
-          const a = antes.data?.find((x) => x.id === d.id);
-          return a && d.direcao !== a.direcao;
-        }));
-      const todosGiraram = (depois.data ?? []).every((d) => {
-        const a = antes.data?.find((x) => x.id === d.id);
-        return a && d.direcao !== a.direcao;
-      });
-      registrar("3 (virar gira os três, cada um no próprio eixo)", todosGiraram,
-        `direções: ${(depois.data ?? []).map((d) => d.direcao).join(",")}`);
-    }
-
-    // --- 4. Virar NÃO move ninguém de célula ---
-    {
-      const { data } = await admin.from("vtt_tokens").select("q,r").eq("campaign_id", campaignId).order("q");
-      registrar("4 (a formação fica onde estava: virar é o olhar, não movimento)",
-        JSON.stringify((data ?? []).map((d) => [d.q, d.r])) === JSON.stringify([[0, 0], [2, 0], [4, 0]]),
-        JSON.stringify((data ?? []).map((d) => [d.q, d.r])));
+      const nevoa = pn.getByRole("menuitemcheckbox", { name: /^Névoa/ });
+      await nevoa.click();
+      const data = await esperarNoBanco(
+        async () => (await admin.from("vtt_tokens").select("q,r,visibilidade").eq("campaign_id", campaignId).order("q")).data ?? [],
+        (linhas) => linhas.length === 3 && linhas.every((d) => d.visibilidade.includes("nevoa")));
+      const aberto = await nevoa.isVisible();
+      await pn.keyboard.press("Escape");
+      registrar("3 (a névoa entra nos três e o menu continua aberto)",
+        aberto && data.every((d) => d.visibilidade.includes("nevoa")), JSON.stringify(data.map((d) => d.visibilidade)));
+      registrar("4 (a formação fica onde estava)",
+        JSON.stringify(data.map((d) => [d.q, d.r])) === JSON.stringify([[0, 0], [2, 0], [4, 0]]),
+        JSON.stringify(data.map((d) => [d.q, d.r])));
     }
 
     // --- 5. Ocultar em lote leva todos ao MESMO estado ---
     {
       await selecionar(pn, ["AU", "BD", "GT"]);
       await abrirMenuEm(pn, "BD");
-      await pn.locator(".rv-menu-item", { hasText: "Ocultar" }).click();
+      await pn.locator(".rv-menu-item", { hasText: "Mover para a camada do narrador" }).click();
       const data = await esperarNoBanco(
         async () => (await admin.from("vtt_tokens").select("visivel").eq("campaign_id", campaignId)).data ?? [],
         (linhas) => linhas.length > 0 && linhas.every((d) => d.visivel === false));
@@ -184,7 +171,7 @@ async function main() {
         data.every((d) => d.visivel === false), JSON.stringify(data.map((d) => d.visivel)));
     }
 
-    // --- 6. Com todos ocultos, o verbo vira Revelar ---
+    // --- 6. Com todos ocultos, o menu oferece a camada de tokens ---
     {
       await pn.reload({ waitUntil: "networkidle" });
       await pn.waitForSelector(".rv-camada-tokens .rv-token", { timeout: 20000 });
@@ -193,7 +180,7 @@ async function main() {
       const rotulos = (await pn.locator(".rv-menu-item").allTextContents()).map((r) => r.trim());
       await pn.keyboard.press("Escape");
       registrar("6 (o rótulo diz o que vai acontecer, não o estado atual)",
-        rotulos.some((r) => r.startsWith("Revelar (")), JSON.stringify(rotulos.filter((r) => /Revelar|Ocultar/.test(r))));
+        rotulos.some((r) => r.startsWith("Mover para a camada de tokens (")), JSON.stringify(rotulos.filter((r) => /camada/.test(r))));
     }
 
     // --- 7. Remover em lote confirma e NOMEIA quem sai ---

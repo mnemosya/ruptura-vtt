@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** Painel com aba de título à direita e borda chanfrada. `ambar` = estado confirmado. */
@@ -26,6 +27,11 @@ type Tom = "cy" | "am" | "gelo" | "escuro";
 /** Rótulo técnico em mono, caixa alta. Nunca abaixo de 10px. */
 export function Mono({ children, tom, pequeno, className = "" }: { children: ReactNode; tom?: Tom; pequeno?: boolean; className?: string }) {
   return <span className={`fj-mono ${tom ? `fj-mono--${tom}` : ""} ${pequeno ? "fj-mono--pequeno" : ""} ${className}`}>{children}</span>;
+}
+
+/** Marca de "feito" antes de um rótulo; acompanha o tamanho do texto. */
+export function Feito() {
+  return <Check className="fj-feito" strokeWidth={3} aria-hidden="true" />;
 }
 
 /** Tecla de atalho exibida ao lado de uma ação. */

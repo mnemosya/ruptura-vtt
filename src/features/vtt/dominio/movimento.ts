@@ -29,6 +29,7 @@
  */
 
 import { type Hex, hexDistancia, hexIguais, hexKey, hexLinha } from "@/lib/vtt/hex";
+import { type BarreirasHex, chavePassagem } from "./paredes";
 
 export type TipoTerreno = "dificil" | "bloqueado";
 
@@ -103,6 +104,21 @@ export function custoDePassoPegada(terreno: MapaTerreno, celulasOcupadasNaPosica
   return maior;
 }
 
+/** O passo de `de` a `para` pula uma janela? */
+function pulaJanela(janelas: BarreirasHex | undefined, de: Hex, para: Hex): boolean {
+  return !!janelas?.size && janelas.has(chavePassagem(de, para));
+}
+
+/**
+ * Custo de andar de `de` a `para` com a pegada: o da posição nova, ou o de
+ * terreno difícil se alguma célula pula uma janela. Os dois juntos não se
+ * acumulam: vale o maior.
+ */
+export function custoDePasso(terreno: MapaTerreno, de: readonly Hex[], para: readonly Hex[], janelas?: BarreirasHex): number {
+  const custo = custoDePassoPegada(terreno, para);
+  return para.some((c, i) => de[i] && pulaJanela(janelas, de[i], c)) ? Math.max(custo, CUSTO_DIFICIL) : custo;
+}
+
 export interface SegmentoRota {
   de: Hex;
   para: Hex;
@@ -141,7 +157,7 @@ export interface Rota {
  * automático aqui tiraria essa decisão do jogador (e é explicitamente
  * fora de escopo nesta fase).
  */
-export function montarRota(pontos: Hex[], terreno: MapaTerreno): Rota {
+export function montarRota(pontos: Hex[], terreno: MapaTerreno, janelas?: BarreirasHex): Rota {
   const segmentos: SegmentoRota[] = [];
 
   for (let i = 0; i < pontos.length - 1; i++) {
@@ -150,7 +166,7 @@ export function montarRota(pontos: Hex[], terreno: MapaTerreno): Rota {
     // `hexLinha` inclui a origem; ela não conta como entrada.
     const celulas = hexLinha(de, para).filter((c) => !hexIguais(c, de));
     const bloqueios = celulas.filter((c) => estaBloqueada(terreno, c));
-    const custo = celulas.reduce((acc, c) => acc + custoDeEntrada(terreno, c), 0);
+    const custo = celulas.reduce((acc, c, k) => acc + custoDePasso(terreno, [k ? celulas[k - 1] : de], [c], janelas), 0);
 
     segmentos.push({
       de,
@@ -307,8 +323,8 @@ export interface Medicao {
   atravessaBloqueio: boolean;
 }
 
-export function medir(pontos: Hex[], terreno: MapaTerreno, deslocamentoDisponivel?: number): Medicao {
-  const rota = montarRota(pontos, terreno);
+export function medir(pontos: Hex[], terreno: MapaTerreno, deslocamentoDisponivel?: number, janelas?: BarreirasHex): Medicao {
+  const rota = montarRota(pontos, terreno, janelas);
   return {
     rota,
     metros: rota.distanciaTotal,
@@ -404,9 +420,9 @@ export function regiaoContiguaDeTerreno(
  * ou até onde se mede, não caminho: não encarece a medição.
  * `criaturas` traz, por token, as chaves das células que ele ocupa.
  */
-export function medirEntreCriaturas(pontos: Hex[], terreno: MapaTerreno, criaturas: readonly (readonly string[])[]): Medicao {
+export function medirEntreCriaturas(pontos: Hex[], terreno: MapaTerreno, criaturas: readonly (readonly string[])[], janelas?: BarreirasHex): Medicao {
   if (pontos.length < 2) return medir(pontos, terreno);
   const pontas = [hexKey(pontos[0]), hexKey(pontos[pontos.length - 1])];
   const noCaminho = criaturas.filter((celulas) => !pontas.some((p) => celulas.includes(p))).flat();
-  return medir(pontos, terrenoComCriaturas(terreno, noCaminho));
+  return medir(pontos, terrenoComCriaturas(terreno, noCaminho), undefined, janelas);
 }

@@ -39,13 +39,15 @@ import { useEffect, useRef, useState } from "react";
 import { ImageUp, Link2, Loader2, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import {
   enviarParaUrlAssinada,
-  prepararRecorteQuadrado,
+  dadosDaInteira,
+  prepararRetrato,
 } from "@/lib/vtt/imagePreparation";
 import { EnvioImagem } from "@/features/ficha/console/EnvioImagem";
 import {
   definirRetratoImagemAction,
   definirRetratoUrlAction,
   finalizarUploadRetratoAction,
+  guardarImagemInteiraAction,
   reservarUploadAction,
 } from "@/lib/vtt/imageActions";
 
@@ -119,9 +121,18 @@ export function EditorRetratoToken({
     setOcupado(true);
     setErro(null);
     try {
-      // O recorte acontece ANTES do hash: o arquivo que sobe já é o
-      // círculo que o mapa desenha. Ver `prepararRecorteQuadrado`.
-      const preparada = await prepararRecorteQuadrado(arquivo, recorte);
+      // O recorte é o que o mapa desenha; a imagem inteira vai junto,
+      // para "Ver retrato".
+      const preparada = await prepararRetrato(arquivo, recorte);
+      const concluir = async (dados: unknown): Promise<boolean> => {
+        const inteira = preparada.inteira
+          ? await guardarImagemInteiraAction(campaignId, preparada.sha256, { tokenId }, dadosDaInteira(preparada.inteira))
+              .catch(() => ({ ok: false, erro: undefined }))
+          : { ok: true, erro: undefined };
+        onConcluido({ manterAberto: !inteira.ok, salvo: lerRetratoSalvo(dados) });
+        if (!inteira.ok) setErro(`O retrato foi salvo só com o recorte: ${inteira.erro ?? "a imagem inteira não subiu."}`);
+        return inteira.ok;
+      };
 
       // Passo 1: autoriza pela intenção e reserva quota. É aqui que o
       // servidor decide se ESTA pessoa pode mexer neste token.
@@ -132,8 +143,7 @@ export function EditorRetratoToken({
       if (reserva.dados.reutilizado) {
         const r = await definirRetratoImagemAction(campaignId, tokenId, reserva.dados.assetId, revision);
         if (!r.ok) throw new Error(r.erro ?? "Não foi possível definir o retrato.");
-        onConcluido({ salvo: lerRetratoSalvo(r.dados) });
-        return true;
+        return await concluir(r.dados);
       }
 
       // Passo 2: `PUT` na capability. O browser não usa credencial
@@ -146,8 +156,7 @@ export function EditorRetratoToken({
         campaignId, reserva.dados.reservaId!, preparada.sha256, tokenId, revision,
       );
       if (!fim.ok) throw new Error(fim.erro ?? "Não foi possível concluir o envio.");
-      onConcluido({ salvo: lerRetratoSalvo(fim.dados) });
-      return true;
+      return await concluir(fim.dados);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Falha ao enviar a imagem.");
       return false;

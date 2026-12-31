@@ -38,7 +38,7 @@
   ],
   "desafio_de_acesso": {
     "tipos": [
-      { "slug": "mecanica", "nome": "Fechadura mecânica", "requisito": "Kit de Lockpicking e acesso ao mecanismo", "pericia": "precisao" },
+      { "slug": "mecanica", "nome": "Fechadura mecânica", "requisito": "Kit de Lockpicking e acesso ao mecanismo", "pericia": "finesse" },
       { "slug": "digital_local", "nome": "Intervenção local em proteção digital", "requisito": "Kit de Intrusão Digital e interface compatível acessível", "pericia": "tecnomagia" },
       { "slug": "trama", "nome": "Acesso pela Trama", "requisito": "Interface apropriada, ponto de acesso e acesso à Trama correspondente", "resolucao": "Regras de Tecendo a Malha" }
     ],

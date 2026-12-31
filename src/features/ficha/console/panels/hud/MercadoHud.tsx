@@ -1,5 +1,6 @@
 "use client";
 
+import { ContadorQuantidade } from "@/features/inventario/ContadorQuantidade";
 import { useEdicaoSaldo } from "@/features/inventario/useEdicaoSaldo";
 import { estiloCategoria as estiloGrupo } from "@/styles/itemCategoryColors";
 import { ItemCategoryIcon } from "@/components/icons/itemIcons";
@@ -23,6 +24,7 @@ import { ARS_CONTENT_ID, ARS_REGIOES, type ArsRegiao } from "@/lib/character/esc
 import { useDicaPortal } from "@/features/vtt/painel/ui/DicaPortal";
 import { RARIDADE_ITEM_LABELS } from "@/lib/contentSchema/itemLabels";
 import { oxanium } from "@/styles/oxanium";
+import { AjustarPrecoJanela } from "./AjustarPrecoJanela";
 import "./hud-base.css";
 import "./mercado-layout.css";
 
@@ -191,7 +193,7 @@ function SeletorMercado({ rotulo, valor, opcoes, onChange, selecionados, onAlter
   return <div ref={raiz} className={`hm-seletor ${icone ? "hm-seletor--icone" : ""} ${className}`} data-mercado-menu-aberto={aberto || undefined} onKeyDown={aoTeclar} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setAberto(false); }}>
     {!icone && <span className="hm-seletor-rotulo">{rotulo}</span>}
     <button ref={gatilho} type="button" className="hm-seletor-gatilho" data-ativo={ativo || undefined} aria-label={`${rotulo}: ${atual}`} title={`${rotulo}: ${atual}`} aria-haspopup="menu" aria-controls={menuId} aria-expanded={aberto} disabled={desabilitado} onClick={() => setAberto(v => !v)}>{icone ?? <><span>{atual}</span><ChevronDown size={15} aria-hidden="true" /></>}</button>
-    {aberto && <div ref={menu} id={menuId} className="rv-menu-contextual rv-menu-contextual--compacto hm-seletor-menu" role="menu" aria-label={rotulo}>
+    {aberto && <div ref={menu} id={menuId} className="rv-menu-contextual hm-seletor-menu" role="menu" aria-label={rotulo}>
       {opcoes.map(opcao => {
         const marcado = selecionados ? (opcao.id === "" ? selecionados.length === 0 : selecionados.includes(opcao.id)) : opcao.id === valor;
         return <button key={opcao.id} type="button" className="rv-menu-item" role={selecionados ? "menuitemcheckbox" : "menuitemradio"} aria-checked={marcado} onClick={() => {
@@ -274,9 +276,16 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
     }
     return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   }, [bases]);
-  const [cat, setCat] = useState<string | null>(null);
-  const [sub, setSub] = useState<string | null>(null);
+  const [catAberta, setCat] = useState<string | null>(null);
+  const [subAberta, setSub] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  /* A busca vale para o mercado inteiro: enquanto há texto, a categoria aberta
+     não filtra. Limpar o campo volta para ela. */
+  const termo = sem(q.trim());
+  const cat = termo ? null : catAberta;
+  const sub = termo ? null : subAberta;
+  const buscaId = useId();
+  const campoBusca = useRef<HTMLInputElement>(null);
   const [raridadesSelecionadas, setRaridadesSelecionadas] = useState<string[]>([]);
   const [ordenacao, setOrdenacao] = useState<"categorias" | "menor_preco" | "maior_preco" | "nome">("categorias");
   const [selSlug, setSel] = useState<string | null>(produtoInicial ?? null);
@@ -286,18 +295,15 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
   const [feito, setFeito] = useState(false);
   const [comprando, setComprando] = useState(false);
   const [negociacao, setNegociacao] = useState(false);
-  const [modoPreco, setModoPreco] = useState<"preco" | "desconto">("preco");
-  const [rascunhoPreco, setRascunhoPreco] = useState("");
   const [precoCombinado, setPrecoCombinado] = useState<{ slug: string; valor: number } | null>(null);
   const ajusteRef = useRef<HTMLButtonElement>(null);
-  const campoPrecoRef = useRef<HTMLInputElement>(null);
   const raridades = Object.entries(RARIDADE_ITEM_LABELS);
   const lista = useMemo(
     () => (wishlistAberta ? produtos.filter(p => desejos.includes(p.slug)) : bases).filter((p) =>
       (!cat || grupoDe(p) === cat) && (!sub || p.sub === sub) &&
       (raridadesSelecionadas.length === 0 || raridadesSelecionadas.includes(chaveRaridade(p.raridade))) &&
-      (sem(p.nome).includes(sem(q)) || produtos.some(c => c.parentSlugs?.includes(p.slug) && sem(c.nome).includes(sem(q))))),
-    [bases, produtos, cat, sub, q, raridadesSelecionadas, wishlistAberta, desejos],
+      (sem(p.nome).includes(termo) || produtos.some(c => c.parentSlugs?.includes(p.slug) && sem(c.nome).includes(termo)))),
+    [bases, produtos, cat, sub, termo, raridadesSelecionadas, wishlistAberta, desejos],
   );
   const porNome = (a: ProdutoHud, b: ProdutoHud) => a.nome.localeCompare(b.nome, "pt-BR");
   const ordenarProdutos = (xs: ProdutoHud[]) => xs.sort((a, b) =>
@@ -324,15 +330,11 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
     : (wishlistAberta ? [{ id: "wishlist", nome: "Wishlist", vertente: "", n: lista.length, subs: new Map<string, number>() }] : categorias.filter((c) => !cat || c.id === cat))
         .map((c) => ({ c, xs: ordenarProdutos(lista.filter((p) => wishlistAberta || grupoDe(p) === c.id)) }))
         .filter((g) => g.xs.length);
-  const abrirGrupo = (id: string | null) => { setCat(id); setSub(null); setSel(null); setComplemento(null); setFeito(false); setN(1); };
+  const abrirGrupo = (id: string | null) => { setQ(""); setCat(id); setSub(null); setSel(null); setComplemento(null); setFeito(false); setN(1); };
 
   const precoUnitario = alvo ? (precoCombinado?.slug === alvo.slug ? precoCombinado.valor : alvo.preco) : 0;
-  const valorRascunho = Number(rascunhoPreco.replace(",", "."));
-  const rascunhoValido = rascunhoPreco.trim() !== "" && Number.isFinite(valorRascunho) && valorRascunho >= 0 && (modoPreco !== "desconto" || valorRascunho <= 100);
-  const precoPrevisto = rascunhoValido ? Math.round(modoPreco === "desconto" ? (alvo?.preco ?? 0) * (1 - valorRascunho / 100) : valorRascunho) : null;
   useEffect(() => { setNegociacao(false); setPrecoCombinado(null); }, [alvo?.slug]);
   useEffect(() => { setRegiaoArs(""); setN(1); }, [alvo?.slug]);
-  useEffect(() => { if (negociacao) campoPrecoRef.current?.focus(); }, [negociacao, modoPreco]);
   const fecharNegociacao = () => { setNegociacao(false); requestAnimationFrame(() => ajusteRef.current?.focus()); };
   const custo = precoUnitario * n;
   const cabe = !!alvo && usados + alvo.espacos * n <= capacidade;
@@ -351,7 +353,7 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
 
   return (
     <div ref={raiz} className={`hx hm-mercado ${oxanium.variable}`} data-detalhe={detalheAberto || undefined} data-categorias={categoriasAbertas || undefined} data-categorias-ocultas={categoriasOcultas || undefined} style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", overflow: "hidden", border: "1px solid rgba(255,138,31,.4)", boxShadow: "0 0 0 6px var(--hx-abismo), 0 0 0 7px rgba(255,138,31,.13), 0 60px 120px #000" }}
-      onKeyDown={(e) => { if (e.key === "Escape" && onFechar) { e.stopPropagation(); onFechar(); } }}>
+      onKeyDown={(e) => { if (e.key === "Escape" && onFechar && !negociacao) { e.stopPropagation(); onFechar(); } }}>
       <span style={{ position: "absolute", left: 0, right: 0, top: 0, height: 2, background: AMB, boxShadow: `0 0 14px ${AMB}` }} />
       <header className="hm-cabecalho">
         <div className="hm-identidade">
@@ -412,10 +414,11 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
               {categoriasVisiveis ? <PanelLeftClose size={20} aria-hidden="true" /> : <PanelLeftOpen size={20} aria-hidden="true" />}
             </button>
             {dicaMostrarCategorias.dica}
-            <label className="hx-busca">
-              <Search size={16} aria-hidden="true" />
-              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar mercadoria…" aria-label="Buscar mercadoria" />
-            </label>
+            <div className="hx-busca">
+              <label htmlFor={buscaId}><Search size={16} aria-hidden="true" /></label>
+              <input id={buscaId} ref={campoBusca} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar mercadoria…" aria-label="Buscar mercadoria" />
+              {q && <button type="button" className="hm-limpar-busca" aria-label="Limpar busca" onClick={() => { setQ(""); campoBusca.current?.focus(); }}><X size={16} aria-hidden="true" /></button>}
+            </div>
             <SeletorMercado rotulo="Raridade" valor="" selecionados={raridadesSelecionadas} onAlternar={id => setRaridadesSelecionadas(atuais => id === "" ? [] : atuais.includes(id) ? atuais.filter(r => r !== id) : [...atuais, id])} icone={<Star size={18} aria-hidden="true" />} ativo={raridadesSelecionadas.length > 0} opcoes={[{ id: "", rotulo: "Todas as raridades" }, ...raridades.map(([id, rotulo]) => ({ id, rotulo }))]} />
             <SeletorMercado rotulo="Ordenar por" valor={ordenacao} icone={<ArrowDownUp size={18} aria-hidden="true" />} ativo={ordenacao !== "categorias"} opcoes={[{ id: "categorias", rotulo: "Categorias" }, { id: "menor_preco", rotulo: "Mais barato" }, { id: "maior_preco", rotulo: "Mais caro" }, { id: "nome", rotulo: "Ordem alfabética" }]} onChange={valor => setOrdenacao(valor as typeof ordenacao)} />
           </div>
@@ -530,25 +533,15 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
                 <Tag className="hx-dim">materiais ao iniciar</Tag>
                 <div style={{ textAlign: "right" }}><Tag className="hx-dim">50% do preço</Tag><div className="hx-display" style={{ fontSize: 22, fontWeight: 900 }}><Aretz /> {fmt(projeto.materiais(sel))}</div></div>
               </div>
-              <button type="button" disabled={projeto.ja(sel.slug)} onClick={() => projeto.onAdicionar(sel.slug)} className="hm-botao" style={{ width: "100%" }}>{projeto.ja(sel.slug) ? "Já é projeto" : "Adicionar projeto"}</button>
+              <button type="button" disabled={projeto.ja(sel.slug)} onClick={() => projeto.onAdicionar(sel.slug)} className="botao botao--solid botao--laranja botao--largo">{projeto.ja(sel.slug) ? "Já é projeto" : "Adicionar projeto"}</button>
               <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between" }}><Tag className="hx-dim" style={{ opacity: .7 }}>{projeto.contagem.rotulo} após</Tag><Tag className="hx-dim">{projeto.apos(sel)}</Tag></div>
             </div> : <div className="hm-compra">
-              {negociacao && alvo && <section className="hm-negociacao" aria-label="Negociar preço" onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); fecharNegociacao(); } }}>
-                <div className="hm-negociacao-cab"><span className="hx-display">Ajustar preço</span><button type="button" aria-label="Fechar ajuste de preço" onClick={fecharNegociacao}><X size={16} /></button></div>
-                <div className="hm-negociacao-modos">{(["preco", "desconto"] as const).map(modo => <button key={modo} type="button" aria-pressed={modoPreco === modo} onClick={() => { setModoPreco(modo); setRascunhoPreco(modo === "preco" ? String(precoUnitario) : String(Math.max(0, Math.round((1 - precoUnitario / alvo.preco) * 10000) / 100))); }}>{modo === "preco" ? "Definir preço" : "Desconto em %"}</button>)}</div>
-                <label className="hm-negociacao-campo"><Tag className="hx-dim">{modoPreco === "preco" ? "Preço por unidade (Ⱥ)" : "Desconto (%)"}</Tag><input ref={campoPrecoRef} type="number" min="0" max={modoPreco === "desconto" ? 100 : undefined} step="any" value={rascunhoPreco} onChange={e => setRascunhoPreco(e.target.value)} /></label>
-                {!rascunhoValido && <span role="alert" className="hm-negociacao-erro">{modoPreco === "desconto" ? "Informe um desconto de 0 a 100%." : "Informe um preço igual ou maior que zero."}</span>}
-                <div className="hm-negociacao-resumo" aria-live="polite"><Stat k="Preço original" v={`Ⱥ ${fmt(alvo.preco)}`} /><Stat k="Preço combinado" v={precoPrevisto === null ? "—" : `Ⱥ ${fmt(precoPrevisto)}`} /><Stat k={`Total · ${n} unidade${n === 1 ? "" : "s"}`} v={precoPrevisto === null ? "—" : `Ⱥ ${fmt(precoPrevisto * n)}`} /></div>
-                <div className="hm-negociacao-acoes"><button type="button" onClick={fecharNegociacao}>Cancelar</button><button className="hm-botao" type="button" disabled={precoPrevisto === null} onClick={() => { if (precoPrevisto !== null) setPrecoCombinado({ slug: alvo.slug, valor: precoPrevisto }); fecharNegociacao(); }}>Aplicar à compra</button></div>
-              </section>}
+              {negociacao && alvo && <AjustarPrecoJanela nome={alvo.nome} precoOriginal={alvo.preco} precoAtual={precoUnitario} quantidade={n} onFechar={fecharNegociacao}
+                onAplicar={(valor) => { setPrecoCombinado({ slug: alvo.slug, valor }); fecharNegociacao(); }} />}
               {familiaEscalpo && complementos.length > 0 && alvo && <div className="hm-compra-alvo"><Tag className="hx-dim">{alvo === sel ? (sel.sub === "Identidade" ? "Identidade" : "Escalpo base") : alvo.categoria === "veneno" ? "Dose de veneno" : "Módulo"}</Tag><strong>{alvo.nome}</strong></div>}
               {compraArs && <label className="hm-ars-region">Região da ARS<select aria-label="Região da ARS" value={regiaoArs} onChange={e => setRegiaoArs(e.target.value as ArsRegiao | "")}><option value="">Selecione uma região</option>{ARS_REGIOES.map(r => <option key={r.id} value={r.id} disabled={arsRegioesInstaladas.includes(r.id)}>{r.nome} · {r.mit} MIT{arsRegioesInstaladas.includes(r.id) ? " · instalada" : ""}</option>)}</select></label>}
               <div style={{ marginBottom: 12, display: "flex", alignItems: "center", gap: 12 }}>
-                <div className="hx-passo">
-                  <button type="button" disabled={n <= 1} onClick={() => setN(n - 1)} aria-label="Menos">−</button>
-                  <span className="hx-display" aria-live="polite">{n}</span>
-                  <button type="button" disabled={compraArs} onClick={() => setN(n + 1)} aria-label="Mais">+</button>
-                </div>
+                <ContadorQuantidade tamanho="g" valor={n} max={compraArs ? 1 : 9999} testIdPrefix="mercado" onMudar={setN} />
                 <div style={{ marginLeft: "auto", textAlign: "right" }}>
                   <Tag className="hx-dim">total</Tag>
                   <div className="hx-display" style={{ fontSize: 22, fontWeight: 900, color: saldo !== null && custo > saldo ? PERIGO : undefined }}><Aretz /> {fmt(custo)}</div>
@@ -557,11 +550,11 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
               <div className="hm-compra-botoes">{feito ? (
                 <div className="hx-display" role="status" style={{ display: "grid", placeItems: "center", height: 44, border: `1px solid ${OK}80`, background: `${OK}1a`, color: OK, fontSize: 13, fontWeight: 900, textTransform: "uppercase", letterSpacing: ".2em" }}>✓ Comprado</div>
               ) : (
-                <button type="button" disabled={saldo === null || comprando || custo > saldo || (compraArs && (!regiaoArs || arsRegioesInstaladas.includes(regiaoArs)))} onClick={comprar} className="hm-botao" style={{ width: "100%" }}>
+                <button type="button" disabled={saldo === null || comprando || custo > saldo || (compraArs && (!regiaoArs || arsRegioesInstaladas.includes(regiaoArs)))} onClick={comprar} className="botao botao--solid botao--laranja botao--largo">
                   {comprando ? "Comprando…" : saldo === null ? "Escolha o comprador" : custo > saldo ? "Saldo insuficiente" : compraArs ? "Comprar e registrar ARS" : familiaEscalpo ? `Comprar ${alvo === sel ? (sel.sub === "Identidade" ? "item" : "escalpo") : alvo?.categoria === "veneno" ? "veneno" : "módulo"}` : "Comprar"}
                 </button>
-              )}<button ref={ajusteRef} type="button" className="hm-ajustar-preco" aria-label="Ajustar preço" data-tooltip="Ajustar preço" aria-expanded={negociacao} disabled={feito} onClick={() => { if (negociacao) fecharNegociacao(); else { setModoPreco("preco"); setRascunhoPreco(String(precoUnitario)); setNegociacao(true); } }}><SlidersHorizontal size={18} aria-hidden="true" /></button></div>
-              {alvo && precoUnitario !== alvo.preco && <div className="hm-preco-aplicado"><Tag className="hx-amb">Preço ajustado</Tag><button type="button" onClick={() => setPrecoCombinado(null)}>Restaurar</button></div>}
+              )}<button ref={ajusteRef} type="button" className="botao botao--outline botao--neutro botao--icone" aria-label="Ajustar preço" data-tooltip="Ajustar preço" aria-haspopup="dialog" disabled={feito} onClick={() => setNegociacao(true)}><SlidersHorizontal size={18} aria-hidden="true" /></button></div>
+              {alvo && precoUnitario !== alvo.preco && <div className="hm-preco-aplicado"><Tag className="hx-amb">Preço ajustado</Tag><button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setPrecoCombinado(null)}>Restaurar</button></div>}
               {/* Sem espaço NÃO bloqueia: a compra vai para a mochila e a régua
                   mostra o excesso — é para isso que o estado de excesso existe. */}
               {!cabe && !feito && saldo !== null && custo <= saldo && (

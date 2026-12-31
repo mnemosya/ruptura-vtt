@@ -73,6 +73,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type BrowserContext, type ConsoleMessage, type Locator, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
+import { expandirPainelDaSessao } from "../../scripts/dev/painelDaSessao";
 
 import { personagemV12 } from "../fixtures/personagemV12";
 loadDotenv({ path: ".env.local" });
@@ -258,6 +259,7 @@ async function limpar() {
 /** Abre a Mesa e espera o painel existir. */
 async function abrirMesa(page: Page, id = campaignId) {
   await page.goto(`${BASE_URL}/mesas/${id}`, { waitUntil: "networkidle" });
+  await expandirPainelDaSessao(page);
   await page.waitForSelector('[data-testid="painel-vtt"]', { timeout: 20000 });
 }
 
@@ -392,8 +394,8 @@ async function main() {
     const larguraRecolhida = await narrador.locator('[data-testid="painel-vtt"]').evaluate((el) => el.getBoundingClientRect().width);
     const foco = await narrador.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? "");
     registrar(
-      "1d (recolher esconde o corpo de verdade, encolhe a faixa e devolve o foco à aba ativa)",
-      corpoEscondido && larguraRecolhida < 80 && foco.startsWith("painel-aba-"),
+      "1d (recolher esconde o corpo de verdade, deixa só o botão de expandir e põe o foco nele)",
+      corpoEscondido && larguraRecolhida < 80 && foco === "painel-expandir" && (await narrador.locator('[data-testid="painel-vtt"] [role="tab"]').count()) === 0,
       `corpoOculto=${corpoEscondido}, largura=${Math.round(larguraRecolhida)}, foco=${foco}`,
     );
   }
@@ -430,8 +432,9 @@ async function main() {
       `ponto=(${pontoLiberado.x},${pontoLiberado.y}), mapa=${quemEsta.mapa}, painel=${quemEsta.painel}, elemento="${quemEsta.cls}"`);
   }
   {
-    // Reabre pela própria aba (a faixa recolhida é o que reabre) e
-    // redimensiona pelo teclado, que é determinístico.
+    // Reabre pelo botão de expandir, troca de aba e redimensiona pelo
+    // teclado, que é determinístico.
+    await narrador.locator('[data-testid="painel-expandir"]').click();
     await narrador.locator('[data-testid="painel-aba-compendio"]').click();
     await narrador.waitForSelector('[data-testid="painel-tabpanel-compendio"]:not([hidden])');
     const alca = narrador.locator('[data-testid="painel-alca"]');
@@ -990,10 +993,10 @@ async function main() {
     await narrador.locator('[data-testid="painel-recolher"]').click();
     await esperarAte(async () => (await narrador.locator('[data-testid="painel-vtt"]').getAttribute("data-aberto")) === "false", 3000);
     const recolheu = (await narrador.locator('[data-testid="painel-vtt"]').getAttribute("data-aberto")) === "false";
-    await narrador.locator('[data-testid="painel-aba-chat"]').click();
+    await narrador.locator('[data-testid="painel-expandir"]').click();
     await esperarAte(async () => (await narrador.locator('[data-testid="painel-vtt"]').getAttribute("data-aberto")) === "true", 3000);
     registrar(
-      "8e (recolher acontece pelo botão próprio, e a aba reabre o painel)",
+      "8e (recolher acontece pelo botão próprio, e o de expandir reabre o painel)",
       recolheu && (await narrador.locator('[data-testid="painel-vtt"]').getAttribute("data-aberto")) === "true",
       `recolheu=${recolheu}`,
     );

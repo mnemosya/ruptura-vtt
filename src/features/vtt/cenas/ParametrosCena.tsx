@@ -34,6 +34,8 @@ export interface ValoresParametros {
   celulaPx: number;
   /** Se os jogadores veem o nome — escondido, o servidor nem o envia a eles. */
   mostrarNome: boolean;
+  /** A camada Grade da cena — a mesma que o painel de Camadas liga e desliga. */
+  usarGrade: boolean;
 }
 
 export interface PropsParametrosCena {
@@ -88,6 +90,7 @@ export function ParametrosCena(p: PropsParametrosCena) {
     gradeOpacidade: p.cena.gradeOpacidade,
     celulaPx: p.cena.celulaPx,
     mostrarNome: p.cena.mostrarNome,
+    usarGrade: p.cena.usarGrade,
   });
 
   // Trocar de cena com a folha aberta recarrega os campos. Sem isto, a
@@ -98,9 +101,10 @@ export function ParametrosCena(p: PropsParametrosCena) {
       largura: p.cena.largura, altura: p.cena.altura,
       gradeCor: p.cena.gradeCor, gradeOpacidade: p.cena.gradeOpacidade,
       celulaPx: p.cena.celulaPx, mostrarNome: p.cena.mostrarNome,
+      usarGrade: p.cena.usarGrade,
     });
   }, [p.cena.id, p.cena.nome, p.cena.local, p.cena.resumo, p.cena.largura, p.cena.altura,
-      p.cena.gradeCor, p.cena.gradeOpacidade, p.cena.celulaPx, p.cena.mostrarNome]);
+      p.cena.gradeCor, p.cena.gradeOpacidade, p.cena.celulaPx, p.cena.mostrarNome, p.cena.usarGrade]);
 
   useEffect(() => {
     function aoTeclar(e: KeyboardEvent) {
@@ -114,7 +118,9 @@ export function ParametrosCena(p: PropsParametrosCena) {
     v.nome !== p.cena.nome || v.local !== p.cena.local || v.resumo !== p.cena.resumo
     || v.largura !== p.cena.largura || v.altura !== p.cena.altura
     || v.gradeCor !== p.cena.gradeCor || v.gradeOpacidade !== p.cena.gradeOpacidade
-    || v.celulaPx !== p.cena.celulaPx || v.mostrarNome !== p.cena.mostrarNome;
+    || v.celulaPx !== p.cena.celulaPx || v.mostrarNome !== p.cena.mostrarNome
+    || v.usarGrade !== p.cena.usarGrade;
+  const medida = v.usarGrade ? "células" : "metros";
   const nomeValido = v.nome.trim().length > 0;
 
   /* Pixels → células, ARREDONDANDO: meia célula não existe na grade, e
@@ -194,7 +200,7 @@ export function ParametrosCena(p: PropsParametrosCena) {
           />
         </label>
 
-        <p className="rv-gav-folha-secao">Tamanho da grade</p>
+        <p className="rv-gav-folha-secao">{v.usarGrade ? "Tamanho da grade" : "Tamanho da cena"}</p>
         {/* CÉLULAS e PIXELS são a mesma medida em duas linguagens, e as
             duas precisam ser escrevíveis: quem desenha a cena do zero
             pensa em quadrados; quem tem um mapa pronto tem 2000 px e
@@ -208,9 +214,9 @@ export function ParametrosCena(p: PropsParametrosCena) {
               valor={v.largura}
               data-testid="parametros-largura"
               onConfirmar={(n) => setV((a) => ({ ...a, largura: n }))}
-              aria-label="Largura em células"
+              aria-label={`Largura em ${medida}`}
             />
-            <em>células</em>
+            <em>{medida}</em>
           </span>
           <span className="rv-gav-sinal" aria-hidden="true">=</span>
           <span className="rv-gav-medida">
@@ -238,9 +244,9 @@ export function ParametrosCena(p: PropsParametrosCena) {
               valor={v.altura}
               data-testid="parametros-altura"
               onConfirmar={(n) => setV((a) => ({ ...a, altura: n }))}
-              aria-label="Altura em células"
+              aria-label={`Altura em ${medida}`}
             />
-            <em>células</em>
+            <em>{medida}</em>
           </span>
           <span className="rv-gav-sinal" aria-hidden="true">=</span>
           <span className="rv-gav-medida">
@@ -261,7 +267,7 @@ export function ParametrosCena(p: PropsParametrosCena) {
         </div>
 
         <div className="rv-gav-eixo">
-          <span className="rv-fp-rotulo">Célula</span>
+          <span className="rv-fp-rotulo">{v.usarGrade ? "Célula" : "Metro"}</span>
           <span className="rv-gav-medida">
             <CampoNumero
               className="rv-cena-campo" min={CELULA_MIN} max={CELULA_MAX}
@@ -269,9 +275,9 @@ export function ParametrosCena(p: PropsParametrosCena) {
               valor={v.celulaPx}
               data-testid="parametros-celula-px"
               onConfirmar={(n) => { setAjuste(null); setV((a) => ({ ...a, celulaPx: n })); }}
-              aria-label="Pixels por célula"
+              aria-label={v.usarGrade ? "Pixels por célula" : "Pixels por metro"}
             />
-            <em>px por célula</em>
+            <em>{v.usarGrade ? "px por célula" : "px por metro"}</em>
           </span>
         </div>
 
@@ -281,14 +287,14 @@ export function ParametrosCena(p: PropsParametrosCena) {
         {ajuste && (
           <p className="rv-gav-folha-ajuste" role="status" data-testid="parametros-ajuste">
             <span>
-              {ajuste.pedido} px não fecha em células de {formatarNumero(v.celulaPx, 4)} —
+              {ajuste.pedido} px não fecha em {medida} de {formatarNumero(v.celulaPx, 4)} —
               ficou {ajuste.virou}.
             </span>
             {/* O botão faz a única conta que resolve: manter as células
                 e derivar o divisor exato. Não é atalho de digitação —
                 68,9655 é um número que ninguém tira de cabeça. */}
             <button
-              type="button" className="rv-btn rv-btn--ghost"
+              type="button" className="botao botao--neutro botao--ghost botao--p"
               data-testid="parametros-ajustar-celula"
               onClick={() => {
                 const exato = Math.round((ajuste.pedido / ajuste.celulas) * 10000) / 10000;
@@ -296,12 +302,12 @@ export function ParametrosCena(p: PropsParametrosCena) {
                 setV((a) => ({ ...a, celulaPx: Math.max(CELULA_MIN, Math.min(CELULA_MAX, exato)) }));
               }}
             >
-              Ajustar a célula para {formatarNumero(ajuste.pedido / ajuste.celulas, 4)} px
+              Ajustar {v.usarGrade ? "a célula" : "o metro"} para {formatarNumero(ajuste.pedido / ajuste.celulas, 4)} px
             </button>
           </p>
         )}
         <p className="rv-gav-folha-nota">
-          {v.largura} × {v.altura} células = {v.largura} × {v.altura} metros de terreno.
+          {v.usarGrade && `${v.largura} × ${v.altura} células = `}{v.largura} × {v.altura} metros de terreno.
           Os pixels só servem para encaixar um mapa pronto.
         </p>
         {/* ENCOLHER NÃO APAGA. O aviso existe pra pessoa saber o que
@@ -309,13 +315,29 @@ export function ParametrosCena(p: PropsParametrosCena) {
             nota, não bloqueio do botão. */}
         {(p.foraDaGrade ?? 0) > 0 && (
           <p className="rv-cena-estado" data-tipo="erro" data-testid="cena-aviso-fora-da-grade">
-            {p.foraDaGrade} {p.foraDaGrade === 1 ? "peça fica" : "peças ficam"} fora da grade com este
+            {p.foraDaGrade} {p.foraDaGrade === 1 ? "peça fica" : "peças ficam"} fora {v.usarGrade ? "da grade" : "da cena"} com este
             tamanho. Nada é apagado — {p.foraDaGrade === 1 ? "ela volta" : "elas voltam"} a aparecer se
             você aumentar de novo.
           </p>
         )}
 
-        <p className="rv-gav-folha-secao">Aparência da grade</p>
+        <p className="rv-gav-folha-secao">{v.usarGrade ? "Aparência da grade" : "Grade"}</p>
+        <label className="rv-fp-switch">
+          <input
+            type="checkbox" checked={v.usarGrade}
+            data-testid="parametros-usar-grade"
+            onChange={(e) => setV((a) => ({ ...a, usarGrade: e.target.checked }))}
+          />
+          <span className="rv-fp-switch-tr" aria-hidden="true" />
+          <span className="rv-fp-switch-txt">
+            <span>Usar grade</span>
+            <span className="rv-fp-switch-sub">
+              {v.usarGrade ? "Os tokens encaixam nas células." : "Sem linhas no mapa. O token fica onde for solto."}
+            </span>
+          </span>
+        </label>
+
+        {v.usarGrade && (<>
         {/* A prévia é a razão de este bloco existir aqui e não num
             menu: cor de linha não se escolhe por nome, se escolhe
             olhando. O quadriculado atrás mostra a linha sobre claro E
@@ -358,14 +380,15 @@ export function ParametrosCena(p: PropsParametrosCena) {
         {v.gradeOpacidade === 0 && (
           <p className="rv-gav-folha-nota">Linha invisível — os hexágonos continuam valendo</p>
         )}
+        </>)}
 
         {p.erro && <p className="rv-cena-estado" data-tipo="erro" role="alert">{p.erro}</p>}
       </div>
 
       <footer className="rv-gav-folha-pe">
-        <button type="button" className="rv-btn rv-btn--ghost" onClick={p.onFechar}>Cancelar</button>
+        <button type="button" className="botao botao--neutro botao--ghost botao--m" onClick={p.onFechar}>Cancelar</button>
         <button
-          type="button" className="rv-btn rv-btn--pri"
+          type="button" className="botao botao--laranja botao--tonal botao--m"
           data-testid="parametros-salvar"
           disabled={!mudou || !nomeValido || p.ocupada}
           onClick={() => p.onSalvar({ ...v, nome: v.nome.trim() })}

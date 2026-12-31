@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import type { CatalogosCriacaoV12, OpcaoTrajetoriaV12 } from "@/features/vtt/acoes/criacaoV12Actions";
 import { ANTECEDENTE_PERSONALIZADO_ID, isCustomTraitIdV12, somaPontosV12, type DraftEscolhaV12, type DraftForjaV12, type DraftV12 } from "@/lib/rulesetV12";
-import { Mono, Panel, Rich } from "../ui";
+import { Feito, Mono, Panel, Rich } from "../ui";
 import { CATEGORIAS_TRACO, type SetDraft } from "../tipos";
 import { GavetaForja, useForjaCompacta } from "../compacta";
 
@@ -32,17 +32,18 @@ export { Cabecalho };
 /** A descrição publicada repete a frase de Familiaridade no fim; ela já tem caixa própria. */
 const semFamiliaridade = (descricao: string, familiaridade: string) => (familiaridade ? descricao.replace(familiaridade, "").trim() : descricao);
 
-export function Antecedente({ d, set, catalogos }: { d: DraftV12; set: SetDraft; catalogos: CatalogosCriacaoV12 }) {
+export function Antecedente({ d, set, catalogos, vendo, onVer }: { d: DraftV12; set: SetDraft; catalogos: CatalogosCriacaoV12; vendo: string; onVer: (slug: string) => void }) {
   const lista = catalogos.antecedentes;
   // Ver e vincular são coisas diferentes: clicar na lista só abre o
   // registro; o botão "Vincular antecedente" é que grava a escolha.
   // Nada vem vinculado; sem escolha, abre no primeiro registro (Acadêmico) só para leitura.
-  const [vendo, setVendo] = useState<string>(d.antecedenteId || lista[0]?.slug || ANTECEDENTE_PERSONALIZADO_ID);
   // Forja compacta: a lista ocupa a largura e o registro abre numa gaveta.
   const { compacta } = useForjaCompacta();
   const [aberto, setAberto] = useState(false);
-  const ver = (slug: string) => { setVendo(slug); setAberto(true); };
+  const ver = (slug: string) => { onVer(slug); setAberto(true); };
   const vincular = (id: string) => { set({ antecedenteId: id }); setAberto(false); };
+  // Mantém o registro à vista: sem escolha, a lista voltaria ao primeiro.
+  const desvincular = () => { onVer(vendo); set({ antecedenteId: "" }); };
   const idx = lista.findIndex((x) => x.slug === vendo);
   const cur = idx >= 0 ? lista[idx] : undefined;
   const custom = vendo === ANTECEDENTE_PERSONALIZADO_ID;
@@ -78,7 +79,7 @@ export function Antecedente({ d, set, catalogos }: { d: DraftV12; set: SetDraft;
           const registro = custom ? (
           <div className={`${customLinked ? "fj-borda-ambar" : "fj-borda"} fj-ch fj-mestre-detalhe__registro`}>
             <div className="fj-ch fj-vidro fj-sem-barra fj-registro fj-registro--custom">
-              <div className="fj-registro__linha"><Mono tom="am">ANT-{pad(lista.length)} · AUTORAL</Mono><span className="fj-registro__fio" /><Mono tom={customLinked ? "am" : undefined}>{customLinked ? "✓ Vinculado" : "Seu registro"}</Mono></div>
+              <div className="fj-registro__linha"><Mono tom="am">ANT-{pad(lista.length)} · AUTORAL</Mono><span className="fj-registro__fio" /><Mono tom={customLinked ? "am" : undefined}>{customLinked ? <><Feito />Vinculado</> : "Seu registro"}</Mono></div>
               <h3 className="fj-registro__titulo">Crie seu antecedente</h3>
               <p className="fj-registro__custom-intro">Conte de onde seu personagem veio e qual familiaridade essa experiência lhe deu.</p>
               <div className="fj-registro__custom-campos">
@@ -88,8 +89,8 @@ export function Antecedente({ d, set, catalogos }: { d: DraftV12; set: SetDraft;
               </div>
               <div className="fj-registro__acoes">
                 {customLinked
-                  ? <button type="button" onClick={() => set({ antecedenteId: "" })} className="fj-ch fj-botao-fantasma">Desvincular</button>
-                  : <button type="button" disabled={!customReady} onClick={() => vincular(ANTECEDENTE_PERSONALIZADO_ID)} className="fj-ch fj-botao-vincular" data-testid="forja-vincular-antecedente-personalizado">Vincular antecedente</button>}
+                  ? <button type="button" onClick={desvincular} className="botao botao--outline botao--neutro">Desvincular</button>
+                  : <button type="button" disabled={!customReady} onClick={() => vincular(ANTECEDENTE_PERSONALIZADO_ID)} className="botao botao--solid" data-testid="forja-vincular-antecedente-personalizado">Vincular antecedente</button>}
               </div>
             </div>
           </div>
@@ -107,7 +108,7 @@ export function Antecedente({ d, set, catalogos }: { d: DraftV12; set: SetDraft;
             <div className="fj-registro__linha">
               <Mono tom="am">ANT-{pad(idx)}</Mono>
               <span className="fj-registro__fio" />
-              <Mono tom={linked ? "am" : undefined}>{linked ? "✓ Vinculado" : "Não vinculado"}</Mono>
+              <Mono tom={linked ? "am" : undefined}>{linked ? <><Feito />Vinculado</> : "Não vinculado"}</Mono>
             </div>
             <h3 className="fj-registro__titulo fj-glow">{cur.nome}</h3>
             <div className="fj-registro__texto"><TextoTrajetoria texto={semFamiliaridade(cur.descricao, cur.familiaridade)} /></div>
@@ -119,8 +120,8 @@ export function Antecedente({ d, set, catalogos }: { d: DraftV12; set: SetDraft;
             )}
             <div className="fj-registro__acoes">
               {linked
-                ? <button type="button" onClick={() => set({ antecedenteId: "" })} className="fj-ch fj-botao-fantasma">Desvincular</button>
-                : <button type="button" onClick={() => vincular(cur.slug)} className="fj-ch fj-botao-vincular" data-testid="forja-vincular-antecedente">Vincular antecedente</button>}
+                ? <button type="button" onClick={desvincular} className="botao botao--outline botao--neutro">Desvincular</button>
+                : <button type="button" onClick={() => vincular(cur.slug)} className="botao botao--solid" data-testid="forja-vincular-antecedente">Vincular antecedente</button>}
             </div>
             <div className="fj-registro__trilho" aria-hidden="true">
               {lista.map((x, i) => <span key={x.slug} className={`fj-registro__passo ${i === idx ? "fj-registro__passo--atual" : i < idx ? "fj-registro__passo--antes" : ""}`} />)}
@@ -274,7 +275,7 @@ function TextoTrajetoria({ texto }: { texto: string }) {
 }
 const prefixoCampanha = /^(?:\*\*)?Na campanha:(?:\*\*)?\s*/i;
 
-export function Tracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft; catalogos: CatalogosCriacaoV12 }) {
+export function Tracos({ d, set, catalogos, completo }: { d: DraftV12; set: SetDraft; catalogos: CatalogosCriacaoV12; /** Qualidades e Complicações já somam o necessário. */ completo: boolean }) {
   const [tipo, setTipo] = useState<Tipo>("qualidades");
   const abaComplicacoes = useRef<HTMLButtonElement>(null);
   const [viewId, setViewId] = useState<Record<Tipo, string>>({ qualidades: catalogos.qualidades[0]?.slug ?? "", complicacoes: catalogos.complicacoes[0]?.slug ?? "" });
@@ -396,7 +397,7 @@ export function Tracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft; cata
           const registro = (
         <div className={`${tipo === "complicacoes" ? "fj-borda-ambar" : "fj-borda"} fj-ch fj-mestre-detalhe__registro`}>
           {customMode ? <div key={tipo + (customSelected?.id ?? NOVO_TRACO)} className="fj-ch fj-vidro fj-boot fj-sem-barra fj-registro fj-registro--traco fj-registro--traco-custom">
-            <div className="fj-registro__linha"><Mono className="fj-tom-tipo">{tipo === "qualidades" ? "QUALIDADE" : "COMPLICAÇÃO"} · AUTORAL</Mono><span className="fj-registro__fio fj-registro__fio--cy" /><Mono className={customSelected ? "fj-tom-tipo" : ""}>{customSelected ? "✓ Adquirida" : "Novo registro"}</Mono></div>
+            <div className="fj-registro__linha"><Mono className="fj-tom-tipo">{tipo === "qualidades" ? "QUALIDADE" : "COMPLICAÇÃO"} · AUTORAL</Mono><span className="fj-registro__fio fj-registro__fio--cy" /><Mono className={customSelected ? "fj-tom-tipo" : ""}>{customSelected ? <><Feito />Adquirida</> : "Novo registro"}</Mono></div>
             <h3 className="fj-registro__titulo fj-registro__titulo--menor">{customSelected ? "Seu traço" : `Crie ${tipo === "qualidades" ? "uma qualidade" : "uma complicação"}`}</h3>
             <p className="fj-registro__custom-intro">Defina com o narrador um efeito claro, seus limites e quando entra em cena. O custo é de 1 ou 2 pontos.</p>
             <div className="fj-registro__custom-campos">
@@ -406,7 +407,7 @@ export function Tracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft; cata
             <div className="fj-traco__acoes">
               <div className="fj-traco__custos"><Mono>Custo</Mono><span className="fj-custo-seg" role="radiogroup" aria-label="Custo personalizado">{([1, 2] as const).map((c) => <button type="button" role="radio" aria-checked={customData.pontos === c} disabled={c > customRoom} key={c} onClick={() => updateCustom({ pontos: c })} className={`fj-custo-seg__op ${customData.pontos === c ? "fj-custo-seg__op--on" : ""}`}>{c} pt</button>)}</span></div>
               <div className="fj-traco__botoes">
-                {customSelected ? <button type="button" onClick={() => { gravar(escolhas.filter((e) => e.id !== customSelected.id)); view(NOVO_TRACO); }} className="fj-ch fj-botao-fantasma">Remover</button> : <button type="button" disabled={!customData.titulo?.trim() || !customData.descricao?.trim() || customData.pontos > customRoom} onClick={addCustom} className="fj-ch fj-botao-tipo">Adicionar</button>}
+                {customSelected ? <button type="button" onClick={() => { gravar(escolhas.filter((e) => e.id !== customSelected.id)); view(NOVO_TRACO); }} className="botao botao--outline botao--neutro">Remover</button> : <button type="button" disabled={!customData.titulo?.trim() || !customData.descricao?.trim() || customData.pontos > customRoom} onClick={addCustom} className={`botao ${completo ? "" : "botao--solid"} fj-botao-tipo`}>Adicionar</button>}
               </div>
             </div>
           </div> : cur && <div key={tipo + cur.slug} className="fj-ch fj-vidro fj-boot fj-sem-barra fj-registro fj-registro--traco">
@@ -414,7 +415,7 @@ export function Tracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft; cata
               <Mono className="fj-tom-tipo">{tipo === "qualidades" ? "Qualidade" : "Complicação"} · {nomeCategoria(cur.categoria)}</Mono>
               <span className="fj-registro__fio fj-registro__fio--cy" />
               <Mono className={minhas.length ? "fj-tom-tipo" : ""}>
-                {minhas.length ? `✓ Adquirida${minhas.length > 1 ? ` ×${minhas.length}` : ""} · ${somaPontosV12(minhas)} pt` : cur.repetivel ? "Disponível · repetível" : "Disponível"}
+                {minhas.length ? <><Feito />{`Adquirida${minhas.length > 1 ? ` ×${minhas.length}` : ""} · ${somaPontosV12(minhas)} pt`}</> : cur.repetivel ? "Disponível · repetível" : "Disponível"}
               </Mono>
             </div>
             <h3 className="fj-registro__titulo fj-registro__titulo--menor fj-glow">{cur.nome}</h3>
@@ -431,9 +432,9 @@ export function Tracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft; cata
                 </span>
               </div>
               <div className="fj-traco__botoes">
-                {minhas.length > 0 && <button type="button" onClick={remover} className="fj-ch fj-botao-fantasma">{cur.repetivel && minhas.length > 1 ? "Remover uma" : "Remover"}</button>}
+                {minhas.length > 0 && <button type="button" onClick={remover} className="botao botao--outline botao--neutro">{cur.repetivel && minhas.length > 1 ? "Remover uma" : "Remover"}</button>}
                 {(cur.repetivel || ownCost !== level) && (
-                  <button type="button" disabled={level > room} onClick={adquirir} className="fj-ch fj-botao-tipo">{textoAdquirir}</button>
+                  <button type="button" disabled={level > room} onClick={adquirir} className={`botao ${completo ? "" : "botao--solid"} fj-botao-tipo`}>{textoAdquirir}</button>
                 )}
               </div>
             </div>
@@ -474,7 +475,7 @@ export function FichaTracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft;
         const nome = (e: DraftEscolhaV12) => catalogos[k].find((x) => x.slug === e.id)?.nome ?? e.titulo?.trim() ?? e.id;
         const falta = (q ? QUALIDADES : COMPLICACOES_MINIMO) - soma;
         // Qualidades somam EXATAMENTE 3: passar disso também não fecha.
-        const placar = (q ? falta === 0 : falta <= 0) ? "✓" : falta < 0 ? `${-falta} a mais` : `faltam ${falta}`;
+        const placar = (q ? falta === 0 : falta <= 0) ? <Feito /> : falta < 0 ? `${-falta} a mais` : `faltam ${falta}`;
         return (
           <Panel key={k} ambar={!q} title={ROTULO[k]} right={<span className={`fj-ficha-tracos__sobra ${q ? "" : "fj-ficha-tracos__sobra--escuro"}`}>{placar}</span>}>
             <div className="fj-ficha-tracos__topo" data-tipo={k}>

@@ -22,6 +22,7 @@
 import type { Hex, TamanhoCriatura } from "@/lib/vtt/hex";
 import type { CondicaoSlug } from "../dados/cenaDemo";
 import type { EstiloToken } from "@/lib/vtt/estiloToken";
+import type { MarcaVisibilidade } from "@/lib/vtt/visibilidade";
 
 export type LadoToken = "pj" | "pn" | "neutro";
 export type VertenteToken =
@@ -47,7 +48,7 @@ export interface TokenApresentacao {
    */
   offset: Hex;
   orientacao: number;
-  /** Para onde ele OLHA (0–5) — livre, não muda as células ocupadas. */
+  /** Para onde ele OLHA (`direcao.ts`) — livre, não muda as células ocupadas. */
   direcao: number;
   pegadaPersonalizada: Hex[] | null;
   retrato: string | null;
@@ -70,10 +71,16 @@ export interface TokenApresentacao {
   mana: number | null;
   manaMax: number | null;
   condicoes: CondicaoSlug[];
+  /** Visibilidade marcada pelo narrador; ausente ou `null` = o banco não trouxe o campo. */
+  visibilidade?: MarcaVisibilidade[] | null;
   visivel: boolean;
   bloqueado: boolean;
   characterId: string | null;
   pvPublico: boolean | null;
+  /** A barra de um PN que o narrador mostra, de 0 a 1 e sem número. */
+  pvParte?: number | null;
+  /** Presa do Assassino: metade dos PV máximos ou menos. */
+  pvMetade?: boolean | null;
   pePublico: boolean | null;
   manaPublica: boolean | null;
   podeControlar: boolean;
@@ -100,7 +107,7 @@ const VERTENTES_LEGADAS: Readonly<Record<string, VertenteToken>> = {
 const CONDICOES_VALIDAS: readonly CondicaoSlug[] = [
   "atordoado", "caido", "cego", "surdo", "lento", "sangrando", "queimando",
   "envenenado", "saturado", "insaturado", "imobilizado", "agarrado",
-  "ofuscado", "contundido", "sufocando", "inconsciente",
+  "ofuscado", "contundido", "sufocando", "inconsciente", "morrendo", "delirando",
 ];
 
 function vertenteValida(v: string): VertenteToken {
@@ -126,7 +133,7 @@ export function tokenApresentacaoDe(t: {
   offsetQ?: number;
   offsetR?: number;
   orientacao: number;
-  /** Para onde ele OLHA (0–5) — livre, não muda as células ocupadas. */
+  /** Para onde ele OLHA (`direcao.ts`) — livre, não muda as células ocupadas. */
   direcao: number;
   pegadaPersonalizada: Hex[] | null;
   retratoUrl: string | null;
@@ -140,10 +147,15 @@ export function tokenApresentacaoDe(t: {
   manaAtual: number | null;
   manaMax: number | null;
   condicoes: string[];
+  visibilidade?: MarcaVisibilidade[] | null;
   visivel: boolean;
   bloqueado: boolean;
   characterId: string | null;
   pvPublico: boolean | null;
+  /** A barra de um PN que o narrador mostra, de 0 a 1 e sem número. */
+  pvParte?: number | null;
+  /** Presa do Assassino: metade dos PV máximos ou menos. */
+  pvMetade?: boolean | null;
   pePublico: boolean | null;
   manaPublica: boolean | null;
   podeControlar: boolean;
@@ -189,10 +201,13 @@ export function tokenApresentacaoDe(t: {
     mana: t.manaAtual,
     manaMax: t.manaMax,
     condicoes: condicoesValidas(t.condicoes),
+    visibilidade: t.visibilidade ?? null,
     visivel: t.visivel,
     bloqueado: t.bloqueado,
     characterId: t.characterId,
     pvPublico: t.pvPublico,
+    pvParte: t.pvParte ?? null,
+    pvMetade: t.pvMetade ?? null,
     pePublico: t.pePublico,
     manaPublica: t.manaPublica,
     podeControlar: t.podeControlar,

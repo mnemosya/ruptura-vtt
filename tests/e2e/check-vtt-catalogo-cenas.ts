@@ -170,6 +170,48 @@ async function main() {
     criterio("o título da mesa mostra a cena aberta",
       (await page.textContent("body"))?.includes("Casa de Máquinas") === true);
 
+    console.log("\n— Usar ou não a grade —");
+    const gradeNoBanco = async (sceneId: string) => {
+      const { data } = await admin.from("vtt_scenes").select("camadas").eq("id", sceneId).single();
+      return (data?.camadas as { grade?: { visivel?: boolean } } | null)?.grade?.visivel ?? true;
+    };
+    const folha = page.locator('[data-testid="cena-parametros"]');
+    const usarGrade = page.locator('[data-testid="parametros-usar-grade"]');
+    async function trocarGrade(nome: string) {
+      await cartao(page, nome).hover();
+      await cartao(page, nome).locator('[data-testid="cena-configurar"]').click();
+      await folha.waitFor({ timeout: 5000 });
+      await folha.locator("label", { has: usarGrade }).click();
+    }
+    async function salvarFolha() {
+      await page.locator('[data-testid="parametros-salvar"]').click();
+      await folha.waitFor({ state: "detached", timeout: 10000 });
+    }
+    const gradeOculta = page.locator(".rv-camada-grade--oculta");
+    const ponte = porNome.get("Ponte Quebrada")!;
+
+    await trocarGrade("Ponte Quebrada");
+    criterio("sem grade, a aparência da linha sai da folha",
+      await page.locator('[data-testid="parametros-grade-opacidade"]').count() === 0);
+    if (process.env.RETRATO_GRADE) await page.screenshot({ path: `${process.env.RETRATO_GRADE}/folha-sem-grade.png` });
+    await salvarFolha();
+    criterio("a cena fechada grava sem grade", await gradeNoBanco(ponte) === false);
+    criterio("e a grade da cena aberta não muda", await gradeOculta.count() === 0);
+
+    await trocarGrade("Casa de Máquinas");
+    await salvarFolha();
+    await gradeOculta.waitFor({ state: "attached", timeout: 5000 }).catch(() => {});
+    criterio("na cena aberta, a grade some do mapa", await gradeOculta.count() === 1);
+    criterio("e o banco concorda", await gradeNoBanco(maquinas) === false);
+
+    await trocarGrade("Casa de Máquinas");
+    criterio("religar traz a aparência da linha de volta",
+      await page.locator('[data-testid="parametros-grade-opacidade"]').count() === 1);
+    if (process.env.RETRATO_GRADE) await page.screenshot({ path: `${process.env.RETRATO_GRADE}/folha-com-grade.png` });
+    await salvarFolha();
+    await gradeOculta.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+    criterio("e a grade volta ao mapa", await gradeOculta.count() === 0 && await gradeNoBanco(maquinas) === true);
+
     // O retrato da fase: os dois selos em cartões DIFERENTES. Fica em
     // `.artefatos-visuais/` como os demais checks visuais do VTT.
     await page.locator('[data-testid="janela-cenas"]')

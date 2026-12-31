@@ -1,4 +1,5 @@
 import { ehMochilaMk } from "./backpacks";
+import { nasDuasMaos } from "./kits";
 import type { InventoryItemInstance, ItemContent, EncaixeEscolhido } from "./inventory";
 
 /** Posições canônicas do Inventário. Mãos é sempre lido da ficha da arma. */
@@ -22,5 +23,6 @@ export function occupiedEquipmentPositions(instance: InventoryItemInstance, item
   if (!item) return [];
   if (instance.estado === "acesso_rapido") return [instance.encaixeEscolhido ?? "acesso_rapido_1"];
   if (!["equipado", "empunhado"].includes(instance.estado) && !instance.equipadoDefensivo) return [];
+  if (item.categoria === "arma" && nasDuasMaos(instance)) return ["arma_primaria", "arma_secundaria"];
   return equipmentPositions(item, instance.encaixeEscolhido);
 }

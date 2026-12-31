@@ -10,8 +10,8 @@
 import { headers } from "next/headers";
 import { createAnonAuthClient } from "./anonClient";
 import { traduzirErroAuth } from "./mensagens";
-import { getScopedTableClient } from "./scopedClient";
-import { writeAuthTokens, clearAuthTokens, readAuthTokens } from "./session";
+import { getScopedAuthClient } from "./scopedClient";
+import { writeAuthTokens, clearAuthTokens, esquecerUsuarioAtual, readAuthTokens } from "./session";
 
 export interface AuthActionResult {
   ok: boolean;
@@ -20,68 +20,8 @@ export interface AuthActionResult {
   needsConfirmation?: boolean;
 }
 
-/** Login por email/senha. Em sucesso, grava a sessão no cookie httpOnly. */
-export async function signInWithPassword(email: string, password: string): Promise<AuthActionResult> {
-  try {
-    const supabase = createAnonAuthClient();
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error || !data.session) {
-      return { ok: false, error: error ? traduzirErroAuth(error, "Não foi possível entrar. Tente de novo.") : "Login não retornou sessão." };
-    }
-    await writeAuthTokens({
-      access_token: data.session.access_token,
-      refresh_token: data.session.refresh_token,
-    });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: traduzirErroAuth(err, err instanceof Error ? err.message : "Erro desconhecido no login.") };
-  }
-}
-
-/**
- * Cadastro de conta por email/senha — chamada tanto por /login (rota
- * real) quanto por /dev/login. Não é uma criação privilegiada: é
- * `auth.signUp` da própria anon key, o mesmo self-service signup que
- * qualquer cliente Supabase pode disparar. Não cria campanha, não
- * insere em `campaign_members`, não concede "Narrador" nem nenhum
- * outro papel — "Narrador"/"Jogador" são sempre derivados por
- * campanha (`campaigns.owner_id`), nunca por esta função.
- *
- * Se o projeto exigir confirmação de email (default do Supabase),
- * `data.session` vem null e retornamos needsConfirmation — sem gravar
- * cookie (a conta precisa confirmar antes de logar). Se a confirmação
- * estiver desativada, já loga.
- */
-export async function signUpWithPassword(
-  email: string,
-  password: string,
-  /**
-   * Nome de exibição opcional, coletado no cadastro da tela de
-   * autenticação. Vai direto para `user_metadata.display_name` — o mesmo
-   * lugar que "Conta e preferências" edita depois (ver
-   * updateDisplayName). Sem tabela nova, sem migration.
-   */
-  displayName?: string,
-): Promise<AuthActionResult> {
-  try {
-    const supabase = createAnonAuthClient();
-    const trimmedName = displayName?.trim();
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      ...(trimmedName ? { options: { data: { display_name: trimmedName } } } : {}),
-    });
-    if (error) return { ok: false, error: traduzirErroAuth(error, "Não foi possível criar a conta. Tente de novo.") };
-    if (!data.session) return { ok: true, needsConfirmation: true };
-    await writeAuthTokens({
-      access_token: data.session.access_token,
-      refresh_token: data.session.refresh_token,
-    });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: traduzirErroAuth(err, err instanceof Error ? err.message : "Erro desconhecido no cadastro.") };
-  }
-}
+// Login e cadastro ficam em `entrada.ts`, chamados por rotas de API: aqui,
+// como Server Action, gravar o cookie fazia a `/login` renderizar de novo.
 
 /** Logout — limpa o cookie de sessão (não revoga o token no Supabase nesta etapa dev). */
 export async function signOut(): Promise<void> {
@@ -304,10 +244,11 @@ export async function requestPasswordReset(email: string): Promise<AuthActionRes
  */
 export async function updateDisplayName(displayName: string): Promise<AuthActionResult> {
   try {
-    const client = await getScopedTableClient();
+    const client = await getScopedAuthClient();
     const trimmed = displayName.trim();
     const { error } = await client.auth.updateUser({ data: { display_name: trimmed || null } });
     if (error) return { ok: false, error: traduzirErroAuth(error, "Não foi possível atualizar o nome de exibição.") };
+    await esquecerUsuarioAtual();
     return { ok: true };
   } catch (err) {
     return { ok: false, error: traduzirErroAuth(err, err instanceof Error ? err.message : "Erro desconhecido ao atualizar nome de exibição.") };
@@ -321,11 +262,12 @@ export async function updateDisplayName(displayName: string): Promise<AuthAction
  */
 export async function updateVisualPrefs(prefs: { reduceMotion: boolean; highContrast: boolean }): Promise<AuthActionResult> {
   try {
-    const client = await getScopedTableClient();
+    const client = await getScopedAuthClient();
     const { error } = await client.auth.updateUser({
       data: { visual_prefs: { reduceMotion: !!prefs.reduceMotion, highContrast: !!prefs.highContrast } },
     });
     if (error) return { ok: false, error: traduzirErroAuth(error, "Não foi possível salvar as preferências.") };
+    await esquecerUsuarioAtual();
     return { ok: true };
   } catch (err) {
     return { ok: false, error: traduzirErroAuth(err, err instanceof Error ? err.message : "Erro desconhecido ao salvar preferências.") };

@@ -380,7 +380,7 @@ async function main() {
       // cruza o bloqueio, e a célula específica ganha um destaque
       // próprio (`arrasto.celulasBloqueadas`). Os três indicadores
       // (linha, destaque de célula, texto) precisam bater juntos.
-      avisoTexto = await page.locator(".rv-camada-rota-preview text").textContent().catch(() => null);
+      avisoTexto = await page.locator("[data-testid='vtt-rotulo-arrasto']").textContent().catch(() => null);
       linhasAmbar = await page.locator(".rv-camada-rota-preview line[stroke='#ff9d4d']").count();
       destaquesCelula = await page.locator(".rv-camada-rota-preview path[stroke='#ff9d4d']").count();
       await page.mouse.up();
@@ -392,7 +392,7 @@ async function main() {
     const { data: b1Depois } = await admin.from("vtt_tokens").select("q,r").eq("id", b1Antes.id).maybeSingle();
     registrar(
       "T2b (regra consultiva: bloqueio numa célula secundária do footprint Grande — linha âmbar, célula destacada e aviso textual, projetando a pegada inteira — e NÃO impede o movimento)",
-      !!avisoTexto?.includes("bloqueada") && linhasAmbar > 0 && destaquesCelula > 0 && b1Depois?.q === destino.q && b1Depois?.r === destino.r,
+      !!avisoTexto?.includes("bloqueado") && linhasAmbar > 0 && destaquesCelula > 0 && b1Depois?.q === destino.q && b1Depois?.r === destino.r,
       `aviso="${avisoTexto}", linhasÂmbar=${linhasAmbar}, destaquesCélula=${destaquesCelula}, posição final=(${b1Depois?.q},${b1Depois?.r}), destino=(${destino.q},${destino.r})`,
     );
     await admin.from("vtt_terrain").delete().eq("campaign_id", campaignId).eq("q", celulaBloqueadaDoFootprintGrande.q).eq("r", celulaBloqueadaDoFootprintGrande.r);

@@ -90,12 +90,12 @@
       "armazenamento",
       "ativo",
       "audicao",
-      "balistica",
       "base",
       "braco",
       "carteira",
       "condicao_ignore",
       "escudo",
+      "finesse",
       "identidade",
       "interno",
       "logica",
@@ -111,7 +111,7 @@
       "percepcao",
       "performance",
       "perna",
-      "precisao",
+      "pontaria",
       "ram",
       "reflexos",
       "resistencia",
@@ -2406,10 +2406,9 @@
           {
             "tipo": "modificador",
             "valor": 1,
-            "alvo_texto": "Precisao e Balistica ao atirar",
+            "alvo_texto": "Pontaria ao atirar",
             "alvo_tags": [
-              "precisao",
-              "balistica"
+              "pontaria"
             ]
           }
         ]

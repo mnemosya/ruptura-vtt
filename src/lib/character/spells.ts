@@ -32,8 +32,9 @@
 import { rollDamageFormula } from "./attack";
 import { getOverloadMaxPerDay } from "./overload";
 import { somarPaGastos } from "./paGastos";
-import { rollPericia } from "../dice";
+import { resolverPericia, rollPericia } from "../dice";
 import type { Character, OverloadRulesPayload } from "./types";
+import { periciaAtual } from "./periciasRenomeadas";
 
 // ---------------------------------------------------------------------
 // Conteúdo bruto (subconjunto lido de content_documents.payload)
@@ -57,7 +58,7 @@ export interface SpellStatistics {
   /** `estatisticas.pre_requisito` (ex.: "Medicina 5") — só exibido; `null` quando ausente. */
   preRequisito?: string | null;
   resolucao: string;
-  /** `estatisticas.pericia_teste` (ex.: "precisao" em magias de ataque) — perícia do teste de acerto. `null` quando ausente. */
+  /** `estatisticas.pericia_teste` (ex.: "pontaria" em magias de ataque) — perícia do teste de acerto. `null` quando ausente. */
   periciaTeste: string | null;
   /** `estatisticas.atributo_ataque` (ex.: "vertente" em magias de ataque) — o que determina a quantidade de dados do teste de ataque mágico. `null` quando ausente. */
   atributoAtaque: string | null;
@@ -137,7 +138,7 @@ export function normalizeSpellContent(raw: Record<string, unknown>): SpellConten
       escolhasConjuracao: normalizarEscolhasConjuracao(estatisticasRaw.escolhas_conjuracao),
       preRequisito: typeof estatisticasRaw.pre_requisito === "string" && estatisticasRaw.pre_requisito.trim() ? estatisticasRaw.pre_requisito.trim() : null,
       resolucao: typeof estatisticasRaw.resolucao === "string" ? estatisticasRaw.resolucao : "",
-      periciaTeste: typeof estatisticasRaw.pericia_teste === "string" ? estatisticasRaw.pericia_teste : null,
+      periciaTeste: typeof estatisticasRaw.pericia_teste === "string" ? periciaAtual(estatisticasRaw.pericia_teste) : null,
       atributoAtaque: typeof estatisticasRaw.atributo_ataque === "string" ? estatisticasRaw.atributo_ataque : null,
       alcanceTexto: (() => {
         const alcance = asRecord(estatisticasRaw.alcance);
@@ -246,23 +247,20 @@ export function getSpellResistanceEffect(spell: SpellContent): SpellResistanceEf
 // ---------------------------------------------------------------------
 // Nível de vertente e CD de resistência (checkpoint pós-v0.69).
 //
-// REGRA DO VTT (fonte: produto, não o conteúdo digitalizado):
-//   CD da vertente = 6 + nível da vertente.
-// Exemplos obrigatórios: nível 1 → CD 7, nível 2 → CD 8, nível 3 → CD 9,
-// nível 4 → CD 10, nível 5 → CD 11. NUNCA `5 + nível` — o payload
-// publicado (`resistencia.cd_formula`) ainda traz a string antiga
-// "5 + nivel_vertente" (conteúdo desatualizado que não editamos aqui,
-// ver `SpellResistanceEffect.cdFormula`), mas a CD numérica sempre é
-// calculada com esta constante, nunca com a fórmula bruta do conteúdo.
+// Regra da 1.5 (cap. 06, Magia e Vertentes):
+//   CD da vertente = 6 + 2 × nível da vertente.
+// Nível 1 → CD 8, 2 → 10, 3 → 12, 4 → 14, 5 → 16. O payload publicado
+// (`resistencia.cd_formula`) ainda traz "5 + nivel_vertente", e a 1.2
+// dizia 6 + nível: o número mostrado sai sempre desta conta.
 // ---------------------------------------------------------------------
 
-/** Base da fórmula de CD de vertente — `6 + nível`. Nunca usar `5 +` em nenhum lugar do app. */
+/** Base da CD de vertente: 6 + 2 × nível. */
 export const VERTENTE_CD_BASE = 6;
 
-/** CD de resistência de uma vertente no nível dado — `6 + nível` (regra do VTT, nunca `5 + nível`). */
+/** CD de resistência de uma vertente no nível dado: 6 + 2 × nível. */
 export function getVertenteCd(nivelVertente: number): number {
   const nivel = Number.isFinite(nivelVertente) ? Math.max(0, Math.trunc(nivelVertente)) : 0;
-  return VERTENTE_CD_BASE + nivel;
+  return VERTENTE_CD_BASE + 2 * nivel;
 }
 
 /**
@@ -629,15 +627,17 @@ export function rollSpellAttack(params: {
   character: Pick<Character, "pericias">;
   vertenteLevel: number | null;
   modifier?: number;
+  /** Face do d10 que caiu na mesa; sem ela, o sorteio de sempre. */
+  dado?: number;
 }): SpellAttackRoll | null {
-  const { spell, character, vertenteLevel, modifier = 0 } = params;
+  const { spell, character, vertenteLevel, modifier = 0, dado } = params;
   const profile = getSpellAttackProfile(spell);
   if (!profile.rollable || profile.attackSkill == null) return null;
   if (vertenteLevel == null) return null;
 
   const diceCount = Math.max(0, Math.trunc(vertenteLevel));
   const skillValue = character.pericias?.[profile.attackSkill] ?? 0;
-  const resultado = rollPericia({
+  const teste = {
     atributoId: profile.attackAttribute ?? "vertente",
     atributoNome: "Vertente",
     atributoValor: diceCount,
@@ -645,7 +645,8 @@ export function rollSpellAttack(params: {
     periciaNome: profile.attackSkill,
     periciaValor: skillValue,
     modificador: modifier,
-  });
+  };
+  const resultado = dado === undefined ? rollPericia(teste) : resolverPericia(teste, [dado]);
 
   return {
     attackSkill: profile.attackSkill,
@@ -656,6 +657,29 @@ export function rollSpellAttack(params: {
     skillValue,
     modifiersTotal: modifier,
     total: resultado.total,
+  };
+}
+
+/**
+ * O que a conjuração rola, na ordem em que as faces voltam da mesa: o
+ * dano, as rolagens avulsas da opção escolhida e o teste de acerto.
+ */
+export function formulasDaConjuracao(spell: SpellContent, rolagens: readonly { formula: string }[], vertenteLevel: number | null): { formula: string; tipo: "dano" | "avulsa" | "ataque" | "sobrecarga" }[] {
+  const dano = getSpellDamageEffect(spell)?.dado;
+  return [
+    ...(dano ? [{ formula: dano, tipo: "dano" as const }] : []),
+    ...rolagens.map((r) => ({ formula: r.formula, tipo: "avulsa" as const })),
+    ...(vertenteLevel != null && getSpellAttackProfile(spell).rollable ? [{ formula: "1d10", tipo: "ataque" as const }, { formula: "1d10", tipo: "sobrecarga" as const }] : []),
+  ];
+}
+
+/** O teste de acerto como rolagem do chat: o cartão mostra os dois dados e deixa trocar pelo de Sobrecarga. */
+export function rolagemDoAcerto(acerto: SpellAttackRoll, dadoSobrecarga: number | null, quem: { id: string | null; nome: string }, magia: string): Record<string, unknown> {
+  return {
+    characterId: quem.id, characterNome: quem.nome, atributo: "Vertente", atributoValor: acerto.diceCount,
+    pericia: acerto.attackSkill.charAt(0).toUpperCase() + acerto.attackSkill.slice(1), periciaValor: acerto.skillValue, modificador: acerto.modifiersTotal,
+    regra: "1d10", faces: 10, dados: acerto.dice, dadoEscolhido: acerto.highestDie, dadoSobrecarga, total: acerto.total,
+    cd: null, intencaoTipo: "ATAQUE", intencaoNome: magia, origem: "Conjuração", source: "ataque_magico",
   };
 }
 
@@ -830,12 +854,27 @@ export interface LearnedSpell {
   id: string;
   spellSlug: string;
   aprendidaEm: string;
+  /** Aprendida pela magia adicional do Ranking, e não pelo nível da Vertente (ver `escolhasMagia.ts`). */
+  escolha?: "ranking";
 }
 
-export function learnSpell(character: Character, spellSlug: string, nowIso: string): Character {
+/** Magias que vêm sozinhas com a Vertente: não ocupam vaga nem precisam ser escolhidas. */
+export const MAGIAS_AUTOMATICAS = [{ slug: "sinaptica_mergulho", vertente: "sinaptica", nivel: 1 }] as const;
+
+type FichaComMagias = Pick<Character, "magias_aprendidas"> & Partial<Pick<Character, "niveis_vertente">>;
+
+/** As magias gravadas na ficha mais as automáticas das Vertentes que ela tem. Nada é gravado. */
+export function getLearnedSpells(character: FichaComMagias): LearnedSpell[] {
+  const gravadas = character.magias_aprendidas ?? [];
+  const automaticas = MAGIAS_AUTOMATICAS.filter((m) => !gravadas.some((g) => g.spellSlug === m.slug)
+    && (getVertenteLevel({ niveis_vertente: character.niveis_vertente }, m.vertente) ?? 0) >= m.nivel);
+  return automaticas.length ? [...gravadas, ...automaticas.map((m) => ({ id: `automatica:${m.slug}`, spellSlug: m.slug, aprendidaEm: "" }))] : gravadas;
+}
+
+export function learnSpell(character: Character, spellSlug: string, nowIso: string, escolha?: LearnedSpell["escolha"]): Character {
   const atuais = character.magias_aprendidas ?? [];
   if (atuais.some((m) => m.spellSlug === spellSlug)) return character;
-  const nova: LearnedSpell = { id: crypto.randomUUID(), spellSlug, aprendidaEm: nowIso };
+  const nova: LearnedSpell = { id: crypto.randomUUID(), spellSlug, aprendidaEm: nowIso, ...(escolha ? { escolha } : {}) };
   return { ...character, magias_aprendidas: [...atuais, nova] };
 }
 
@@ -846,8 +885,8 @@ export function forgetSpell(character: Character, learnedId: string): Character 
   return { ...character, magias_aprendidas: next };
 }
 
-export function isSpellLearned(character: Pick<Character, "magias_aprendidas">, spellSlug: string): boolean {
-  return (character.magias_aprendidas ?? []).some((m) => m.spellSlug === spellSlug);
+export function isSpellLearned(character: FichaComMagias, spellSlug: string): boolean {
+  return getLearnedSpells(character).some((m) => m.spellSlug === spellSlug);
 }
 
 /**

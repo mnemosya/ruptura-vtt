@@ -1,5 +1,6 @@
 "use client";
 
+import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import { useClassePublicada } from "@/features/ficha/console/useClassePublicada";
 
 import { useState } from "react";
@@ -57,7 +58,6 @@ const TEXTO_COMPRA: Record<ResultadoNegociacao, string> = {
   critico: "Encontrou, e com condição favorável: entrega discreta, prazo menor, procedência confiável ou alternativa melhor pelo mesmo preço.",
 };
 const aretz = (v: number) => `Ⱥ ${v.toLocaleString("pt-BR")}`;
-const rolarD8 = () => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 8);
 
 type Persona = { imagem: string; meio: string; espera: string };
 const lerPersona = (texto?: string): Persona => { try { return { imagem: "", meio: "", espera: "", ...JSON.parse(texto ?? "{}") }; } catch { return { imagem: "", meio: "", espera: "" }; } };
@@ -125,7 +125,7 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
 
   const valores = (atual: number | null | undefined, escolher: (v: number) => void) =>
     [1, 2, 3, 4, 5, 6, 7, 8].map(v => <button key={v} type="button" className="fr-valor" aria-pressed={v === atual} aria-label={`D8 com valor ${v}`} onClick={() => escolher(v)}>{v}</button>);
-  const linkDesfazer = topoPilha ? <button type="button" className="fr-link" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button> : null;
+  const linkDesfazer = topoPilha ? <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button> : null;
   /** Linha de valor dos dados da Negociação (aba e folha). */
   const escolhaNeg = (n: NonNullable<typeof st.negociacao>) => <div className="fr-escolha" data-neg="true">
     {editNeg != null && <>
@@ -142,7 +142,16 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
   const vendido = st.uses["operation:vendido"] ?? 0;
   const compraFeita = !!st.uses["operation:compra"], vendaHoje = !!st.uses["day:venda"];
   const nDados = Math.min(prepNeg.horas, mente);
-  const abrirNeg = () => { setResultadoNeg(null); setValorNeg(""); enviar({ type: "negociacao", op: "abrir", tipo: prepNeg.tipo, horas: prepNeg.horas, dados: Array.from({ length: nDados }, rolarD8) }); };
+  const rolarNaMesa = useRolarNaMesa(), [rolando, setRolando] = useState(false);
+  const abrirNeg = async () => {
+    if (locked || rolando || !rolarNaMesa) return;
+    setRolando(true);
+    try {
+      const caidos = await rolarNaMesa(Array.from({ length: nDados }, (_, i) => ({ id: `reserva-${i}`, sides: 8 })), "#c578d9");
+      setResultadoNeg(null); setValorNeg("");
+      enviar({ type: "negociacao", op: "abrir", tipo: prepNeg.tipo, horas: prepNeg.horas, dados: caidos.map((d) => d.value) });
+    } finally { setRolando(false); }
+  };
   const concluirNeg = () => {
     if (!resultadoNeg) return;
     enviar({ type: "negociacao", op: "concluir", resultado: resultadoNeg, valor: Number(valorNeg) || undefined });
@@ -205,8 +214,8 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
     <div className="fr-escolha">
       {editando != null ? <>
         {valores(vagas[editando], definir)}
-        {vagas[editando] != null && <button type="button" className="fr-link" data-remover="true" onClick={tirar}>REMOVER</button>}
-        <button type="button" className="fr-link" data-tom="neutro" onClick={() => setEditando(null)}>CANCELAR</button>
+        {vagas[editando] != null && <button type="button" className="botao botao--ghost botao--vermelho botao--p" onClick={tirar}>REMOVER</button>}
+        <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setEditando(null)}>CANCELAR</button>
       </> : linkDesfazer}
     </div>
   </section>;
@@ -221,7 +230,7 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
       <div className="fr-horas">
         <span>HORAS</span>
         {horasNeg}
-        <button type="button" className="fr-primario" disabled={locked} onClick={abrirNeg}>{rolarTexto}</button>
+        <button type="button" className="botao" data-rola="" disabled={locked || rolando} onClick={() => void abrirNeg()}>{rolarTexto}</button>
       </div>
       <span className="fr-nota">{notaHoras}</span>
     </>}
@@ -262,8 +271,8 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
     </div>
 
     <footer className="ar-rodape">
-      <button type="button" disabled={locked || !reserva.length} onClick={() => { setEditando(null); enviar({ type: "esvaziarReserva" }); }}>ESVAZIAR RESERVA</button>
-      <button type="button" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" disabled={locked || !reserva.length} onClick={() => { setEditando(null); enviar({ type: "esvaziarReserva" }); }}>ESVAZIAR RESERVA</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={() => setPainel(null)}>
@@ -277,7 +286,7 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
           <label className="fr-campo"><span>COMO VOCÊ É CONHECIDO</span><input type="text" maxLength={60} disabled={locked} placeholder="Ex.: a cantora dos túneis, o pregador da Malha" value={rascunho.imagem} onChange={e => setRascunho({ ...rascunho, imagem: e.target.value })} /></label>
           <label className="fr-campo"><span>ONDE SUA PERSONA CIRCULA</span><input type="text" maxLength={80} disabled={locked} placeholder="Comunidade, circuito ou ambiente social" value={rascunho.meio} onChange={e => setRascunho({ ...rascunho, meio: e.target.value })} /></label>
           <label className="fr-campo"><span>O QUE SEU PÚBLICO ESPERA</span><input type="text" maxLength={80} disabled={locked} placeholder="Coragem, irreverência, competência, luxo, tradição…" value={rascunho.espera} onChange={e => setRascunho({ ...rascunho, espera: e.target.value })} /></label>
-          <button type="button" className="fr-primario" disabled={locked || !rascunho.imagem.trim()} onClick={() => {
+          <button type="button" className="botao" disabled={locked || !rascunho.imagem.trim()} onClick={() => {
             enviar({ type: "select", key: "persona", value: JSON.stringify({ imagem: rascunho.imagem.trim(), meio: rascunho.meio.trim(), espera: rascunho.espera.trim() }) });
             setPainel(null);
           }}>SALVAR PERSONA</button>
@@ -299,8 +308,8 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
           {neg.tipo === "vender" && <label className="fr-campo" data-valor="true">VALOR JUSTO DO LOTE · Ⱥ<input type="text" inputMode="numeric" disabled={locked} placeholder="Valor justo, em aretz" value={valorNeg} onChange={e => setValorNeg(e.target.value.replace(/\D/g, ""))} /></label>}
           {textoNeg && <p className="fr-texto-resultado" data-falha={resultadoNeg === "falha" || undefined}>{textoNeg}</p>}
           <div className="fr-fim">
-            <button type="button" className="fr-link" data-tom="neutro" disabled={locked} onClick={() => { setResultadoNeg(null); setValorNeg(""); setEditNeg(null); enviar({ type: "negociacao", op: "desistir" }); }}>DESISTIR DA NEGOCIAÇÃO</button>
-            <button type="button" className="fr-primario" disabled={locked || !podeConcluir} onClick={concluirNeg}>{neg.tipo === "vender" ? "CONCLUIR VENDA" : "CONCLUIR COMPRA"}</button>
+            <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => { setResultadoNeg(null); setValorNeg(""); setEditNeg(null); enviar({ type: "negociacao", op: "desistir" }); }}>DESISTIR DA NEGOCIAÇÃO</button>
+            <button type="button" className="botao" disabled={locked || !podeConcluir} onClick={concluirNeg}>{neg.tipo === "vender" ? "CONCLUIR VENDA" : "CONCLUIR COMPRA"}</button>
           </div>
         </> : <>
           <p className="fr-intro">Procure um fornecedor ou um comprador com seus contatos. Cada hora dedicada rola 1d8 para uma Reserva de Negociação só desta transação.</p>
@@ -308,7 +317,7 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
           {tiposNeg}
           <span className="fr-rotulo-sec">HORAS COM SEUS CONTATOS</span>
           <div className="fr-horas">{horasNeg}<small>{notaHoras}</small></div>
-          <button type="button" className="fr-primario" data-rolar="true" disabled={locked} onClick={abrirNeg}>{rolarTexto}</button>
+          <button type="button" className="botao fr-rolar" data-rola="" disabled={locked || rolando} onClick={() => void abrirNeg()}>{rolarTexto}</button>
         </>}
       </div>
     </Painel>}

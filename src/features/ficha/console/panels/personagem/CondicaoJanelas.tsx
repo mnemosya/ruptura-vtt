@@ -1,5 +1,6 @@
 "use client";
 
+import { textoDaCondicao } from "@/features/vtt/combate/condicoes";
 import { useState, type CSSProperties } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { FAMILIAS_CONDICAO, visualDaCondicao } from "../condicoesVisual";
@@ -9,7 +10,7 @@ import { ArteJanela, JanelaFicha } from "./JanelaFicha";
 type Regra = ConsoleApi["condicoesDisponiveis"][number];
 
 const TIPO_DANO: Record<string, string> = { igneo: "Ígneo", fisico: "Físico", toxico: "Tóxico", eletrico: "Elétrico", criogenico: "Criogênico", psiquico: "Psíquico", arcano: "Arcano" };
-const ALVO_TAG: Record<string, string> = { luta: "Luta", mobilidade: "Mobilidade", reflexos: "Reflexos", vigor: "Vigor", percepcao: "Percepção", precisao: "Precisão" };
+const ALVO_TAG: Record<string, string> = { luta: "Luta", mobilidade: "Mobilidade", reflexos: "Reflexos", vigor: "Vigor", percepcao: "Percepção", pontaria: "Pontaria", finesse: "Finesse" };
 const lista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}` : xs[0] ?? "");
 const maiuscula = (t: string) => t.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
@@ -70,8 +71,8 @@ export function CondicaoDetalheJanela({ slug, nome, regra, nivel, ativa, editave
 }) {
   const v = visualDaCondicao(slug);
   const familia = FAMILIAS_CONDICAO.find((f) => (f.slugs as readonly string[]).includes(slug ?? ""));
-  const max = regra?.nivel_maximo ?? 1;
-  const texto = regra?.descricao_longa || regra?.descricao_curta || "A Biblioteca não tem o texto desta condição.";
+  const max = regra?.nivel_maximo ?? 1, daMesa = textoDaCondicao(slug ?? "", nivel);
+  const texto = regra?.descricao_longa || regra?.descricao_curta || (daMesa && `${daMesa.faz} ${daMesa.sai}`) || "A Biblioteca não tem o texto desta condição.";
   const efeitos = efeitosDoNivel(regra?.efeitos, nivel);
   const acoes = (regra?.acoes ?? []).map((a) => ({ nome: maiuscula(a.acao), custo: a.custo_pa }));
   const temLinhas = max > 1 || efeitos.length > 0 || acoes.length > 0;
@@ -90,9 +91,9 @@ export function CondicaoDetalheJanela({ slug, nome, regra, nivel, ativa, editave
         </ArteJanela>
       }
       rodape={previa ? (
-        <button type="button" className="pf-rolar pf-rolar--sel" data-sel={previa.selecionada ? "" : undefined} disabled={previa.bloqueada} onClick={previa.onAlternar}>{previa.rotulo}</button>
+        <button type="button" className={previa.selecionada ? "botao botao--outline botao--neutro" : "botao"} disabled={previa.bloqueada} onClick={previa.onAlternar}>{previa.rotulo}</button>
       ) : editavel && onRemover ? (
-        <button type="button" className="pf-rolar pf-rolar--perigo" onClick={onRemover}>Remover condição</button>
+        <button type="button" className="botao botao--vermelho" onClick={onRemover}>Remover condição</button>
       ) : undefined}
     >
       <p className="pf-desc">{texto}</p>
@@ -152,7 +153,7 @@ export function AdicionarCondicaoJanela({ disponiveis, ativas, onAplicar, onFech
         rodape={
           <div className="pf-rod-aplicar">
             <span className="pf-tag hx-dim">{sel.length ? sel.map((s) => regraDe(s)?.nome ?? s).join(", ") : "Nenhuma selecionada"}</span>
-            <button type="button" className="pf-rolar" disabled={sel.length === 0} onClick={() => onAplicar(sel.map(regraDe).filter((c): c is Regra => !!c))}>Aplicar</button>
+            <button type="button" className="botao botao--neutro" disabled={sel.length === 0} onClick={() => onAplicar(sel.map(regraDe).filter((c): c is Regra => !!c))}>Aplicar</button>
           </div>
         }
       >

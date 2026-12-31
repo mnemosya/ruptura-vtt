@@ -28,15 +28,19 @@
  * - a gaveta sai deslizando quando é dispensada (confirmar fecha na hora).
  */
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChevronDown, Crosshair, LayoutGrid, List, Star, Sword, X } from "lucide-react";
 import {
   buscarAcoes, catalogoAcoesPublicadas, montarAbaAcoes, type AcaoV12, type AtaqueAtalho, type OpcaoAcaoV12, type CenaAcao, type GrupoAbaAcao, type ItemAbaAcao,
 } from "@/lib/character/abaAcoes";
 import { ehCuraHabilidade } from "@/lib/character/classAbilityLog";
+import { semArmaBase } from "@/lib/character/itemDisplayName";
+import { nasDuasMaos } from "@/lib/character/kits";
 import { oxanium } from "@/styles/oxanium";
+import { useSessaoDaTrama } from "../sessaoDaTrama";
 import { TextoComRegras } from "../TextoComRegras";
 import type { ConsoleApi } from "../types";
+import { SEM_MESA, pedidoDaAcao, type NaMesa } from "../naMesa";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import type { PrefillRolagem } from "./PainelRolagem";
 import "./hud/hud-base.css";
@@ -65,7 +69,7 @@ const CHAVE_CENA = "ruptura:acoes:cena";
 const CHAVE_VISAO = "ruptura:acoes:visao-v2";
 type Visao = "cartao" | "lista";
 
-type AcoesApi = Pick<ConsoleApi, "acoesPublicadas" | "character" | "derivados" | "catalogo" | "glossario" | "regras" | "somenteLeitura" | "ajustarPa" | "ajustarReacoes" | "adicionarCondicao" | "removerCondicao">;
+type AcoesApi = Pick<ConsoleApi, "acoesPublicadas" | "character" | "derivados" | "catalogo" | "glossario" | "regras" | "somenteLeitura" | "ajustarPa" | "ajustarReacoes" | "adicionarCondicao" | "removerCondicao"> & Partial<Pick<ConsoleApi, "mesa">>;
 
 function lerLocal<T>(chave: string, padrao: T): T {
   try {
@@ -89,10 +93,10 @@ function ataquesDaFicha(api: AcoesApi, nomePericia: (id: string) => string): Ata
     const modo = modelo.modosAtaque?.[0];
     const subtipo = (modelo.subtipo ?? "").toLowerCase();
     const corpo = subtipo.includes("corpo") || subtipo.includes("branca");
-    const pericia = modo?.pericia_teste ?? modelo.periciaAtaque ?? (corpo ? "luta" : subtipo.includes("fogo") ? "balistica" : "precisao");
+    const pericia = modo?.pericia_teste ?? modelo.periciaAtaque ?? (corpo ? "luta" : "pontaria");
     out.push({
       instanceId: inst.id,
-      nome: inst.itemNome || modelo.nome,
+      nome: semArmaBase(inst.itemNome || modelo.nome),
       forma: corpo ? "Corpo a corpo" : "À distância",
       pericia: nomePericia(pericia),
       periciaId: pericia,
@@ -102,14 +106,16 @@ function ataquesDaFicha(api: AcoesApi, nomePericia: (id: string) => string): Ata
   return out;
 }
 
-export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial }: {
+export function AcoesPanel({ api, naMesa = SEM_MESA, onRolar, onAtacar, onAbrirClasse, acaoInicial }: {
   api: AcoesApi;
+  /** Com token na cena, a ação abre a tela do combate no mapa. */
+  naMesa?: NaMesa;
   acaoInicial?: string | null;
   onAbrirClasse?: () => void;
   /** Abre o painel de rolagem com a ação como intenção. */
   onRolar: (prefill: PrefillRolagem) => void;
   /** Fluxo de ataque do Console (alvo no mapa na mesa, janela da arma fora dela). `null` = desarmado. */
-  onAtacar: (instanceId: string | null) => void;
+  onAtacar: (instanceId: string | null, custoPa?: number) => void;
 }) {
   const leitura = !!api.somenteLeitura;
   const [fixadas, setFixadas] = useState<string[]>([]);
@@ -171,13 +177,15 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
   }, [api.regras]);
 
   const ataques = useMemo(() => ataquesDaFicha(api, nomePericia), [api, nomePericia]);
+  const trama = useSessaoDaTrama(api.mesa?.characterId);
   const aba = useMemo(() => montarAbaAcoes(catalogoAcoesPublicadas(api.acoesPublicadas), api.character, {
     paMax: api.derivados.pa_max,
     reacoesPorRodada: api.derivados.reacoes_por_rodada,
     ataques,
     fixadas,
     ultimaCena,
-  }), [api, ataques, fixadas, ultimaCena]);
+    trama,
+  }), [api, ataques, fixadas, ultimaCena, trama]);
   const comandoTratadoRef = useRef<string | null>(null);
   const [autoExecutarComando, setAutoExecutarComando] = useState<string | null>(null);
   useEffect(() => {
@@ -227,6 +235,8 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
       else avisar({ texto: "Use esta habilidade na aba Classe para escolher o aliado." });
       return;
     }
+    const pedido = pedidoDaAcao(acao.slug, escolha);
+    if (pedido && naMesa.fazer(pedido)) return;
     if (acao.estado === "postura") {
       const ativa = item.ativa;
       const outra = acao.slug === "postura_ofensiva" ? "postura_defensiva" : "postura_ofensiva";
@@ -241,7 +251,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
     if (acao.slug === "atacar") {
       // O ataque tem fluxo próprio (alvo no mapa, arma, dano): a arma empunhada que casa com a forma escolhida.
       if (escolha.opcao === "secundario") {
-        const segunda = aba.ataques[1];
+        const segunda = aba.ataques[1] ?? aba.ataques.find((a) => (api.character.inventario ?? []).some((i) => i.id === a.instanceId && nasDuasMaos(i)));
         if (segunda) onAtacar(segunda.instanceId);
         else avisar({ texto: "Ataque secundário pede uma segunda arma leve empunhada" });
         return;
@@ -249,7 +259,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
       const forma = escolha.opcao === "corpo_a_corpo" ? "Corpo a corpo" : escolha.opcao === "distancia" ? "À distância" : null;
       const arma = aba.ataques.find((a) => !forma || a.forma === forma);
       if (arma) { onAtacar(arma.instanceId); return; }
-      if (escolha.opcao === "corpo_a_corpo") { onRolar({ tipo: "acao", periciaId: "luta", acao: "Atacar · desarmado", custoPa: escolha.pa }); return; }
+      if (escolha.opcao === "corpo_a_corpo") { onAtacar(null, escolha.pa); return; }
       avisar({ texto: "Nenhuma arma à distância empunhada" });
       return;
     }
@@ -321,7 +331,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
             <div className="ha-ferr">
               <BuscaHud rotulo="Buscar ação" placeholder="Buscar ação nas três cenas…" busca={busca} onBuscar={setBusca} inputRef={buscaRef} atalho="/" />
               <div className="ha-visao" role="group" aria-label="Visualização">
-                {([["cartao", LayoutGrid, "Cartões"], ["lista", List, "Lista"]] as const).map(([v, Ic, rotulo]) => (
+                {([["lista", List, "Lista"], ["cartao", LayoutGrid, "Cartões"]] as const).map(([v, Ic, rotulo]) => (
                   <button key={v} type="button" aria-pressed={visao === v} aria-label={rotulo} title={rotulo} onClick={() => { setVisao(v); gravarLocal(CHAVE_VISAO, v); }}><Ic size={15} /></button>
                 ))}
               </div>
@@ -635,14 +645,20 @@ function Gaveta({ item, api, leitura, nomePericia, paRestantes, paMax, extraPa, 
             {acao.duracao && <div><span>Duração</span><span>{acao.duracao}</span></div>}
             {acao.alvo && <div><span>Alvo</span><span>{acao.alvo}</span></div>}
           </div>
-          <details className="ha-regra">
-            <summary>Ver regra completa</summary>
+          {/* A regra abre abaixo da dobra: leva o título ao topo do corpo, pra ela aparecer inteira. */}
+          <details className="ha-regra" onToggle={(e) => {
+            const regra = e.currentTarget, corpo = regra.parentElement;
+            if (!regra.open || !corpo) return;
+            const calmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            corpo.scrollBy({ top: regra.getBoundingClientRect().top - corpo.getBoundingClientRect().top + 2, behavior: calmo ? "auto" : "smooth" });
+          }}>
+            <summary><ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />Ver regra completa</summary>
             <TextoComRegras texto={opcao?.descricao ? `${acao.descricao}\n\n${opcao.descricao}` : acao.descricao} glossario={api.glossario} />
           </details>
         </div>
         <footer className="ha-g-pe">
-          <button type="button" className="ha-btn ha-btn--sec" onClick={onFechar}>Cancelar</button>
-          <button type="button" className="ha-btn" disabled={leitura} onClick={() => onConfirmar({ pa: ehPostura ? 1 : custoPa, pericia: temTeste ? pericia : null, opcao: opcaoSlug })}>
+          <button type="button" className="botao botao--outline botao--neutro" onClick={onFechar}>Cancelar</button>
+          <button type="button" className="botao ha-acao" style={{ "--botao-cor": "var(--ha-k)" } as CSSProperties} disabled={leitura} onClick={() => onConfirmar({ pa: ehPostura ? 1 : custoPa, pericia: temTeste ? pericia : null, opcao: opcaoSlug })}>
             {verbo} {acao.nome}{opcao && acao.slug !== "sacar_guardar_trocar" && acao.slug !== "recarregar" ? ` · ${opcao.nome}` : ""}
           </button>
         </footer>

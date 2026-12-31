@@ -939,7 +939,7 @@ function CamposTesteResistenciaFields({
         )}
         {campos.cd?.tipo === "derivada" && (
           <p data-testid="teste-resistencia-cd-formula" style={{ fontSize: 13, color: "#8fd6a0", margin: 0 }}>
-            CD = 6 + nível da vertente (regra canônica — resolvida no momento da rolagem, nunca a fórmula legada &quot;5 + nivel_vertente&quot;).
+            CD = 6 + 2 × nível da vertente (regra canônica — resolvida no momento da rolagem, nunca a fórmula legada &quot;5 + nivel_vertente&quot;).
           </p>
         )}
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>

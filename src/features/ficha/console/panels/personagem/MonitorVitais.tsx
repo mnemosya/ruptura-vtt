@@ -1,7 +1,10 @@
 "use client";
 
+import { FRACAO_CRITICA } from "@/lib/character/vitais";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Minus, Plus } from "lucide-react";
+import { gatilhoMenuHud, type AncoraMenuHud } from "../hud/MenuContextoHud";
+import { MenuDoVital } from "./MenusDaAba";
 import "./vitais.css";
 
 /* Geometria do traço (viewBox 426×50, linha de base em y=29). */
@@ -59,13 +62,15 @@ export type CanalVital = {
   max: number;
   /** Menor valor aceito (PE pode ir ao negativo). */
   piso: number;
+  /** PV ou Mana temporária: some antes do recurso. */
+  temporario?: number;
   /** PV e PE avisam BAIXO/CRÍTICO; Mana não. */
   avisa: boolean;
 };
 
 type Pulso = { de: number; d: number; txt: string; n: number };
 
-function Canal({ c, editavel, compacta, onDefinir }: { c: CanalVital; editavel: boolean; compacta?: boolean; onDefinir: (v: number) => void }) {
+function Canal({ c, editavel, compacta, onDefinir, onMenu }: { c: CanalVital; editavel: boolean; compacta?: boolean; onDefinir: (v: number) => void; onMenu: (ancora: AncoraMenuHud) => void }) {
   const [rascunho, setRascunho] = useState<string | null>(null);
   const [arrasto, setArrasto] = useState<{ de: number; valor: number } | null>(null);
   const [pulso, setPulso] = useState<Pulso | null>(null);
@@ -95,7 +100,7 @@ function Canal({ c, editavel, compacta, onDefinir }: { c: CanalVital; editavel: 
   const atual = arrasto ? arrasto.valor : c.atual;
   const deficit = atual < 0;
   const r = c.max > 0 ? atual / c.max : 0, rr = Math.max(0, r), fimX = 4 + (W - 8) * Math.min(1, rr);
-  const baixo = c.avisa && (deficit || r < 0.5), critico = c.avisa && (deficit || r <= 0.2);
+  const baixo = c.avisa && (deficit || r < 0.5), critico = c.avisa && (deficit || r <= FRACAO_CRITICA);
   const prof = deficit && c.piso < 0 ? Math.min(1, Math.abs(atual) / Math.abs(c.piso)) : 0;
   const estado = deficit ? "DÉFICIT" : critico ? "CRÍTICO" : "BAIXO";
   const par = pulso && pulso.n % 2 === 0 ? "A" : "B";
@@ -129,15 +134,17 @@ function Canal({ c, editavel, compacta, onDefinir }: { c: CanalVital; editavel: 
     if (!Number.isNaN(n) && n !== c.atual) definir(n);
   };
 
+  const gatilho = gatilhoMenuHud<HTMLDivElement>(onMenu);
   return (
-    <div className="pf-vrow" data-arrastando={arrasto ? "" : undefined} data-ro={editavel ? undefined : ""}
+    <div className="pf-vrow" {...(editavel && rascunho == null ? gatilho : null)} data-arrastando={arrasto ? "" : undefined} data-ro={editavel ? undefined : ""}
       style={{ "--vc": c.cor, gridTemplateColumns: compacta
         ? (editavel ? "50px minmax(0, 1fr) 64px 32px" : "50px minmax(0, 1fr) 80px")
         : (editavel ? "62px minmax(0, 1fr) 64px 22px" : "62px minmax(0, 1fr) 86px") } as CSSProperties}>
       <div className="pf-vlab"><b>{c.sigla}</b><small data-alerta={baixo ? "" : undefined}>{(r * 100).toFixed(1)}%</small></div>
       <div className="pf-vgraf" role="progressbar" aria-label={c.sigla} aria-valuenow={atual} aria-valuemin={c.piso} aria-valuemax={c.max} style={{ "--i": intens.toFixed(2) } as CSSProperties}
         onPointerDown={(e) => {
-            if (!editavel || (e.button !== undefined && e.button !== 0)) return;
+            // Ctrl+clique no Mac é botão direito: abre o menu, não puxa a barra.
+            if (!editavel || e.ctrlKey || (e.button !== undefined && e.button !== 0)) return;
             e.preventDefault();
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sem captura, segue */ }
             setPulso(null);
@@ -214,10 +221,13 @@ function Canal({ c, editavel, compacta, onDefinir }: { c: CanalVital; editavel: 
 }
 
 /** Os três canais (PV, PE, Mana). */
-export function MonitorVitais({ canais, editavel, compacta, onDefinir }: { canais: CanalVital[]; editavel: boolean; compacta?: boolean; onDefinir: (id: CanalVital["id"], valor: number) => void }) {
+export function MonitorVitais({ canais, editavel, compacta, onDefinir }: { canais: CanalVital[]; editavel: boolean; compacta?: boolean; onDefinir: (id: CanalVital["id"], valor: number, temporario?: number) => void }) {
+  const [menu, setMenu] = useState<{ id: CanalVital["id"]; ancora: AncoraMenuHud } | null>(null);
+  const doMenu = menu && canais.find((c) => c.id === menu.id);
   return (
     <div className="pf-vitais">
-      {canais.map((c) => <Canal key={c.id} c={c} editavel={editavel} compacta={compacta} onDefinir={(v) => onDefinir(c.id, v)} />)}
+      {canais.map((c) => <Canal key={c.id} c={c} editavel={editavel} compacta={compacta} onDefinir={(v) => onDefinir(c.id, v)} onMenu={(ancora) => setMenu({ id: c.id, ancora })} />)}
+      {menu && doMenu && <MenuDoVital key={menu.id} canal={doMenu} ancora={menu.ancora} onFechar={() => setMenu(null)} onDefinir={(v, temporario) => onDefinir(menu.id, v, temporario)} />}
     </div>
   );
 }

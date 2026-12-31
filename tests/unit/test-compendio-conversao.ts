@@ -11,7 +11,7 @@ import { Blocos } from "../../src/features/compendio/Blocos";
 import { imagensDoCapitulo, PAGINA_BRAXUS_V12, posicaoDaCapa } from "../../src/features/compendio/enquadramento";
 import {
   separarAbertura, buscarNoLivro, candidatosDeReferencia, caminhoParaAncora, conteudoDoTrecho,
-  indiceDeReferencias, indiceDoCapitulo, resolverReferencia, textoPlanoDosBlocos, type LinhaCapitulo,
+  indiceDeReferencias, indiceDoCapitulo, resolverReferencia, textoPlanoDosBlocos, trechosBuscaDosBlocos, type LinhaCapitulo,
 } from "../../src/features/compendio/modelo";
 import { projetarEntrada } from "../../src/features/vtt/painel/feed/contratos";
 import type { TableLogEntry } from "../../src/lib/table/types";
@@ -24,6 +24,21 @@ const pagina = (id: string) => candidato.documentos.find((c) => c.notionPageId =
 const linhas: LinhaCapitulo[] = candidato.documentos.map((c) => ({ ...c, pageId: c.notionPageId }));
 const indice = indiceDeReferencias(linhas);
 const alvo = (id: string, ancora: string) => localizarAncora(pagina(id).blocos, ancora)!;
+
+test("Busca no texto aponta para a linha de tabela e mantém o caminho recolhível", () => {
+  const capitulo = linhas[0];
+  const blocos = [{
+    tipo: "verbete", titulo: [{ texto: "Qualidades" }], ancora: "qualidades", filhos: [{
+      tipo: "tabela", cabecalhoLinha: true, cabecalhoColuna: false, origensLinhas: ["nome", "aclimatado"],
+      linhas: [[[{ texto: "Nome" }]], [[{ texto: "Aclimatado ao Anômalo 1 ponto" }]]],
+    }],
+  }] satisfies Parameters<typeof trechosBuscaDosBlocos>[0];
+  const textos = new Map([[capitulo.pageId, trechosBuscaDosBlocos(blocos)]]);
+  const [resultado] = buscarNoLivro([capitulo], "aclimatado", textos);
+  assert.equal(resultado?.tipo, "texto");
+  assert.equal(resultado.ancora, "aclimatado");
+  assert.deepEqual(caminhoParaAncora(blocos, resultado.ancora), ["qualidades"]);
+});
 
 test("Combate preserva H2 recolhível, H3 aberto, filhos, ordem e destino das ações", () => {
   const { combate, esquivar, escapar, danoMassivo, textoDano } = fixture;

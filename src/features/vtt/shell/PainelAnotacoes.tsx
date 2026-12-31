@@ -164,7 +164,7 @@ export function PainelAnotacoes(p: PropsPainelAnotacoes) {
           <div className="rv-anotacoes-seletor-rodape">
             <span className="rv-anotacoes-amostra" style={{ background: p.corRascunho }} aria-hidden="true" />
             <HexColorInput color={p.corRascunho} onChange={p.onCorRascunho} prefixed aria-label="Cor hexadecimal" />
-            <button type="button" disabled={!p.corRascunho.startsWith("#") || !corAnotacaoValida(p.corRascunho)}
+            <button type="button" className="botao botao--solid botao--p" disabled={!p.corRascunho.startsWith("#") || !corAnotacaoValida(p.corRascunho)}
               onClick={p.onAplicarCorRascunho}>Aplicar</button>
           </div>
         </div>}
@@ -203,15 +203,15 @@ export function PainelAnotacoes(p: PropsPainelAnotacoes) {
         {(p.temSelecao || (!desenho && p.editandoTexto)) && (
           <div className="jf-acao">
             {!desenho && p.editandoTexto && (
-              <span className="rv-anot-prim-casca">
-                <button type="button" className="jf-prim rv-anot-prim" onClick={p.onSalvarTexto}
+              <span className="rv-anot-prim">
+                <button type="button" className="botao botao--solid botao--largo" onClick={p.onSalvarTexto}
                   disabled={!p.textoRascunho.trim() || p.bloqueada || !p.podeEditarTexto}>
-                  <span>Salvar texto</span><kbd className="jf-kbd">{mac ? "⌘" : "Ctrl"} ↵</kbd>
+                  <span>Salvar texto</span>
                 </button>
               </span>
             )}
             {p.temSelecao && (
-              <button type="button" className={`rv-anot-remover${desenho ? " is-largo" : ""}`}
+              <button type="button" className={`botao botao--vermelho botao--outline${desenho ? " botao--largo" : " botao--icone"}`}
                 aria-label={desenho ? "Remover traço" : "Remover texto"} title={desenho ? undefined : "Remover texto"}
                 disabled={p.bloqueada || !p.podeEditarSelecao} onClick={p.onRemover}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONE_LIXO} /></svg>

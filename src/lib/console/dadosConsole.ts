@@ -23,21 +23,11 @@ import "server-only";
  */
 
 import {
-  getCharacterRules,
-  getCombatFlow,
-  listConditions,
-  listCombatActions,
-  listProperties,
-  listEscalpos,
   normalizeTechnicalContentItem,
   type TechnicalContentItem,
 } from "../content";
-import {
-  listCompanionModelsEffective,
-  listItemsEffective,
-  listRunesEffective,
-  listSpellsEffective,
-} from "../campaignContent";
+import { resolveEffectiveList } from "../campaignContent/resolveEffectiveContent";
+import { listarOficiaisGuardados, regrasDePersonagemGuardadas } from "./catalogosGuardados";
 import {
   normalizeCombatActionContent,
   normalizeConditionContent,
@@ -123,16 +113,16 @@ export async function carregarDadosConsole(campaignId: string | null): Promise<D
     escalposR,
     companionR,
   ] = await Promise.all([
-    tolerante(getCharacterRules(), "Erro ao carregar regras_personagem."),
-    tolerante(listConditions(), "Não foi possível carregar o catálogo de condições."),
-    tolerante(listCombatActions(), "Não foi possível carregar o catálogo de ações."),
-    tolerante(getCombatFlow(), "Não foi possível carregar o fluxo de combate."),
-    tolerante(listItemsEffective(campaignId), "Não foi possível carregar o catálogo de itens."),
-    tolerante(listSpellsEffective(campaignId), "Não foi possível carregar o catálogo de magias."),
-    tolerante(listProperties(), "Não foi possível carregar o catálogo de propriedades."),
-    tolerante(listRunesEffective(campaignId), "Não foi possível carregar o catálogo de runas."),
-    tolerante(listEscalpos(), "Não foi possível carregar o catálogo de escalpos."),
-    tolerante(listCompanionModelsEffective(campaignId), "Não foi possível carregar o catálogo de drones/robôs."),
+    tolerante(regrasDePersonagemGuardadas(), "Erro ao carregar regras_personagem."),
+    tolerante(listarOficiaisGuardados("condition"), "Não foi possível carregar o catálogo de condições."),
+    tolerante(listarOficiaisGuardados("combat_action"), "Não foi possível carregar o catálogo de ações."),
+    tolerante(listarOficiaisGuardados("combat_flow").then((docs) => docs[0] ?? null), "Não foi possível carregar o fluxo de combate."),
+    tolerante(resolveEffectiveList(campaignId, "item", listarOficiaisGuardados), "Não foi possível carregar o catálogo de itens."),
+    tolerante(resolveEffectiveList(campaignId, "spell", listarOficiaisGuardados), "Não foi possível carregar o catálogo de magias."),
+    tolerante(listarOficiaisGuardados("property"), "Não foi possível carregar o catálogo de propriedades."),
+    tolerante(resolveEffectiveList(campaignId, "rune", listarOficiaisGuardados), "Não foi possível carregar o catálogo de runas."),
+    tolerante(listarOficiaisGuardados("escalpo"), "Não foi possível carregar o catálogo de escalpos."),
+    tolerante(resolveEffectiveList(campaignId, "companion_model", listarOficiaisGuardados), "Não foi possível carregar o catálogo de drones/robôs."),
   ]);
 
   const regras = (regrasR.dado?.payload as CharacterRulesPayload | undefined) ?? null;

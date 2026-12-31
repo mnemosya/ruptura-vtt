@@ -11,11 +11,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpenText, Eye, EyeOff, MapPinXInside, MousePointerClick } from "lucide-react";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { abrirPino, mudarPino, pinosDaCena, porPino, type PinoHandout } from "@/lib/campaign/handoutMesaActions";
 import { hexParaPixel, type Hex } from "@/lib/vtt/hex";
+import { Linha } from "../combate/Cartao";
 import { TAM } from "../mapa/MapaHex";
-import { MiniPele } from "./MiniPele";
+import { CartaoNoPalco } from "../shell/CartaoNoPalco";
 import { EVENTO_SELECIONAR_PINO, lerNaMesa, pedirOrganizador } from "./mime";
 import "./handouts-mesa.css";
 
@@ -24,10 +26,11 @@ type Tela = (mundo: { x: number; y: number }) => { x: number; y: number } | null
 export function usePinosDeHandout(campaignId: string, sceneId: string | null) {
   const [pinos, setPinos] = useState<PinoHandout[]>([]);
   const leitura = useRef(0);
-  const reler = useCallback(async () => {
+  /** Só a primeira leitura sai da fila de actions; as outras podem vir atrás de uma escrita. */
+  const reler = useCallback(async (primeira = false) => {
     if (!sceneId) return;
     const n = ++leitura.current;
-    const r = await pinosDaCena(campaignId, sceneId);
+    const r = await (primeira ? lerDaMesa(campaignId, "pinos", sceneId) : pinosDaCena(campaignId, sceneId));
     if (n === leitura.current && r.ok) setPinos(r.data);
   }, [campaignId, sceneId]);
   useEffect(() => {
@@ -41,7 +44,7 @@ export function usePinosDeHandout(campaignId: string, sceneId: string | null) {
         if (status !== "SUBSCRIBED") return;
         if (primeira) primeira = false; else void reler();
       });
-    void reler();
+    void reler(true);
     return () => { ++leitura.current; if (canal && client) void client.removeChannel(canal); };
   }, [campaignId, sceneId, reler]);
   return { pinos, reler };
@@ -61,7 +64,6 @@ export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoPa
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
-  const caixa = useRef<HTMLDivElement>(null);
   /* Narrador arrasta o pino para qualquer ponto; sem mover, o clique abre o menu. */
   const [arrasto, setArrasto] = useState<{ id: string; q: number; r: number; solto?: boolean } | null>(null);
   useEffect(() => {
@@ -109,19 +111,6 @@ export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoPa
     return () => window.removeEventListener(EVENTO_SELECIONAR_PINO, ir);
   }, [ehNarrador]);
 
-  useEffect(() => {
-    if (!sel) return;
-    const fora = (e: PointerEvent) => {
-      const t = e.target as HTMLElement;
-      if (caixa.current?.contains(t) || t.closest?.("[data-pino-handout]")) return;
-      setSel(null);
-    };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setSel(null); };
-    window.addEventListener("pointerdown", fora, true);
-    window.addEventListener("keydown", esc);
-    return () => { window.removeEventListener("pointerdown", fora, true); window.removeEventListener("keydown", esc); };
-  }, [sel]);
-
   const telaDe = (p: PinoHandout) => mundoParaTela(hexParaPixel(arrasto?.id === p.id ? arrasto : { q: p.q, r: p.r }, TAM));
 
   async function mudar(p: PinoHandout, visivel: boolean | null) {
@@ -151,7 +140,7 @@ export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoPa
         const t = telaDe(p);
         if (!t) return null;
         return (
-          <button key={p.id} type="button" className={`hm u pino${sel === p.id ? " sel" : ""}${arrasto?.id === p.id && !arrasto.solto ? " arrastando" : ""}`} data-pino-handout={p.id}
+          <button key={p.id} type="button" className={`hm u pino${sel === p.id ? " sel" : ""}${arrasto?.id === p.id && !arrasto.solto ? " arrastando" : ""}`} data-pino-handout={p.id} data-junto-do-cartao={p.id}
             data-testid="handout-pino" data-visivel={p.visivel ? "sim" : "nao"}
             aria-label={ehNarrador ? `${p.titulo}, ${p.visivel ? "visível" : "escondido dos jogadores"}` : `${p.titulo}. Abrir`}
             title={ehNarrador ? p.titulo : undefined}
@@ -175,36 +164,15 @@ export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoPa
       ) : null}
 
       {ehNarrador && selecionado && posSel ? (
-        <div ref={caixa} className="hm ovl" role="dialog" aria-label={selecionado.titulo} data-testid="handout-pino-menu"
-          onPointerDown={(e) => e.stopPropagation()}
-          onContextMenu={(e) => e.preventDefault()}
-          style={{ position: "fixed", zIndex: 20, left: Math.min(posSel.x + 20, window.innerWidth - 310), top: Math.max(8, posSel.y - 18), width: 290, padding: 12 }}>
-          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-            <MiniPele pele={selecionado.pele} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ font: "700 13px var(--font-oxanium), sans-serif", letterSpacing: ".06em", textTransform: "uppercase" }}>{selecionado.titulo}</div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: 12.5, color: selecionado.visivel ? "#22d3aa" : "#ff8a1f" }}>
-                {selecionado.visivel ? <Eye size={14} strokeWidth={2} aria-hidden="true" /> : <EyeOff size={14} strokeWidth={2} aria-hidden="true" />}
-                {selecionado.visivel ? "Visível aos jogadores" : "Escondido dos jogadores"}
-              </div>
-            </div>
+        <CartaoNoPalco key={selecionado.id} ancora={posSel} folga={16} junto={selecionado.id} titulo={selecionado.titulo} sub={selecionado.visivel ? "Visível aos jogadores" : "Escondido dos jogadores"}
+          corDoSub={selecionado.visivel ? "ve" : "am"} onFechar={() => setSel(null)} testId="handout-pino-menu">
+          <div className="ls">
+            <Linha icone={selecionado.visivel ? <EyeOff size={18} strokeWidth={1.7} aria-hidden="true" /> : <Eye size={18} strokeWidth={1.7} aria-hidden="true" />}
+              nome={selecionado.visivel ? "Esconder dos jogadores" : "Mostrar aos jogadores"} data-testid="handout-pino-alternar" onClick={() => void mudar(selecionado, !selecionado.visivel)} />
+            <Linha icone={<BookOpenText size={18} strokeWidth={1.7} aria-hidden="true" />} nome="Abrir no Organizador" onClick={() => { setSel(null); pedirOrganizador({ menu: "handout", id: selecionado.entryId }); }} />
+            <Linha icone={<MapPinXInside size={18} strokeWidth={1.7} aria-hidden="true" />} nome="Tirar do mapa" tipo="pg" data-testid="handout-pino-tirar" onClick={() => void mudar(selecionado, null)} />
           </div>
-          <div style={{ margin: "10px 2px 8px", fontSize: 12.5, lineHeight: 1.45, color: "#7f95b3" }}>
-            {selecionado.visivel ? null : "Só você vê."}
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <button type="button" className="u mi" data-testid="handout-pino-alternar" onClick={() => void mudar(selecionado, !selecionado.visivel)}>
-              {selecionado.visivel ? <EyeOff size={15} strokeWidth={2} aria-hidden="true" /> : <Eye size={15} strokeWidth={2} aria-hidden="true" />}
-              {selecionado.visivel ? "Esconder dos jogadores" : "Mostrar aos jogadores"}
-            </button>
-            <button type="button" className="u mi" onClick={() => { setSel(null); pedirOrganizador({ menu: "handout", id: selecionado.entryId }); }}>
-              <BookOpenText size={15} strokeWidth={2} aria-hidden="true" />Abrir no Organizador
-            </button>
-            <button type="button" className="u mi perigo" data-testid="handout-pino-tirar" onClick={() => void mudar(selecionado, null)}>
-              <MapPinXInside size={15} strokeWidth={2} aria-hidden="true" />Tirar do mapa
-            </button>
-          </div>
-        </div>
+        </CartaoNoPalco>
       ) : null}
     </>
   );

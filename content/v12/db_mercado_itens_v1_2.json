@@ -1723,7 +1723,7 @@
       "preco_texto": "300",
       "preco_qualificador": null,
       "descricao_curta": "A **RV-4 Shiv** é a faca da família **Revenant**. Um sistema de vínculo acompanha sua posição depois do arremesso e permite que a lâmina refaça o caminho até o portador. Pequena e discreta, pode ser recuperada logo após o ataque ou deixada no ambiente para criar outro ângulo de retorno.",
-      "descricao_longa": "*Incomum*\n\nA **RV-4 Shiv** é a faca da família **Revenant**. Um sistema de vínculo acompanha sua posição depois do arremesso e permite que a lâmina refaça o caminho até o portador. Pequena e discreta, pode ser recuperada logo após o ataque ou deixada no ambiente para criar outro ângulo de retorno.\n\n- **Retorno vetorial:** depois de resolver um ataque de arremesso com a Shiv, você pode fazê-la retornar imediatamente à mão, sem gastar PA ou **`Reação`**, ou deixá-la onde terminou sua trajetória. Enquanto estiver a até 30 m, ela permanece vinculada a você. Um portador pode manter até 3 armas Revenant vinculadas simultaneamente.\n  Ao utilizar **Rajada (2)**, duas Shivs são arremessadas no mesmo ataque e podem permanecer vinculadas simultaneamente, ocupando dois dos vínculos disponíveis.\n  \n  Se não recuperar a Shiv imediatamente, depois você pode usar uma **`Reação`** para chamar de volta todas as armas Revenant vinculadas. Todas retornam simultaneamente e resolvem suas trajetórias de retorno.\n  \n  Cada Shiv retorna em linha reta de sua posição atual até você. Se uma ou mais trajetórias atravessarem uma criatura, resolva o retorno com um único teste de **`Precisão`** contra uma criatura atravessada, como em Rajada. Em acerto, cada Shiv cuja trajetória atravesse o alvo contribui com 1d6 de dano perfurante, somando **`Corpo`** apenas uma vez ao dano total. Todas as Shivs retornam à sua mão independentemente do resultado do ataque.\n  \n  A Shiv também pode ser arremessada deliberadamente contra um ponto ou superfície para preparar sua trajetória de retorno.\n\n**Dano:** Corpo + 1d6 perfurante\n\n**Mãos:** 1\n\n**Propriedades:** Arremesso, Silencioso, Rajada (2)\n\n**Alcance:** 15 m eficaz, até 30 m\n\n**Ocultável:** sim\n\n**Espaços:** 1\n\n**Preço:** 300 Ⱥ por unidade\n\nDados da lista de mercadorias:\n- Dano: Corpo + 1d6 perfurante\n- Mãos: 1\n- Propriedades: Arremesso, Silencioso, Rajada (2)\n- Ocultável?: Sim\n- Raridade: Incomum\n- Espaços: 1\n- Preço (Ⱥ): 300",
+      "descricao_longa": "*Incomum*\n\nA **RV-4 Shiv** é a faca da família **Revenant**. Um sistema de vínculo acompanha sua posição depois do arremesso e permite que a lâmina refaça o caminho até o portador. Pequena e discreta, pode ser recuperada logo após o ataque ou deixada no ambiente para criar outro ângulo de retorno.\n\n- **Retorno vetorial:** depois de resolver um ataque de arremesso com a Shiv, você pode fazê-la retornar imediatamente à mão, sem gastar PA ou **`Reação`**, ou deixá-la onde terminou sua trajetória. Enquanto estiver a até 30 m, ela permanece vinculada a você. Um portador pode manter até 3 armas Revenant vinculadas simultaneamente.\n  Ao utilizar **Rajada (2)**, duas Shivs são arremessadas no mesmo ataque e podem permanecer vinculadas simultaneamente, ocupando dois dos vínculos disponíveis.\n  \n  Se não recuperar a Shiv imediatamente, depois você pode usar uma **`Reação`** para chamar de volta todas as armas Revenant vinculadas. Todas retornam simultaneamente e resolvem suas trajetórias de retorno.\n  \n  Cada Shiv retorna em linha reta de sua posição atual até você. Se uma ou mais trajetórias atravessarem uma criatura, resolva o retorno com um único teste de **`Pontaria`** contra uma criatura atravessada, como em Rajada. Em acerto, cada Shiv cuja trajetória atravesse o alvo contribui com 1d6 de dano perfurante, somando **`Corpo`** apenas uma vez ao dano total. Todas as Shivs retornam à sua mão independentemente do resultado do ataque.\n  \n  A Shiv também pode ser arremessada deliberadamente contra um ponto ou superfície para preparar sua trajetória de retorno.\n\n**Dano:** Corpo + 1d6 perfurante\n\n**Mãos:** 1\n\n**Propriedades:** Arremesso, Silencioso, Rajada (2)\n\n**Alcance:** 15 m eficaz, até 30 m\n\n**Ocultável:** sim\n\n**Espaços:** 1\n\n**Preço:** 300 Ⱥ por unidade\n\nDados da lista de mercadorias:\n- Dano: Corpo + 1d6 perfurante\n- Mãos: 1\n- Propriedades: Arremesso, Silencioso, Rajada (2)\n- Ocultável?: Sim\n- Raridade: Incomum\n- Espaços: 1\n- Preço (Ⱥ): 300",
       "tags": [
         "loja"
       ],
@@ -1867,7 +1867,7 @@
       "preco_texto": "1.000 pelo conjunto",
       "preco_qualificador": "pelo conjunto",
       "descricao_curta": "A **RV-12 Razorstar** é um kit de três lâminas de arremesso da família **Revenant**. As unidades compartilham o mesmo sistema de vínculo e podem permanecer espalhadas pelo campo depois de uma rajada, formando diferentes linhas de retorno até o portador.",
-      "descricao_longa": "*Raro*\n\nA **RV-12 Razorstar** é um kit de três lâminas de arremesso da família **Revenant**. As unidades compartilham o mesmo sistema de vínculo e podem permanecer espalhadas pelo campo depois de uma rajada, formando diferentes linhas de retorno até o portador.\n\n- **Retorno vetorial:** depois de resolver um ataque de arremesso com uma Razorstar, você pode fazê-la retornar imediatamente à mão, sem gastar PA ou **`Reação`**, ou deixá-la onde terminou sua trajetória. Enquanto estiver a até 30 m, ela permanece vinculada a você. Um portador pode manter até 3 armas Revenant vinculadas simultaneamente.\n  Ao utilizar Rajada (3), as três Razorstars são arremessadas com o mesmo ataque e podem permanecer vinculadas ao mesmo tempo, ocupando os 3 vínculos disponíveis.\n  \n  Se não recuperar as Razorstars imediatamente, depois você pode usar uma **`Reação`** para chamar de volta todas as unidades vinculadas. Todas retornam simultaneamente.\n  \n  Sempre que as Razorstars retornam, cada uma percorre uma linha reta de sua posição atual até você. Se pelo menos uma dessas trajetórias atravessar uma criatura, resolva o retorno com um único teste de **`Precisão`**, como em um uso de Rajada (3), contra uma criatura atravessada por pelo menos uma das trajetórias. Em acerto, cada Razorstar cuja trajetória atravesse o alvo contribui com 1d4 de dano cortante, somando **`Corpo`** apenas uma vez ao dano total. Todas as Razorstars retornam à sua mão independentemente do resultado.\n  \n  As Razorstars também podem ser arremessadas deliberadamente contra pontos ou superfícies para preparar suas trajetórias de retorno.\n\n**Kit:** 3 Razorstars\n\n**Dano:** Corpo + 1d4 cortante\n\n**Mãos:** 1\n\n**Propriedades:** Arremesso, Silencioso, Sangramento, Rajada (3)\n\n**Alcance:** 10 m eficaz, até 20 m\n\n**Ocultável:** sim\n\n**Espaços:** 1 (kit)\n\n**Preço:** 1.000 Ⱥ por kit\n\nDados da lista de mercadorias:\n- Dano: Corpo + 1d4 cortante\n- Mãos: 1\n- Propriedades: Arremesso, Silencioso, Sangramento, Rajada (3)\n- Ocultável?: Sim\n- Raridade: Raro\n- Espaços: 1 (kit de 3)\n- Preço (Ⱥ): 1.000",
+      "descricao_longa": "*Raro*\n\nA **RV-12 Razorstar** é um kit de três lâminas de arremesso da família **Revenant**. As unidades compartilham o mesmo sistema de vínculo e podem permanecer espalhadas pelo campo depois de uma rajada, formando diferentes linhas de retorno até o portador.\n\n- **Retorno vetorial:** depois de resolver um ataque de arremesso com uma Razorstar, você pode fazê-la retornar imediatamente à mão, sem gastar PA ou **`Reação`**, ou deixá-la onde terminou sua trajetória. Enquanto estiver a até 30 m, ela permanece vinculada a você. Um portador pode manter até 3 armas Revenant vinculadas simultaneamente.\n  Ao utilizar Rajada (3), as três Razorstars são arremessadas com o mesmo ataque e podem permanecer vinculadas ao mesmo tempo, ocupando os 3 vínculos disponíveis.\n  \n  Se não recuperar as Razorstars imediatamente, depois você pode usar uma **`Reação`** para chamar de volta todas as unidades vinculadas. Todas retornam simultaneamente.\n  \n  Sempre que as Razorstars retornam, cada uma percorre uma linha reta de sua posição atual até você. Se pelo menos uma dessas trajetórias atravessar uma criatura, resolva o retorno com um único teste de **`Pontaria`**, como em um uso de Rajada (3), contra uma criatura atravessada por pelo menos uma das trajetórias. Em acerto, cada Razorstar cuja trajetória atravesse o alvo contribui com 1d4 de dano cortante, somando **`Corpo`** apenas uma vez ao dano total. Todas as Razorstars retornam à sua mão independentemente do resultado.\n  \n  As Razorstars também podem ser arremessadas deliberadamente contra pontos ou superfícies para preparar suas trajetórias de retorno.\n\n**Kit:** 3 Razorstars\n\n**Dano:** Corpo + 1d4 cortante\n\n**Mãos:** 1\n\n**Propriedades:** Arremesso, Silencioso, Sangramento, Rajada (3)\n\n**Alcance:** 10 m eficaz, até 20 m\n\n**Ocultável:** sim\n\n**Espaços:** 1 (kit)\n\n**Preço:** 1.000 Ⱥ por kit\n\nDados da lista de mercadorias:\n- Dano: Corpo + 1d4 cortante\n- Mãos: 1\n- Propriedades: Arremesso, Silencioso, Sangramento, Rajada (3)\n- Ocultável?: Sim\n- Raridade: Raro\n- Espaços: 1 (kit de 3)\n- Preço (Ⱥ): 1.000",
       "tags": [
         "loja"
       ],
@@ -2203,7 +2203,7 @@
       "preco_texto": "600",
       "preco_qualificador": null,
       "descricao_curta": "A **RV-20 Grudge** é o machado de mão da família **Revenant**. Seu mecanismo de retorno foi reforçado para controlar uma arma mais pesada, mantendo o vínculo mesmo depois de impactos violentos e trazendo o machado de volta pelo caminho direto até o portador.",
-      "descricao_longa": "*Raro*\n\nA **RV-20 Grudge** é o machado de mão da família **Revenant**. Seu mecanismo de retorno foi reforçado para controlar uma arma mais pesada, mantendo o vínculo mesmo depois de impactos violentos e trazendo o machado de volta pelo caminho direto até o portador.\n\n- **Retorno vetorial:** depois de resolver um ataque de arremesso com a Grudge, você pode fazê-la retornar imediatamente à mão, sem gastar PA ou **`Reação`**, ou deixá-la onde terminou sua trajetória. Enquanto estiver a até 30 m, ela permanece vinculada a você. Um portador pode manter até 3 armas Revenant vinculadas simultaneamente.\n  Se não recuperar a Grudge imediatamente, depois você pode usar uma **`Reação`** para chamar de volta todas as armas Revenant vinculadas. Todas retornam simultaneamente e resolvem suas trajetórias de retorno.\n  \n  Sempre que a Grudge retorna, ela percorre uma linha reta de sua posição atual até você. Se sua trajetória atravessar uma criatura, você pode realizar um teste de **`Precisão`** contra uma criatura atravessada. Se outras armas Revenant retornarem simultaneamente e também atravessarem o alvo, resolva um único teste para todas, como em Rajada. Em acerto, cada arma cuja trajetória atravesse o alvo contribui com seu dado de dano, somando **`Corpo`** apenas uma vez ao dano total. A Grudge retorna à sua mão independentemente do resultado do ataque.\n  \n  A Grudge também pode ser arremessada deliberadamente contra um ponto ou superfície para preparar sua trajetória de retorno.\n\n**Dano:** Corpo + 1d8 cortante\n\n**Mãos:** 1\n\n**Propriedades:** Sangramento, Arremesso\n\n**Alcance:** 8 m eficaz, até 16 m\n\n**Ocultável:** não\n\n**Espaços:** 1\n\n**Preço:** 600 Ⱥ\n\nDados da lista de mercadorias:\n- Dano: Corpo + 1d8 cortante\n- Mãos: 1\n- Propriedades: Sangramento, Arremesso\n- Ocultável?: Não\n- Raridade: Raro\n- Espaços: 1\n- Preço (Ⱥ): 600",
+      "descricao_longa": "*Raro*\n\nA **RV-20 Grudge** é o machado de mão da família **Revenant**. Seu mecanismo de retorno foi reforçado para controlar uma arma mais pesada, mantendo o vínculo mesmo depois de impactos violentos e trazendo o machado de volta pelo caminho direto até o portador.\n\n- **Retorno vetorial:** depois de resolver um ataque de arremesso com a Grudge, você pode fazê-la retornar imediatamente à mão, sem gastar PA ou **`Reação`**, ou deixá-la onde terminou sua trajetória. Enquanto estiver a até 30 m, ela permanece vinculada a você. Um portador pode manter até 3 armas Revenant vinculadas simultaneamente.\n  Se não recuperar a Grudge imediatamente, depois você pode usar uma **`Reação`** para chamar de volta todas as armas Revenant vinculadas. Todas retornam simultaneamente e resolvem suas trajetórias de retorno.\n  \n  Sempre que a Grudge retorna, ela percorre uma linha reta de sua posição atual até você. Se sua trajetória atravessar uma criatura, você pode realizar um teste de **`Pontaria`** contra uma criatura atravessada. Se outras armas Revenant retornarem simultaneamente e também atravessarem o alvo, resolva um único teste para todas, como em Rajada. Em acerto, cada arma cuja trajetória atravesse o alvo contribui com seu dado de dano, somando **`Corpo`** apenas uma vez ao dano total. A Grudge retorna à sua mão independentemente do resultado do ataque.\n  \n  A Grudge também pode ser arremessada deliberadamente contra um ponto ou superfície para preparar sua trajetória de retorno.\n\n**Dano:** Corpo + 1d8 cortante\n\n**Mãos:** 1\n\n**Propriedades:** Sangramento, Arremesso\n\n**Alcance:** 8 m eficaz, até 16 m\n\n**Ocultável:** não\n\n**Espaços:** 1\n\n**Preço:** 600 Ⱥ\n\nDados da lista de mercadorias:\n- Dano: Corpo + 1d8 cortante\n- Mãos: 1\n- Propriedades: Sangramento, Arremesso\n- Ocultável?: Não\n- Raridade: Raro\n- Espaços: 1\n- Preço (Ⱥ): 600",
       "tags": [
         "loja"
       ],
@@ -3972,7 +3972,7 @@
           "Preço (Ⱥ)": "1.500"
         },
         "espacos_texto": "2",
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "municao_compativel": "mun_escopeta",
         "classe_porte": "media"
@@ -4055,7 +4055,7 @@
       "preco_texto": "2.500",
       "preco_qualificador": null,
       "descricao_curta": "A **BB-14 Sprawl** é a espingarda da família **Blackbloom**. Um regulador interno modifica a dispersão da carga antes que ela deixe o cano, alternando entre um agrupamento compacto e uma abertura larga.",
-      "descricao_longa": "*Raro*\n\nA **BB-14 Sprawl** é a espingarda da família **Blackbloom**. Um regulador interno modifica a dispersão da carga antes que ela deixe o cano, alternando entre um agrupamento compacto e uma abertura larga.\n\n- **Padrão adaptativo:** antes de atacar com a Sprawl, escolha um dos padrões abaixo.\n  - **Concentrado:** resolva o ataque normalmente contra uma única criatura. O disparo causa **2d6 de dano perfurante** e utiliza normalmente as propriedades da arma.\n  \n  - **Aberto:** o disparo forma um cone de **5 m** com abertura de 45°. Faça um único teste de **`Balística`** e compare o resultado separadamente com a Defesa de cada criatura no cone. Cada criatura atingida sofre **1d8 de dano perfurante**.\n    Determine o grau de sucesso separadamente contra cada criatura. Cada criatura atingida é considerada acertada no tronco e utiliza a armadura dessa região, independentemente da margem obtida.\n\n**Munição:** 6\n\n**Dano:** 2d6 perfurante\n\n**Mãos:** 2\n\n**Propriedades:** Sangramento, Dispersão\n\n**Alcance:** 15 m eficaz, até 30 m com –2 de desvantagem\n\n**Espaços:** 3\n\n**Preço:** 2.500 Ⱥ\n\nDados da lista de mercadorias:\n- Dano: 2d6 perfurante\n- Mãos: 2\n- Propriedades: Sangramento, Dispersão\n- Munição: 6\n- Ocultável?: Não\n- Raridade: Raro\n- Espaços: 3\n- Preço (Ⱥ): 2.500",
+      "descricao_longa": "*Raro*\n\nA **BB-14 Sprawl** é a espingarda da família **Blackbloom**. Um regulador interno modifica a dispersão da carga antes que ela deixe o cano, alternando entre um agrupamento compacto e uma abertura larga.\n\n- **Padrão adaptativo:** antes de atacar com a Sprawl, escolha um dos padrões abaixo.\n  - **Concentrado:** resolva o ataque normalmente contra uma única criatura. O disparo causa **2d6 de dano perfurante** e utiliza normalmente as propriedades da arma.\n  \n  - **Aberto:** o disparo forma um cone de **5 m** com abertura de 45°. Faça um único teste de **`Pontaria`** e compare o resultado separadamente com a Defesa de cada criatura no cone. Cada criatura atingida sofre **1d8 de dano perfurante**.\n    Determine o grau de sucesso separadamente contra cada criatura. Cada criatura atingida é considerada acertada no tronco e utiliza a armadura dessa região, independentemente da margem obtida.\n\n**Munição:** 6\n\n**Dano:** 2d6 perfurante\n\n**Mãos:** 2\n\n**Propriedades:** Sangramento, Dispersão\n\n**Alcance:** 15 m eficaz, até 30 m com –2 de desvantagem\n\n**Espaços:** 3\n\n**Preço:** 2.500 Ⱥ\n\nDados da lista de mercadorias:\n- Dano: 2d6 perfurante\n- Mãos: 2\n- Propriedades: Sangramento, Dispersão\n- Munição: 6\n- Ocultável?: Não\n- Raridade: Raro\n- Espaços: 3\n- Preço (Ⱥ): 2.500",
       "tags": [
         "loja"
       ],
@@ -4121,7 +4121,7 @@
       "preco_texto": "4.000",
       "preco_qualificador": null,
       "descricao_curta": "A **BB-30 Blight** é a escopeta pesada da família **Blackbloom**. Seu mecanismo de dispersão suporta uma carga maior e uma abertura mais extensa, permitindo que um único disparo cubra uma porção considerável do espaço à frente da arma.",
-      "descricao_longa": "*Muito raro*\n\nA **BB-30 Blight** é a escopeta pesada da família **Blackbloom**. Seu mecanismo de dispersão suporta uma carga maior e uma abertura mais extensa, permitindo que um único disparo cubra uma porção considerável do espaço à frente da arma.\n\n- **Padrão adaptativo:** antes de atacar com a Blight, escolha um dos padrões abaixo.\n  - **Concentra****do:** resolva o ataque normalmente contra uma única criatura. O disparo causa **2d8 de dano perfurante** e utiliza normalmente as propriedades da arma.\n  \n  - **Aberto:** o disparo forma um cone de **6 m** com abertura de 45°. Faça um único teste de **`Balística`** e compare o resultado separadamente com a Defesa de cada criatura no cone. Cada criatura atingida sofre **2d6 de dano perfurante**.\n    Determine o grau de sucesso separadamente contra cada criatura. Cada criatura atingida é considerada acertada no tronco e utiliza a armadura dessa região, independentemente da margem obtida.\n\n**Munição:** 8\n\n**Dano:** 2d8 perfurante\n\n**Mãos:** 2\n\n**Propriedades:** Sangramento, Atordoamento, Dispersão\n\n**Alcance:** 15 m eficaz, até 30 m com –2 de desvantagem\n\n**Espaços:** 3\n\n**Preço:** 4.000 Ⱥ\n\nDados da lista de mercadorias:\n- Dano: 2d8 perfurante\n- Mãos: 2\n- Propriedades: Sangramento, Atordoamento, Dispersão\n- Munição: 8\n- Ocultável?: Não\n- Raridade: Muito raro\n- Espaços: 3\n- Preço (Ⱥ): 4.000",
+      "descricao_longa": "*Muito raro*\n\nA **BB-30 Blight** é a escopeta pesada da família **Blackbloom**. Seu mecanismo de dispersão suporta uma carga maior e uma abertura mais extensa, permitindo que um único disparo cubra uma porção considerável do espaço à frente da arma.\n\n- **Padrão adaptativo:** antes de atacar com a Blight, escolha um dos padrões abaixo.\n  - **Concentra****do:** resolva o ataque normalmente contra uma única criatura. O disparo causa **2d8 de dano perfurante** e utiliza normalmente as propriedades da arma.\n  \n  - **Aberto:** o disparo forma um cone de **6 m** com abertura de 45°. Faça um único teste de **`Pontaria`** e compare o resultado separadamente com a Defesa de cada criatura no cone. Cada criatura atingida sofre **2d6 de dano perfurante**.\n    Determine o grau de sucesso separadamente contra cada criatura. Cada criatura atingida é considerada acertada no tronco e utiliza a armadura dessa região, independentemente da margem obtida.\n\n**Munição:** 8\n\n**Dano:** 2d8 perfurante\n\n**Mãos:** 2\n\n**Propriedades:** Sangramento, Atordoamento, Dispersão\n\n**Alcance:** 15 m eficaz, até 30 m com –2 de desvantagem\n\n**Espaços:** 3\n\n**Preço:** 4.000 Ⱥ\n\nDados da lista de mercadorias:\n- Dano: 2d8 perfurante\n- Mãos: 2\n- Propriedades: Sangramento, Atordoamento, Dispersão\n- Munição: 8\n- Ocultável?: Não\n- Raridade: Muito raro\n- Espaços: 3\n- Preço (Ⱥ): 4.000",
       "tags": [
         "loja"
       ],
@@ -5359,7 +5359,7 @@
       "preco_texto": "1.400",
       "preco_qualificador": null,
       "descricao_curta": "Originalmente desenvolvido para contenção civil, o ofuscador projeta um pulso de luz coerente diretamente contra o campo visual do alvo. O clarão aquece a superfície atingida, mas sua principal função é saturar olhos e sensores ópticos.",
-      "descricao_longa": "*Raro*\n\nOriginalmente desenvolvido para contenção civil, o ofuscador projeta um pulso de luz coerente diretamente contra o campo visual do alvo. O clarão aquece a superfície atingida, mas sua principal função é saturar olhos e sensores ópticos.\n\nO disparo não produz explosão ou estampido, embora o clarão ainda possa denunciar a trajetória da arma.\n\n**Cargas:** 8\n\n**Dano:** 1d4 ígneo\n\n**Propriedades:** Ofuscamento, Silencioso\n\n**Alcance:** 12 m eficaz, até 24 m com –2 de desvantagem\n\n**Clarão difuso:** em vez de realizar um ataque comum, consuma 2 cargas para projetar um cone de 4 metros. Faça um único teste de **`Balística`** e compare o resultado com a ação defensiva de cada criatura na área. Criaturas atingidas ficam **`Ofuscadas`** até o fim do próximo turno delas. Essa descarga não causa dano.\n\n**Ocultável:** sim\n\n**Espaços:** 1\n\n**Preço:** 1.400 Ⱥ\n\nDados da lista de mercadorias:\n- Cargas: 8\n- Dano: 1d4 ígneo\n- Propriedades: Ofuscamento, Silencioso\n- Ocultável?: Sim\n- Raridade: Raro\n- Espaços: 1\n- Preço (Ⱥ): 1.400",
+      "descricao_longa": "*Raro*\n\nOriginalmente desenvolvido para contenção civil, o ofuscador projeta um pulso de luz coerente diretamente contra o campo visual do alvo. O clarão aquece a superfície atingida, mas sua principal função é saturar olhos e sensores ópticos.\n\nO disparo não produz explosão ou estampido, embora o clarão ainda possa denunciar a trajetória da arma.\n\n**Cargas:** 8\n\n**Dano:** 1d4 ígneo\n\n**Propriedades:** Ofuscamento, Silencioso\n\n**Alcance:** 12 m eficaz, até 24 m com –2 de desvantagem\n\n**Clarão difuso:** em vez de realizar um ataque comum, consuma 2 cargas para projetar um cone de 4 metros. Faça um único teste de **`Pontaria`** e compare o resultado com a ação defensiva de cada criatura na área. Criaturas atingidas ficam **`Ofuscadas`** até o fim do próximo turno delas. Essa descarga não causa dano.\n\n**Ocultável:** sim\n\n**Espaços:** 1\n\n**Preço:** 1.400 Ⱥ\n\nDados da lista de mercadorias:\n- Cargas: 8\n- Dano: 1d4 ígneo\n- Propriedades: Ofuscamento, Silencioso\n- Ocultável?: Sim\n- Raridade: Raro\n- Espaços: 1\n- Preço (Ⱥ): 1.400",
       "tags": [
         "loja"
       ],
@@ -5755,7 +5755,7 @@
       "preco_texto": "3.200",
       "preco_qualificador": null,
       "descricao_curta": "O ressonador converte a carga da célula em uma onda de pressão sonora. O disparo não queima ou eletrocuta: comprime o ar e atinge o alvo como um impacto invisível, capaz de romper tímpanos, desequilibrar corpos e deslocar objetos.",
-      "descricao_longa": "*Raro*\n\nO ressonador converte a carga da célula em uma onda de pressão sonora. O disparo não queima ou eletrocuta: comprime o ar e atinge o alvo como um impacto invisível, capaz de romper tímpanos, desequilibrar corpos e deslocar objetos.\n\nComo causa dano físico contundente, seu ataque pode ser reduzido por armaduras físicas.\n\n**Onda ampla:** em vez de realizar um ataque comum, consuma 2 cargas para atingir todas as criaturas em um cone de 4 metros. Faça um único teste de **`Balística`** e compare-o com cada ação defensiva. O dano da descarga é reduzido para **1d6 contundente**, e cada criatura atingida é empurrada 1 metro.\n\n**Cargas:** 12\n\n**Dano:** 1d10 contundente\n\n**Propriedades:** Contusão, Empurrão\n\n**Alcance:** 15 m eficaz, até 30 m com –2 de desvantagem\n\n**Ocultável:** não\n\n**Espaços:** 2\n\n**Preço:** 3.200 Ⱥ\n\nDados da lista de mercadorias:\n- Cargas: 12\n- Dano: 1d10 contundente\n- Propriedades: Contusão, Empurrão\n- Ocultável?: Não\n- Raridade: Raro\n- Espaços: 2\n- Preço (Ⱥ): 3.200",
+      "descricao_longa": "*Raro*\n\nO ressonador converte a carga da célula em uma onda de pressão sonora. O disparo não queima ou eletrocuta: comprime o ar e atinge o alvo como um impacto invisível, capaz de romper tímpanos, desequilibrar corpos e deslocar objetos.\n\nComo causa dano físico contundente, seu ataque pode ser reduzido por armaduras físicas.\n\n**Onda ampla:** em vez de realizar um ataque comum, consuma 2 cargas para atingir todas as criaturas em um cone de 4 metros. Faça um único teste de **`Pontaria`** e compare-o com cada ação defensiva. O dano da descarga é reduzido para **1d6 contundente**, e cada criatura atingida é empurrada 1 metro.\n\n**Cargas:** 12\n\n**Dano:** 1d10 contundente\n\n**Propriedades:** Contusão, Empurrão\n\n**Alcance:** 15 m eficaz, até 30 m com –2 de desvantagem\n\n**Ocultável:** não\n\n**Espaços:** 2\n\n**Preço:** 3.200 Ⱥ\n\nDados da lista de mercadorias:\n- Cargas: 12\n- Dano: 1d10 contundente\n- Propriedades: Contusão, Empurrão\n- Ocultável?: Não\n- Raridade: Raro\n- Espaços: 2\n- Preço (Ⱥ): 3.200",
       "tags": [
         "loja"
       ],
@@ -6525,7 +6525,7 @@
             "dado_dano": "1d6",
             "tipo_dano": "fisico",
             "subtipo_dano": "perfurante",
-            "pericia_teste": "precisao",
+            "pericia_teste": "pontaria",
             "soma_atributo": "corpo"
           },
           {
@@ -6554,7 +6554,7 @@
           "Preço (Ⱥ)": "120"
         },
         "espacos_texto": "1 (kit de 4)",
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "soma_atributo": "corpo",
         "slots_runa_max": 1,
         "classe_porte": "leve"
@@ -9926,8 +9926,8 @@
       "preco": 1200,
       "preco_texto": "Ⱥ 1.200",
       "preco_qualificador": null,
-      "descricao_curta": "Concede +1 em Balística ou Precisão com armas empunhadas.",
-      "descricao_longa": "Dados da lista de mercadorias:\n- Resumo: Concede +1 em Balística ou Precisão com armas empunhadas.\n- Raridade: Módulo\n- Espaços: 1\n- Preço: Ⱥ 1.200",
+      "descricao_curta": "Concede +1 em Pontaria com armas empunhadas.",
+      "descricao_longa": "Dados da lista de mercadorias:\n- Resumo: Concede +1 em Pontaria com armas empunhadas.\n- Raridade: Módulo\n- Espaços: 1\n- Preço: Ⱥ 1.200",
       "tags": [
         "loja"
       ],
@@ -9940,7 +9940,7 @@
         "tipo_tabela": "Nome",
         "campos": {
           "Nome": "↳ Estabilizador de Precisão",
-          "Resumo": "Concede +1 em Balística ou Precisão com armas empunhadas.",
+          "Resumo": "Concede +1 em Pontaria com armas empunhadas.",
           "Raridade": "Módulo",
           "Espaços": "1",
           "Preço": "Ⱥ 1.200"
@@ -9975,7 +9975,7 @@
       "estatisticas": {
         "campos_tabela": {
           "Nome": "↳ Estabilizador de Precisão",
-          "Resumo": "Concede +1 em Balística ou Precisão com armas empunhadas.",
+          "Resumo": "Concede +1 em Pontaria com armas empunhadas.",
           "Raridade": "Módulo",
           "Espaços": "1",
           "Preço": "Ⱥ 1.200"
@@ -14079,8 +14079,8 @@
       "preco": 70,
       "preco_texto": "70",
       "preco_qualificador": null,
-      "descricao_curta": "Permite realizar Desafios de Acesso contra fechaduras mecânicas com Precisão.",
-      "descricao_longa": "*Incomum*\n\nEstojo compacto contendo diferentes gazuas, tensores, chaves falsas e lâminas finas de metal, projetadas para manipular trancas mecânicas comuns e algumas fechaduras de segurança intermediária.\n\n- **Efeito: **permite realizar a ação **Acessar** contra fechaduras mecânicas utilizando **`Precisão`**. O kit não funciona em proteções digitais e não neutraliza armadilhas independentes associadas ao acesso.\n\n- **Espaços:** 1\n\n- **Preço: **Ⱥ 70\n\nDados da lista de mercadorias:\n- Efeito: Permite realizar Desafios de Acesso contra fechaduras mecânicas com Precisão.\n- Raridade: Incomum\n- Espaços: 1\n- Preço (Ⱥ): 70",
+      "descricao_curta": "Permite realizar Desafios de Acesso contra fechaduras mecânicas com Finesse.",
+      "descricao_longa": "*Incomum*\n\nEstojo compacto contendo diferentes gazuas, tensores, chaves falsas e lâminas finas de metal, projetadas para manipular trancas mecânicas comuns e algumas fechaduras de segurança intermediária.\n\n- **Efeito: **permite realizar a ação **Acessar** contra fechaduras mecânicas utilizando **`Finesse`**. O kit não funciona em proteções digitais e não neutraliza armadilhas independentes associadas ao acesso.\n\n- **Espaços:** 1\n\n- **Preço: **Ⱥ 70\n\nDados da lista de mercadorias:\n- Efeito: Permite realizar Desafios de Acesso contra fechaduras mecânicas com Finesse.\n- Raridade: Incomum\n- Espaços: 1\n- Preço (Ⱥ): 70",
       "tags": [
         "loja"
       ],
@@ -14090,7 +14090,7 @@
         "tipo_tabela": "Item",
         "campos": {
           "Item": "Kit de lock picking",
-          "Efeito": "Permite realizar Desafios de Acesso contra fechaduras mecânicas com Precisão.",
+          "Efeito": "Permite realizar Desafios de Acesso contra fechaduras mecânicas com Finesse.",
           "Raridade": "Incomum",
           "Espaços": "1",
           "Preço (Ⱥ)": "70"
@@ -14119,7 +14119,7 @@
       "estatisticas": {
         "campos_tabela": {
           "Item": "Kit de lock picking",
-          "Efeito": "Permite realizar Desafios de Acesso contra fechaduras mecânicas com Precisão.",
+          "Efeito": "Permite realizar Desafios de Acesso contra fechaduras mecânicas com Finesse.",
           "Raridade": "Incomum",
           "Espaços": "1",
           "Preço (Ⱥ)": "70"

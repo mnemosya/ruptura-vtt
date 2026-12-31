@@ -1,23 +1,24 @@
 "use client";
 
 /**
- * Compêndio: o livro de RUPTURA v1.2 (sincronizado do Notion) num modal
+ * Compêndio: o livro de RUPTURA (sincronizado do Notion) num modal
  * com o visual do Códex da Forja. Índice do livro à esquerda, leitura à
  * direita, busca e "voltar" no cabeçalho.
  * Ver docs/product/PLANO_COMPENDIO_NOTION.md, Fase 2.
  */
 
-import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Search, TableOfContents, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, TableOfContents, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { BlocoCompendio, CapituloCompendio } from "@/lib/compendio/tipos";
+import { VERSAO_ATUAL_COMPENDIO, type BlocoCompendio, type CapituloCompendio } from "@/lib/compendio/tipos";
 import { CabecalhoCodex, Shell, useIndiceAtivo } from "@/features/forja/Codex";
 import { Key, Mono } from "@/features/forja/ui";
 import { oxanium } from "@/styles/oxanium";
 import { useCamada } from "@/hooks/camadas";
 import "@/features/forja/forja.css";
 import "./compendio.css";
-import { abrirCapituloAction, enviarSelecaoAoChatAction, enviarTrechoAoChatAction, listarCapitulosAction, textosDoLivroAction } from "./acoes";
+import { enviarSelecaoAoChatAction, enviarTrechoAoChatAction } from "./acoes";
+import { lerCapitulo, lerLinhas, lerTextos, livroGuardado } from "./livroEmMemoria";
 import { BotaoExpandir, Blocos, type ContextoLeitura } from "./Blocos";
 import { dadosDaParte, SumarioLivro } from "./SumarioLivro";
 import { BotaoParteLivro } from "./BotaoParteLivro";
@@ -35,38 +36,13 @@ import {
   vizinhos,
   type DestinoLivro,
   type LinhaCapitulo,
+  type TrechoBuscaLivro,
 } from "./modelo";
 import { localizarAncora, resolverCorrespondencia } from "@/lib/compendio/referencias";
 import { ehEnter } from "@/components/ui/teclado";
+import { gravarUltimoLido, ultimoLidoNoLivro } from "./ultimoLido";
 
-const CHAVE_ULTIMO_LIDO = "ruptura:compendio:ultimo";
 const SEM_ABERTOS = new Set<string>();
-
-/** A chave histórica guarda o pageId literal. As novas guardam também o fragmento. */
-function lerUltimoLido(versao?: string): DestinoLivro | null {
-  try {
-    if (versao !== "1.5") {
-      const pageId = localStorage.getItem(CHAVE_ULTIMO_LIDO);
-      if (!localStorage.getItem(`${CHAVE_ULTIMO_LIDO}:1.2`) && pageId) return { pageId };
-    }
-    const lido = JSON.parse(localStorage.getItem(`${CHAVE_ULTIMO_LIDO}:${versao ?? "1.2"}`) ?? "null");
-    return lido && typeof lido.pageId === "string" ? {
-      pageId: lido.pageId,
-      ancora: typeof lido.ancora === "string" ? lido.ancora : undefined,
-    } : null;
-  } catch {
-    return null;
-  }
-}
-
-function gravarUltimoLido(destino: DestinoLivro, versao?: string) {
-  try {
-    localStorage.setItem(`${CHAVE_ULTIMO_LIDO}:${versao ?? "1.2"}`, JSON.stringify(destino));
-    if (versao !== "1.5") localStorage.setItem(CHAVE_ULTIMO_LIDO, destino.pageId);
-  } catch {
-    // sem armazenamento: nada a fazer
-  }
-}
 
 export function LivroCodex({ campaignId, inicial, buscaInicial = "", versao, abrirMochilaNoMercado, abrirForja, onClose }: { campaignId: string | null; inicial?: DestinoLivro | null; buscaInicial?: string; versao?: "1.2"; abrirMochilaNoMercado?: () => void; abrirForja?: () => void; onClose: () => void }) {
   const [montado, setMontado] = useState(false);
@@ -85,7 +61,9 @@ export function LivroCodex({ campaignId, inicial, buscaInicial = "", versao, abr
 type PaginaLivro = DestinoLivro | "introducao" | null;
 
 function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercado, abrirForja, onClose }: { campaignId: string | null; inicial: DestinoLivro | null; buscaInicial: string; versao?: "1.2"; abrirMochilaNoMercado?: () => void; abrirForja?: () => void; onClose?: () => void }) {
-  const [linhas, setLinhas] = useState<LinhaCapitulo[] | null>(null);
+  // Reabrir começa do que já foi lido, sem tela de carregamento.
+  const [guardado] = useState(() => livroGuardado(versao));
+  const [linhas, setLinhas] = useState<LinhaCapitulo[] | null>(guardado.linhas);
   const [erro, setErro] = useState<string | null>(null);
   const [pedido, setAtual] = useState<PaginaLivro>(inicial);
   const correspondencias = useMemo(() => linhas?.flatMap((l) => l.correspondencias ?? []) ?? [], [linhas]);
@@ -93,10 +71,10 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   const [navegou, setNavegou] = useState(false);
   const [historico, setHistorico] = useState<PaginaLivro[]>([]);
   const [ultimoLido, setUltimoLido] = useState<DestinoLivro | null>(null);
-  const [capitulos, setCapitulos] = useState<Map<string, CapituloCompendio>>(new Map());
+  const [capitulos, setCapitulos] = useState<Map<string, CapituloCompendio>>(guardado.capitulos);
   const [carregando, setCarregando] = useState(false);
   const [busca, setBusca] = useState(buscaInicial);
-  const [textos, setTextos] = useState<Map<string, string> | undefined>(undefined);
+  const [textos, setTextos] = useState<Map<string, TrechoBuscaLivro[]> | undefined>(guardado.textos);
   const pedindoTextos = useRef(false);
   const [abertosPorPagina, setAbertosPorPagina] = useState<Map<string, Set<string>>>(new Map());
   const pageIdAtual = atual?.pageId;
@@ -113,11 +91,11 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
 
   /** No celular o índice vira gaveta e a busca abre por um botão (desktop: sempre visíveis). */
   const [indiceAberto, setIndiceAberto] = useState(false);
-  const livroV15 = linhas?.[0]?.versaoLivro === "1.5";
+  const versaoLivro = linhas?.length ? linhas[0].versaoLivro ?? "1.2" : versao ?? VERSAO_ATUAL_COMPENDIO;
+  const livroV15 = versaoLivro === "1.5";
   const vendoSumario = livroV15 && pedido === null;
   const nomeCapa = vendoSumario ? "Sumário" : "Introdução";
   const grupos = useMemo(() => agruparPorSecao(linhas ?? []), [linhas]);
-  const [indiceRecolhido, setIndiceRecolhido] = useState(false);
   const [parteAberta, setParteAberta] = useState<string | null>(null);
   const idPartes = useId();
   const [secoesExpandidas, setSecoesExpandidas] = useState<Map<string, boolean>>(() => new Map());
@@ -131,7 +109,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   }, [indiceAberto]);
 
   /** Imagem aberta em tela cheia ("Expandir"). */
-  const [ampliada, setAmpliada] = useState<{ url: string; legenda: string } | null>(null);
+  const [ampliada, setAmpliada] = useState<{ url: string; legenda: string; espelhada?: boolean } | null>(null);
 
   /** Menu de contexto sobre uma seleção (só na mesa: fora dela não há chat). */
   const [menuSelecao, setMenuSelecao] = useState<{ x: number; y: number; texto: string; ancora: string | null } | null>(null);
@@ -185,20 +163,20 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
 
   useEffect(() => {
     let vivo = true;
-    void listarCapitulosAction(campaignId, versao).then((r) => {
+    void lerLinhas(campaignId, versao).then((r) => {
       if (!vivo) return;
+      if ((!r.ok || !r.dados) && guardado.linhas) return;
       if (!r.ok || !r.dados) return setErro(r.erro ?? "Não foi possível carregar o Compêndio.");
       setLinhas(r.dados);
       // Sem destino pedido, a capa abre primeiro. O último capítulo aparece no botão de retomada.
-      const salvo = lerUltimoLido(r.dados[0]?.versaoLivro);
-      const ultimo = salvo ? resolverCorrespondencia(salvo, r.dados.flatMap((l) => l.correspondencias ?? [])) : null;
-      setUltimoLido(ultimo && r.dados.some((c) => c.pageId === ultimo.pageId) ? ultimo : null);
+      setUltimoLido(ultimoLidoNoLivro(r.dados));
     });
     return () => { vivo = false; };
-  }, [campaignId, versao]);
+  }, [campaignId, versao, guardado]);
 
   const capituloGuardado = atual ? capitulos.get(atual.pageId) ?? null : null;
   const capitulo = useMemo(() => capituloGuardado ? imagensDoCapitulo(capituloGuardado) : null, [capituloGuardado]);
+  const capaEspelhada = capitulo?.notionPageId === "4310a136355281eab4b9c659688555f5"; // Máquinas Autônomas
 
   useEffect(() => {
     if (atual && capitulo) {
@@ -211,7 +189,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
     if (!linhas || !atual || capitulos.has(atual.pageId)) return;
     let vivo = true;
     setCarregando(true);
-    void abrirCapituloAction(campaignId, atual.pageId, versao).then((r) => {
+    void lerCapitulo(campaignId, atual.pageId, versao).then((r) => {
       if (!vivo) return;
       setCarregando(false);
       if (!r.ok || !r.dados) return setErro(r.erro ?? "Não foi possível abrir o capítulo.");
@@ -226,7 +204,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   useEffect(() => {
     if (!raizAtual || raizAtual === atual?.pageId || capitulos.has(raizAtual)) return;
     let vivo = true;
-    void abrirCapituloAction(campaignId, raizAtual, versao).then((r) => {
+    void lerCapitulo(campaignId, raizAtual, versao).then((r) => {
       if (vivo && r.ok && r.dados) setCapitulos((m) => new Map(m).set(raizAtual, r.dados!));
     });
     return () => { vivo = false; };
@@ -236,8 +214,8 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   useEffect(() => {
     if (busca.trim().length < 2 || textos || pedindoTextos.current) return;
     pedindoTextos.current = true;
-    void textosDoLivroAction(campaignId, versao).then((r) => {
-      if (r.ok && r.dados) setTextos(new Map(r.dados));
+    void lerTextos(campaignId, versao).then((lidos) => {
+      if (lidos) setTextos(lidos);
     });
   }, [busca, textos, campaignId, versao]);
 
@@ -280,6 +258,36 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
     ancoraPendente.current = null;
     alvo.scrollIntoView({ block: "start" });
   }, [atual, abertos, ancoraLocalizada, scroller]);
+
+  // Guarda o bloco que está no topo da leitura, para retomar do trecho e não do início do capítulo.
+  const versaoDoCapitulo = capitulo?.versaoLivro;
+  useEffect(() => {
+    const raiz = scroller.current;
+    if (!raiz || !pageIdAtual || !capitulo) return;
+    const blocos = [...capitulo.abertura ?? [], ...capitulo.blocos];
+    let quadro = 0;
+    let ultima: string | undefined | null = null;
+    const guardar = () => {
+      quadro = 0;
+      if (ancoraPendente.current) return;
+      const topo = raiz.getBoundingClientRect().top + 4;
+      // Do último para o primeiro: o bloco mais próximo do topo que o livro sabe reencontrar.
+      const ancora = raiz.scrollTop < 4 ? undefined : [...raiz.querySelectorAll<HTMLElement>("[id]")].reverse().find((no) =>
+        no.getBoundingClientRect().top <= topo + (parseFloat(getComputedStyle(no).scrollMarginTop) || 0)
+        && localizarAncora(blocos, no.id))?.id;
+      if (ancora === ultima) return;
+      ultima = ancora;
+      const destino = { pageId: pageIdAtual, ancora };
+      gravarUltimoLido(destino, versaoDoCapitulo);
+      setUltimoLido(destino);
+    };
+    const aoRolar = () => { quadro ||= requestAnimationFrame(guardar); };
+    raiz.addEventListener("scroll", aoRolar, { passive: true });
+    return () => {
+      raiz.removeEventListener("scroll", aoRolar);
+      cancelAnimationFrame(quadro);
+    };
+  }, [pageIdAtual, capitulo, versaoDoCapitulo, scroller]);
 
   const atualRef = useRef<PaginaLivro>(atual);
   atualRef.current = pedido === "introducao" ? pedido : atual;
@@ -345,11 +353,21 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   // Com capa, a abertura vai para o herói (ver separarAbertura).
   const braxusV12 = capitulo?.versaoLivro !== "1.5" && capitulo?.notionPageId === PAGINA_BRAXUS_V12;
   const criacaoV15 = capitulo?.versaoLivro === "1.5" && capitulo.notionPageId === "4310a136355281f08064d19b08bde0e5";
-  const { abertura, corpo } = criacaoV15 && capitulo
+  const mundoEmRupturaV15 = capitulo?.versaoLivro === "1.5" && capitulo.notionPageId === "4310a13635528180965de6310cd03dbb";
+  const separacao = criacaoV15 && capitulo
     ? separarAbertura([...(capitulo.abertura ?? []), ...capitulo.blocos], 2)
     : capitulo?.abertura?.length
     ? { abertura: capitulo.abertura, corpo: capitulo.blocos }
     : capitulo?.capa ? separarAbertura(capitulo.blocos, braxusV12 ? 1 : undefined) : { abertura: [], corpo: capitulo?.blocos ?? [] };
+  const indiceTrechoMundo = mundoEmRupturaV15
+    ? separacao.corpo.findIndex(bloco => bloco.tipo === "paragrafo" && bloco.texto.map(trecho => trecho.texto).join("").trim().startsWith("Você ainda pode tentar outra coisa."))
+    : -1;
+  const abertura = indiceTrechoMundo >= 0
+    ? [...separacao.abertura, separacao.corpo[indiceTrechoMundo]]
+    : separacao.abertura;
+  const corpo = indiceTrechoMundo >= 0
+    ? separacao.corpo.filter((_, indice) => indice !== indiceTrechoMundo)
+    : separacao.corpo;
   function secoesDoCapitulo(pageId: string) {
     const raiz = capitulos.get(pageId);
     if (!raiz) return [];
@@ -372,7 +390,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
       return proximos;
     });
     try {
-      const resultado = await abrirCapituloAction(campaignId, pageId, versao);
+      const resultado = await lerCapitulo(campaignId, pageId, versao);
       if (!resultado.ok || !resultado.dados) throw new Error(resultado.erro ?? "Não foi possível carregar o índice.");
       const dados = resultado.dados;
       setCapitulos(mapa => new Map(mapa).set(pageId, dados));
@@ -393,7 +411,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
           </div>
           <div className="fj-mapa-grande__area">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ampliada.url} alt={ampliada.legenda} className="fj-livro-ampliada__img" onClick={(e) => e.stopPropagation()} />
+            <img src={ampliada.url} alt={ampliada.legenda} className={`fj-livro-ampliada__img${ampliada.espelhada ? " fj-livro-imagem--espelhada" : ""}`} onClick={(e) => e.stopPropagation()} />
           </div>
         </div>,
         document.body,
@@ -421,7 +439,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
               <ChevronLeft className="fj-livro-ico" aria-hidden="true" /> Voltar
             </button>
           ) : linhaAtual ? `Compêndio · ${linhaAtual.paiPageId ? titulos.get(linhaAtual.paiPageId) ?? linhaAtual.secao : linhaAtual.secao}`
-            : `Compêndio · RUPTURA v${linhas?.[0]?.versaoLivro ?? "1.2"}`}
+            : `Compêndio · RUPTURA v${versaoLivro}`}
           titulo={linhaAtual?.titulo ?? nomeCapa}
         >
           {ancPendente && <span className="fj-livro-aviso" role="status">O destino desta referência ainda não foi identificado.</span>}
@@ -451,18 +469,6 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
           >
             {buscaAberta ? <IconeFechar /> : <IconeBusca />}
           </button>
-          <button
-            type="button"
-            className="fj-livro-icone fj-livro-so-desktop"
-            aria-label={indiceRecolhido ? "Mostrar índice" : "Esconder índice"}
-            title={indiceRecolhido ? "Mostrar índice" : "Esconder índice"}
-            aria-expanded={!indiceRecolhido}
-            aria-controls="compendio-indice"
-            onClick={() => setIndiceRecolhido(recolhido => !recolhido)}
-            data-testid="compendio-alternar-indice"
-          >
-            {indiceRecolhido ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
-          </button>
           {onClose && (
             <button type="button" onClick={onClose} className="fj-fechar fj-livro-fechar" aria-label="Fechar o livro">
               <span className="fj-livro-so-desktop"><Key k="ESC" /> Fechar</span>
@@ -471,7 +477,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
           )}
         </CabecalhoCodex>
 
-        <div className={`fj-codex__grade ${indiceAberto ? "fj-livro-grade--indice" : ""} ${indiceRecolhido ? "fj-livro-grade--indice-recolhido" : ""}`}>
+        <div className={`fj-codex__grade ${indiceAberto ? "fj-livro-grade--indice" : ""}`}>
           <button type="button" className="fj-livro-indice-veu" aria-label="Fechar índice" tabIndex={-1} onClick={() => setIndiceAberto(false)} />
           <nav
             ref={indiceRef}
@@ -589,7 +595,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
                       <button
                         type="button"
                         className="fj-livro-resultado"
-                        onClick={() => ir(r.tipo === "verbete" ? { pageId: r.capitulo.pageId, ancora: r.ancora } : { pageId: r.capitulo.pageId })}
+                        onClick={() => ir({ pageId: r.capitulo.pageId, ancora: r.tipo === "capitulo" ? undefined : r.ancora })}
                         data-testid="compendio-resultado"
                       >
                         <span className="fj-mono fj-mono--pequeno">{r.tipo === "capitulo" ? "Capítulo" : r.tipo === "verbete" ? "Verbete" : "Texto"} · {rotuloCapitulo(r.capitulo)}{r.tipo === "verbete" && r.contexto ? ` · ${r.contexto}` : ""}</span>
@@ -601,7 +607,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
                   ))}
                 </ul>
               </div>
-            ) : vendoSumario ? (
+            ) : vendoSumario && linhas?.length ? (
               <article className="fj-capa">
                 <HeroCapaLivro />
                 <SumarioLivro
@@ -622,8 +628,8 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
                   {capitulo.capa && (
                     <div className="fj-livro-heroi__arte">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={capitulo.capa.url} alt="" className="fj-codex__heroi-img" style={posicaoDaCapa(capitulo.notionPageId, capitulo.versaoLivro) ? { objectPosition: posicaoDaCapa(capitulo.notionPageId, capitulo.versaoLivro) } : undefined} />
-                      <BotaoExpandir onClick={() => setAmpliada({ url: capitulo.capa!.url, legenda: capitulo.titulo })} />
+                      <img src={capitulo.capa.url} alt="" className={`fj-codex__heroi-img${capaEspelhada ? " fj-livro-imagem--espelhada" : ""}`} style={posicaoDaCapa(capitulo.notionPageId, capitulo.versaoLivro) ? { objectPosition: posicaoDaCapa(capitulo.notionPageId, capitulo.versaoLivro) } : undefined} />
+                      <BotaoExpandir onClick={() => setAmpliada({ url: capitulo.capa!.url, legenda: capitulo.titulo, espelhada: capaEspelhada })} />
                     </div>
                   )}
                   <div className="fj-codex__heroi-texto">

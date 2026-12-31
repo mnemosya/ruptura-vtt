@@ -81,25 +81,25 @@
           }
         ],
         "pericias_valor_3": [
+          "finesse",
           "furtividade",
           "influencia",
           "logica",
           "mobilidade",
-          "precisao",
           "reflexos",
           "tecnomagia"
         ],
         "pericias_valor_2": [
           "arcanismo",
-          "balistica",
           "engenharia",
+          "finesse",
           "furtividade",
           "influencia",
           "logica",
           "mobilidade",
           "percepcao",
+          "pontaria",
           "psicologia",
-          "precisao",
           "reflexos",
           "robotica",
           "tecnomagia"
@@ -378,7 +378,7 @@
           {
             "slug": "maos_leves",
             "nome": "Mãos Leves",
-            "descricao": "Uma vez por rodada, escolha um dos benefícios abaixo quando realizar a ação correspondente:\n\n- Uma ação de **Interagir** destinada a apanhar, guardar, ocultar, retirar ou manipular discretamente um objeto pequeno custa **–1 PA**, até o mínimo de 0.\n- Uma Ação de **Acessar** contra uma fechadura mecânica custa **–1 PA**, até o mínimo de 0.\n\nQuando passar ao alcance de uma criatura que não tenha percebido sua presença, você pode utilizar **Interagir** durante o próprio movimento para tentar retirar um objeto pequeno que ela esteja carregando, desde que o objeto não esteja sendo segurado ativamente.\n\nFaça um teste de `Precisão` contra a `Percepção` da criatura:\n\n- Em uma falha limitada, você não retira o objeto, mas a criatura não percebe a tentativa.\n- Em um sucesso limitado, você retira o objeto, mas a criatura percebe que algo aconteceu depois que seu movimento terminar.\n- Em um sucesso padrão, você retira o objeto sem ser percebido.\n- Em um sucesso crítico, além de não ser percebido, pode deixar outro objeto de tamanho semelhante no lugar.\n\nObjetos presos, guardados em recipientes fechados ou protegidos por algum mecanismo podem exigir outra ação ou um procedimento apropriado para serem retirados."
+            "descricao": "Uma vez por rodada, escolha um dos benefícios abaixo quando realizar a ação correspondente:\n\n- Uma ação de **Interagir** destinada a apanhar, guardar, ocultar, retirar ou manipular discretamente um objeto pequeno custa **–1 PA**, até o mínimo de 0.\n- Uma Ação de **Acessar** contra uma fechadura mecânica custa **–1 PA**, até o mínimo de 0.\n\nQuando passar ao alcance de uma criatura que não tenha percebido sua presença, você pode utilizar **Interagir** durante o próprio movimento para tentar retirar um objeto pequeno que ela esteja carregando, desde que o objeto não esteja sendo segurado ativamente.\n\nFaça um teste de `Finesse` contra a `Percepção` da criatura:\n\n- Em uma falha limitada, você não retira o objeto, mas a criatura não percebe a tentativa.\n- Em um sucesso limitado, você retira o objeto, mas a criatura percebe que algo aconteceu depois que seu movimento terminar.\n- Em um sucesso padrão, você retira o objeto sem ser percebido.\n- Em um sucesso crítico, além de não ser percebido, pode deixar outro objeto de tamanho semelhante no lugar.\n\nObjetos presos, guardados em recipientes fechados ou protegidos por algum mecanismo podem exigir outra ação ou um procedimento apropriado para serem retirados."
           },
           {
             "slug": "sem_alarde",
@@ -390,7 +390,7 @@
           {
             "slug": "posicao_falsa",
             "nome": "Posição Falsa",
-            "descricao": "Uma vez por rodada, você pode gastar **1 Brecha** para produzir um ruído, movimento ou outro sinal discreto em um ponto a até **6 m** que consiga afetar.\n\nCriaturas capazes de perceber o sinal e que não estejam percebendo diretamente sua posição atribuem sua origem ao ponto escolhido. Até o final do seu próximo turno, elas sofrem **–1 de desvantagem** em testes realizados para perceber ou localizar você em outro lugar.\n\nDepois de criar a Posição Falsa, você pode se deslocar **3 m** sem gastar PA.\n\nA Brecha utilizada para criar a Posição Falsa também pode conceder, uma única vez antes que o efeito termine, um de seus benefícios normais ao primeiro teste de `Furtividade` ou `Precisão` que você realizar contra uma criatura afetada. Alternativamente, ela pode ser utilizada para ativar **Sem Alarde** no primeiro ataque realizado contra uma dessas criaturas.\n\nSe, durante esse período, você for bem-sucedido ao retirar um objeto carregado ou vigiado por uma criatura afetada, ou ao manipular algo sob sua atenção, ela só percebe a alteração quando a Posição Falsa terminar. Ela pode percebê-la antes caso examine diretamente o objeto ou presencie uma consequência evidente da ação.\n\nVocê também pode utilizar esta característica quando uma criatura perceber algum sinal de sua presença sem conseguir determinar sua posição. Nesse caso, o ponto escolhido representa a origem que ela atribui ao sinal.\n\nO efeito termina para uma criatura caso ela perceba diretamente sua posição."
+            "descricao": "Uma vez por rodada, você pode gastar **1 Brecha** para produzir um ruído, movimento ou outro sinal discreto em um ponto a até **6 m** que consiga afetar.\n\nCriaturas capazes de perceber o sinal e que não estejam percebendo diretamente sua posição atribuem sua origem ao ponto escolhido. Até o final do seu próximo turno, elas sofrem **–1 de desvantagem** em testes realizados para perceber ou localizar você em outro lugar.\n\nDepois de criar a Posição Falsa, você pode se deslocar **3 m** sem gastar PA.\n\nA Brecha utilizada para criar a Posição Falsa também pode conceder, uma única vez antes que o efeito termine, um de seus benefícios normais ao primeiro teste de `Furtividade` ou `Finesse` que você realizar contra uma criatura afetada. Alternativamente, ela pode ser utilizada para ativar **Sem Alarde** no primeiro ataque realizado contra uma dessas criaturas.\n\nSe, durante esse período, você for bem-sucedido ao retirar um objeto carregado ou vigiado por uma criatura afetada, ou ao manipular algo sob sua atenção, ela só percebe a alteração quando a Posição Falsa terminar. Ela pode percebê-la antes caso examine diretamente o objeto ou presencie uma consequência evidente da ação.\n\nVocê também pode utilizar esta característica quando uma criatura perceber algum sinal de sua presença sem conseguir determinar sua posição. Nesse caso, o ponto escolhido representa a origem que ela atribui ao sinal.\n\nO efeito termina para uma criatura caso ela perceba diretamente sua posição."
           }
         ],
         "A": [

@@ -1,5 +1,10 @@
+import type { AbaId } from "@/features/ficha/console/tabs";
+
 export const TABS = ["geral", "atributos", "pericias", "recursos", "condicoes", "magias", "inventario", "biblioteca", "acoes", "rolagens", "log", "mesa", "personagens", "debug"] as const;
 export type TabId = (typeof TABS)[number];
+
+/** Abas do Console, aceitas em `?tab=` de `/ficha` além das de cima. */
+export const ABAS_DO_CONSOLE = ["personagem", "equipamentos", "mochila", "magias", "escalpos", "caracteristicas", "classe", "acoes", "ruptura"] as const satisfies readonly AbaId[];
 
 export const TAB_LABELS: Record<TabId, string> = {
   geral: "Geral",

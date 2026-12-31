@@ -42,7 +42,7 @@ import { MIME_JOGADOR, TrilhoJogadores } from "./TrilhoJogadores";
 import { ParametrosCena, type ValoresParametros } from "./ParametrosCena";
 import {
   apresentarCenaAction, arquivarCenaAction, criarCenaAction, criarPastaAction,
-  duplicarCenaAction, excluirCenaAction, excluirPastaAction, listarCenasAction,
+  definirCamadasCenaAction, duplicarCenaAction, excluirCenaAction, excluirPastaAction, listarCenasAction,
   arquivarPastaAction, desarquivarPastaAction, listarPastasAction, listarPosicoesJogadoresAction, moverCenaParaPastaAction, moverPastaAction,
   moverJogadoresAction, reagruparJogadoresAction, renomearPastaAction,
   reordenarCenasAction, restaurarCenaAction, salvarConfigCenaAction,
@@ -59,6 +59,8 @@ import { NovaCena, type ValoresNovaCena } from "./NovaCena";
 import { EnvioImagem } from "@/features/ficha/console/EnvioImagem";
 import { caixaDaGrade } from "@/lib/vtt/imagemCena";
 import { GavetaCasca } from "./GavetaCasca";
+import { atmosferaDeJson } from "../dominio/atmosfera";
+import { camadasDeJson } from "../shell/PainelCamadas";
 import { LinhaPasta } from "./LinhaPasta";
 import { ehEnter } from "@/components/ui/teclado";
 import type {
@@ -685,18 +687,39 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
         void recarregar();
         return;
       }
-      const g = r.dados.cena;
+      let g = r.dados.cena;
+      // A grade ligada/desligada é uma CAMADA da cena, com RPC própria.
+      // Vai depois da config, sobre as camadas e a revisão que ela devolveu.
+      let usarGrade = cena.usarGrade;
+      let erroGrade: string | null = null;
+      if (v.usarGrade !== cena.usarGrade) {
+        const camadas = camadasDeJson(g.camadas);
+        const rc = await definirCamadasCenaAction({
+          campaignId: p.campaignId,
+          sceneId: cena.id,
+          // O clima e as fumaças da cena moram junto das camadas: sem isto, sumiriam.
+          camadas: { ...camadas, grade: { ...camadas.grade, visivel: v.usarGrade }, atmosfera: atmosferaDeJson(g.camadas) },
+          revisionEsperada: g.revision,
+        }).catch(() => null);
+        if (rc?.ok && rc.dados) {
+          g = { ...g, camadas: rc.dados.camadas, revision: rc.dados.revision };
+          usarGrade = v.usarGrade;
+        } else {
+          erroGrade = rc?.erro ?? "Não foi possível ajustar a grade.";
+        }
+      }
       setCenas((c) => (c ?? []).map((x) => (
         x.id === cena.id
           ? {
               ...x, nome: g.nome, local: g.local, resumo: g.resumo,
               largura: g.largura, altura: g.altura,
               gradeCor: g.gradeCor, gradeOpacidade: g.gradeOpacidade, celulaPx: g.celulaPx,
-              mostrarNome: g.mostrarNome, revision: g.revision,
+              mostrarNome: g.mostrarNome, usarGrade, revision: g.revision,
             }
           : x
       )));
-      setConfigurandoId(null);
+      if (erroGrade) anotarErro(cena.id, erroGrade);
+      else setConfigurandoId(null);
       // O mapa desenha a partir do `estadoCena` do `VttClient`: entregar
       // a linha que a RPC devolveu é o que faz a grade nova aparecer
       // sem uma segunda leitura.
@@ -1382,7 +1405,7 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
           <>
             <span className="rv-gav-menu-casca" ref={menuNovaRef}>
               <button
-                type="button" className="rv-btn rv-btn--pri" data-testid="cena-nova"
+                type="button" className="botao botao--laranja botao--tonal botao--p" data-testid="cena-nova"
                 aria-haspopup="menu" aria-expanded={menuNovaAberto}
                 disabled={criando}
                 onClick={() => setMenuNovaAberto((a) => !a)}
@@ -1410,7 +1433,7 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
               )}
             </span>
             <button
-              type="button" className="rv-btn rv-cena-btn-icone" data-testid="pasta-nova"
+              type="button" className="botao botao--neutro botao--p botao--icone" data-testid="pasta-nova"
               aria-label="Nova pasta"
               // Sem trava de nível: este botão cria SEMPRE na raiz, e a
               // raiz nunca está cheia. O quarto nível (0117) é problema
@@ -1436,7 +1459,7 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
             função fica visível sem prometer uma lista vazia. */}
         {(
           <button
-            type="button" className="rv-btn" data-tipo="arquivo"
+            type="button" className="botao botao--neutro botao--p" data-tipo="arquivo"
             aria-pressed={verArquivo}
             data-testid="cenas-ver-arquivo"
             disabled={arquivadas.length === 0 && pastasArquivadas.length === 0 && !verArquivo}
@@ -1469,10 +1492,10 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
                 }}
               />
               <button
-                type="button" className="rv-btn rv-btn--pri" data-testid="pasta-nova-confirmar"
+                type="button" className="botao botao--laranja botao--tonal botao--p" data-testid="pasta-nova-confirmar"
                 disabled={nomePastaNova.trim().length === 0} onClick={() => void criarPastaNova()}
               >Criar pasta</button>
-              <button type="button" className="rv-btn rv-btn--ghost" onClick={() => { setCriandoPasta(false); setNomePastaNova(""); setPaiDaPastaNova(null); }}>
+              <button type="button" className="botao botao--neutro botao--ghost botao--p" onClick={() => { setCriandoPasta(false); setNomePastaNova(""); setPaiDaPastaNova(null); }}>
                 Cancelar
               </button>
             </div>
@@ -1769,7 +1792,7 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
               />
               <span className="rv-pasta-confirma-acoes">
                 <button
-                  type="button" className="rv-btn rv-btn--perigo"
+                  type="button" className="botao botao--vermelho botao--outline botao--p"
                   data-testid="pasta-aberta-excluir-confirmar"
                   disabled={confirmaExclusaoAberta.trim() !== pastaAberta.nome}
                   onClick={() => {
@@ -1784,7 +1807,7 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
                   }}
                 >Excluir</button>
                 <button
-                  type="button" className="rv-btn rv-btn--ghost"
+                  type="button" className="botao botao--neutro botao--ghost botao--p"
                   onClick={() => { setExcluindoAberta(false); setConfirmaExclusaoAberta(""); }}
                 >Cancelar</button>
               </span>
@@ -1811,14 +1834,14 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
           {aviso && (
             <p className="rv-cena-estado" data-tipo="aviso" role="status" data-testid="cenas-aviso">
               <AlertTriangle size={14} aria-hidden="true" /> {aviso}
-              <button type="button" className="rv-btn rv-btn--ghost" onClick={() => setAviso(null)}>Entendi</button>
+              <button type="button" className="botao botao--neutro botao--ghost botao--p" onClick={() => setAviso(null)}>Entendi</button>
             </p>
           )}
 
           {erro && (
             <p className="rv-cena-estado" data-tipo="erro" role="alert" data-testid="cenas-erro">
               <AlertTriangle size={14} aria-hidden="true" /> {erro}
-              <button type="button" className="rv-btn rv-btn--ghost" onClick={() => void recarregar()}>Tentar de novo</button>
+              <button type="button" className="botao botao--neutro botao--ghost botao--p" onClick={() => void recarregar()}>Tentar de novo</button>
             </p>
           )}
 
@@ -2065,7 +2088,7 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
         />}
       folha={<>
         <MenuContextual posicao={jogadorMenu ? menuJogador : null} itens={itensMenuJogador}
-          onFechar={() => setMenuJogador(null)} gatilhoRef={gatilhoJogador} semEspinha />
+          onFechar={() => setMenuJogador(null)} gatilhoRef={gatilhoJogador} />
 
         {menuMini && cenaMini && (
           <div ref={menuMiniRef} className="rv-cena-menu" role="menu" tabIndex={-1}

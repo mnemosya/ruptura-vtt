@@ -13,9 +13,10 @@
  *   3. `resolverDanoAction` — o ATACANTE escolhe a região que a margem
  *      libera (`resolveMarginBand`) e o dano é rolado com o ajuste da
  *      margem (−1 / +1 dado).
- *   4. `aplicarDanoDoAtaqueAction` (combatePainel.ts) — o narrador
- *      aplica; a armadura da região (ou o PD do escudo, se bloqueou)
- *      mitiga.
+ *   4. `avancarDanoAction` (combatePainel.ts) — a mesa do narrador
+ *      aplica sozinha; a armadura da região (ou o PD do escudo, se
+ *      bloqueou) mitiga. Só espera se alguém ainda pode usar uma
+ *      habilidade sobre este dano.
  *
  * Cada passo é um `table_logs` com o MESMO `workflowId` e o payload do
  * passo anterior por inteiro — o feed troca o cartão no lugar
@@ -25,14 +26,22 @@
  * do que o cliente manda é confiado sem reconferir.
  */
 
+import { gravarNaCena, trilhaOuLivre } from "../../acoes/combateServidor";
+import { aplicarComando } from "../../combate/modelo";
+import type { Efeito } from "../../combate/efeitos";
+import { EMBALO } from "../../combate/magias";
+import { PECONHA } from "../../combate/noAtaque";
+import { type DadoExtra, dadosDosExtras, extrasDe, metadeDe, somaDosExtras, trocaDaDefesaMuda } from "../../combate/troca";
 import { distanciaTokens } from "./distanciaTokens";
-import { ataqueCorpoACorpo, somarCorpoNoDano } from "@/lib/character/attackWeapon";
-import { weaponRangeAt } from "@/lib/character/weaponRange";
+import { somaCorpoNoDano, somarCorpoNoDano } from "@/lib/character/attackWeapon";
+import { danoDosDisparos, efeitoDaRajada, perfilDaRajada } from "@/lib/character/rajada";
+import { itemDisplayName } from "@/lib/character/itemDisplayName";
+import { comDispersao, dispersaoEm, weaponRangeAt } from "@/lib/character/weaponRange";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
-import { getCurrentUser } from "@/lib/auth/session";
-import { getCharacterForCampaign, listControlledCharacters } from "@/lib/character/storage";
+import { getCharacterForCampaign } from "@/lib/character/storage";
 import {
   BODY_REGION_LABELS,
+  damageDice,
   normalizeCharacter,
   normalizeItemContent,
   resolveMarginBand,
@@ -40,72 +49,16 @@ import {
   rollExtraMarginDie,
   type BodyRegion,
 } from "@/lib/character";
-import { listItems } from "@/lib/content";
-import { FACES_DO_TESTE, resolverPericia } from "@/lib/dice";
+import { getItem } from "@/lib/content";
+import { resolverPericia } from "@/lib/dice";
 import { addLog } from "@/lib/table/storage";
 import type { TableLogEntry } from "@/lib/table";
+import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
+import { momentoDoAtaque } from "./decisaoDano";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
-
-const TABELA_PASSOS = "campaign_workflow_steps";
-const MODIFICADOR_MAX = 20;
-const ATRIBUTOS: Record<string, string> = { corpo: "Corpo", mente: "Mente", animo: "Ânimo" };
-
-/** As defesas da regra "Ações defensivas" — perícia e atributo de cada uma. */
-const DEFESAS = {
-  esquivar: { nome: "Esquivar", pericia: "reflexos", atributo: "corpo", bloqueia: false },
-  bloquear: { nome: "Bloquear", pericia: "reflexos", atributo: "corpo", bloqueia: true },
-  aparar: { nome: "Aparar", pericia: "luta", atributo: "corpo", bloqueia: false },
-  resistir_vigor: { nome: "Resistir (Vigor)", pericia: "vigor", atributo: "corpo", bloqueia: false },
-  resistir_mobilidade: { nome: "Resistir (Mobilidade)", pericia: "mobilidade", atributo: "corpo", bloqueia: false },
-} as const;
-export type TipoDefesaMesa = keyof typeof DEFESAS;
-
-type P = Record<string, unknown>;
-const txt = (p: P, k: string) => (typeof p[k] === "string" && p[k] ? (p[k] as string) : null);
-const num = (p: P, k: string) => (typeof p[k] === "number" && Number.isFinite(p[k]) ? (p[k] as number) : null);
-const d10 = () => 1 + Math.floor(Math.random() * FACES_DO_TESTE);
-/** O teste rola UM d10 (o Dado Normal, cap. 13). */
-const dadoNormalValido = (dados: number[]) => dados.length === 1 && dados[0] >= 1 && dados[0] <= FACES_DO_TESTE;
-
-async function lerEntrada(campaignId: string, logId: string): Promise<TableLogEntry | null> {
-  const client = await getScopedTableClient();
-  const { data, error } = await client.from("table_logs").select().eq("id", logId).eq("campaign_id", campaignId).maybeSingle();
-  if (error) throw new Error(error.message);
-  return (data as TableLogEntry | null) ?? null;
-}
-
-/** Trava do passo. `false` = já resolvido por outra chamada. */
-async function travarPasso(campaignId: string, workflowId: string, passo: string, logId: string, resultado: P): Promise<boolean> {
-  const client = await getScopedTableClient();
-  const usuario = await getCurrentUser();
-  const { error } = await client.from(TABELA_PASSOS).insert({
-    campaign_id: campaignId, workflow_id: workflowId, step: passo, log_id: logId, resultado, applied_by: usuario?.id ?? null,
-  });
-  if (!error) return true;
-  if (error.code === "23505") return false;
-  throw new Error(error.message);
-}
-
-/** Quem pode agir por um personagem: o narrador, ou quem o controla. */
-async function podeAgirPor(campaignId: string, ehNarrador: boolean, characterId: string | null): Promise<boolean> {
-  if (ehNarrador) return true;
-  if (!characterId) return false;
-  const meus = await listControlledCharacters(campaignId, { somenteEditar: true });
-  return meus.some((c) => c.id === characterId);
-}
-
-/** Teste de perícia rolado no servidor (1d10 + atributo do banco + perícia). */
-function rolarTeste(personagem: ReturnType<typeof normalizeCharacter>, atributoId: string, periciaId: string | null, modificador: number) {
-  const atributoValor = Math.trunc(personagem.atributos[atributoId as "corpo" | "mente" | "animo"] ?? 0);
-  return resolverPericia({
-    atributoId: atributoId as "corpo" | "mente" | "animo",
-    atributoNome: ATRIBUTOS[atributoId] ?? atributoId,
-    atributoValor,
-    periciaId: periciaId ?? undefined,
-    periciaValor: periciaId ? Math.trunc(personagem.pericias[periciaId] ?? 0) : 0,
-    modificador,
-  }, [d10()]);
-}
+import {
+  ATRIBUTOS, DEFESAS, MODIFICADOR_MAX, ataqueEncerrado, dadoNormalValido, lerEntrada, nomePericia, num, parcelasDoTeste, podeAgirPor, travarPasso, txt, type P, type TipoDefesaMesa, ultimaDefesa,
+} from "./ataqueComum";
 
 /* ═════════ 1. declarar ═════════ */
 
@@ -117,6 +70,8 @@ export interface DeclararAtaqueParams {
   /** Instância da arma; `null` = desarmado. */
   armaInstanceId: string | null;
   armaNome: string;
+  /** Rajada: quantos disparos nesta ação (padrão 1), até o X da arma. */
+  disparos?: number;
   atributoId: string;
   periciaId: string | null;
   modificador: number;
@@ -142,11 +97,16 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
     const atacante = normalizeCharacter(registro.payload);
 
     const instRange=atacante.inventario?.find(i=>i.id===params.armaInstanceId);
-    const rangeItem=instRange ? (await listItems()).map(d=>normalizeItemContent(d.payload as P)).find(m=>m.slug===instRange.itemSlug) ?? null : null;
+    const docArma = instRange ? await getItem(instRange.itemSlug) : null;
+    const rangeItem = docArma ? normalizeItemContent(docArma.payload as P) : null;
     const distance=await distanciaTokens(c.sceneId,params.actorTokenId,c.alvoTokenId);
-    const range=distance != null ? weaponRangeAt(rangeItem,distance,instRange?.modoAtaqueEscolhido) : null;
+    const range=distance != null ? weaponRangeAt(rangeItem,distance) : null;
     if(range && !range.allowed)return {ok:false,erro:`Alvo fora do alcance (${range.maximum} m).`};
-    const modificador = Math.trunc(params.modificador) + (range?.penalty ?? 0);
+    const disparos = Math.trunc(params.disparos ?? 1);
+    const perfilRajada = perfilDaRajada(rangeItem);
+    if (!(disparos >= 1 && disparos <= (perfilRajada?.max ?? 1))) return { ok: false, erro: "Esta arma não faz essa quantidade de disparos." };
+    const rajada = efeitoDaRajada(perfilRajada, disparos, distance);
+    const modificador = Math.trunc(params.modificador) + (range?.penalty ?? 0) + rajada.penalidade;
     if (!Number.isFinite(modificador) || Math.abs(modificador) > MODIFICADOR_MAX) return { ok: false, erro: "Modificador fora da faixa." };
     const atributoValor = Math.trunc(atacante.atributos[params.atributoId as "corpo"] ?? 0);
     const dados = (params.dados ?? []).map((d) => Math.trunc(d));
@@ -168,13 +128,14 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
     if (params.armaInstanceId) {
       const inst = (atacante.inventario ?? []).find((i) => i.id === params.armaInstanceId);
       if (!inst) return { ok: false, erro: "Arma não encontrada no inventário." };
-      const modelo = (await listItems()).map((d) => normalizeItemContent(d.payload as P)).find((m) => m.slug === inst.itemSlug);
-      const mode = modelo?.modosAtaque?.find(m => m.id === inst.modoAtaqueEscolhido) ?? modelo?.modosAtaque?.[0];
+      const modelo = rangeItem;
+      const mode = modelo?.modosAtaque?.[0];
       danoFormula = mode?.dado_dano ?? modelo?.danoBase ?? null;
-      if (danoFormula && ataqueCorpoACorpo(modelo, inst.modoAtaqueEscolhido)) danoFormula = somarCorpoNoDano(danoFormula, atacante.atributos.corpo ?? 0);
+      if (danoFormula) danoFormula = danoDosDisparos(danoFormula, disparos, rajada.bonusPorDisparo);
+      if (danoFormula && somaCorpoNoDano(modelo)) danoFormula = somarCorpoNoDano(danoFormula, atacante.atributos.corpo ?? 0);
       tipoDano = mode?.tipo_dano ?? modelo?.tipoDano ?? null;
       subtipoDano = mode?.subtipo_dano ?? modelo?.subtipoDano ?? modelo?.subtiposDanoPossiveis?.[0] ?? null;
-      armaNome = inst.itemNome;
+      armaNome = itemDisplayName(inst, modelo ?? undefined);
     } else if (params.desarmado) {
       const f = params.desarmado.danoFormula?.trim() ?? null;
       danoFormula = f && /^(\d{1,2}|\d{1,2}d\d{1,2}([+-]\d{1,2})?)$/.test(f.replace(/\s+/g, "")) ? f : null;
@@ -182,7 +143,7 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
       subtipoDano = params.desarmado.subtipoDano;
     }
 
-    const workflowId = crypto.randomUUID();
+    const workflowId = crypto.randomUUID(), espalha = dispersaoEm(rangeItem, distance);
     const entrada = await addLog({
       campaignId: params.campaignId,
       characterId: c.actorCharacterId,
@@ -198,12 +159,16 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
         alvoNome: c.alvoNome,
         armaNome,
         armaInstanceId: params.armaInstanceId,
+        disparos,
         danoFormula,
         tipoDano,
         subtipoDano,
+        ...(rangeItem?.propertySlugs.includes("perfuracao") ? { perfuracao: true } : {}),
+        ...(espalha ? { dispersao: espalha } : {}),
         dadosAtaque: ataque.dados,
+        parcelasAtaque: parcelasDoTeste(ataque, params.periciaId, atacante),
         modificadorAtaque: ataque.modificador,
-        periciaAtaque: ataque.periciaNome ?? null,
+        periciaAtaque: params.periciaId ? nomePericia(params.periciaId) : null,
         totalAtaque: ataque.total,
         source: "vtt_ataque_contestado",
       },
@@ -243,7 +208,7 @@ export async function registrarDefesaAction(params: RegistrarDefesaParams): Prom
     if (num(p, "totalDefesa") != null) return { ok: false, erro: "A defesa já foi registrada." };
     const alvoId = txt(p, "alvoCharacterId");
 
-    let totalDefesa: number, dadosDefesa: number[] = [], defesaNome: string, bloqueou = false, origem: "rolagem" | "narrador";
+    let totalDefesa: number, dadosDefesa: number[] = [], parcelasDefesa: { nome: string; valor: number }[] = [], modificadorDefesa: number | null = null, defesaNome: string, bloqueou = false, origem: "rolagem" | "narrador";
     if (params.total != null) {
       if (!ehNarrador) return { ok: false, erro: "Só o narrador informa o total da defesa." };
       const t = Math.trunc(params.total);
@@ -259,14 +224,15 @@ export async function registrarDefesaAction(params: RegistrarDefesaParams): Prom
       const mod = Math.trunc(params.modificador ?? 0);
       if (Math.abs(mod) > MODIFICADOR_MAX) return { ok: false, erro: "Modificador fora da faixa." };
       const alvo = registro ? normalizeCharacter(registro.payload) : null;
-      const faces = params.dados?.map((d) => Math.trunc(d)) ?? [d10()];
+      if (!params.dados) return { ok: false, erro: "Role 1d10 de defesa na mesa." };
+      const faces = params.dados.map((d) => Math.trunc(d));
       if (!dadoNormalValido(faces)) return { ok: false, erro: "A defesa rola 1d10." };
       const r = resolverPericia({
         atributoId: def.atributo as "corpo", atributoNome: ATRIBUTOS[def.atributo] ?? def.atributo,
         atributoValor: Math.trunc(alvo?.atributos[def.atributo as "corpo"] ?? 0),
         periciaId: def.pericia, periciaValor: Math.trunc(alvo?.pericias[def.pericia] ?? 0), modificador: mod,
       }, faces);
-      totalDefesa = r.total; dadosDefesa = r.dados; defesaNome = def.nome; bloqueou = def.bloqueia; origem = "rolagem";
+      totalDefesa = r.total; dadosDefesa = r.dados; modificadorDefesa = r.modificador; parcelasDefesa = parcelasDoTeste(r, def.pericia, alvo); defesaNome = def.nome; bloqueou = def.bloqueia; origem = "rolagem";
     }
 
     const margem = totalAtaque - totalDefesa;
@@ -287,6 +253,8 @@ export async function registrarDefesaAction(params: RegistrarDefesaParams): Prom
         defesaNome,
         defesaOrigem: origem,
         dadosDefesa,
+        parcelasDefesa,
+        modificadorDefesa,
         totalDefesa,
         bloqueou,
         margem,
@@ -303,29 +271,25 @@ export async function registrarDefesaAction(params: RegistrarDefesaParams): Prom
 
 /* ═════════ 3. região e dano ═════════ */
 
-/**
- * Os dados que o dano pede: `NdM±K` rola N dados de M lados; o crítico
- * soma mais um do mesmo tipo. Dano fixo (desarmado) não rola nada.
- */
-function dadosDoDano(formula: string, critico: boolean): { quantidade: number; lados: number; mod: number } | null {
-  const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(formula.trim().replace(/\s+/g, ""));
-  if (!m) return null;
-  return { quantidade: Number(m[1]) + (critico ? 1 : 0), lados: Number(m[2]), mod: m[3] ? Number(m[3]) : 0 };
-}
-
 export async function resolverDanoAction(params: {
   campaignId: string;
   logId: string;
-  regiao: BodyRegion;
+  /** `null` = o escudo segurou: não há Região nem ajuste da margem. */
+  regiao: BodyRegion | null;
   /** Faces roladas na mesa 3D pelo atacante (já com o dado extra do crítico). */
   dados?: number[];
+  /** O d4 de cada magia que mexe no dano deste golpe. */
+  extras?: number[];
 }): Promise<ResultadoPainel<TableLogEntry>> {
   const v = await exigirAcessoPainel(params.campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   const ehNarrador = v.acesso.role === "narrator";
   try {
-    const entrada = await lerEntrada(params.campaignId, params.logId);
-    if (!entrada) return { ok: false, erro: "Este ataque não está mais disponível." };
+    const pedida = await lerEntrada(params.campaignId, params.logId);
+    if (!pedida) return { ok: false, erro: "Este ataque não está mais disponível." };
+    // O narrador pode ter corrigido a defesa enquanto o dano caía: vale a última.
+    const [entrada, encerrado] = pedida.payload.troca === true ? await Promise.all([ultimaDefesa(params.campaignId, pedida), ataqueEncerrado(params.campaignId, txt(pedida.payload, "workflowId"))]) : [pedida, false];
+    if (encerrado) return { ok: false, erro: "O narrador encerrou este ataque." };
     const p = entrada.payload as P;
     const workflowId = txt(p, "workflowId") ?? entrada.id;
     if (!(await podeAgirPor(params.campaignId, ehNarrador, txt(p, "atacanteCharacterId")))) {
@@ -333,40 +297,70 @@ export async function resolverDanoAction(params: {
     }
     const margem = num(p, "margem");
     if (margem == null) return { ok: false, erro: "A defesa ainda não foi registrada." };
+    if (p.troca === true && trocaDaDefesaMuda(p)) return { ok: false, erro: "Quem se defendeu ainda escolhe o dado." };
     const faixa = resolveMarginBand(margem);
-    if (faixa.band === "miss") return { ok: false, erro: "O ataque errou." };
-    if (!faixa.allowedRegions.includes(params.regiao)) {
-      return { ok: false, erro: `A margem ${margem} não libera ${BODY_REGION_LABELS[params.regiao]}.` };
+    const { regiao } = params;
+    const naCobertura = p.troca === true && !!p.naCobertura, noEscudo = p.troca === true && (p.bloqueou === true || naCobertura);
+    if (noEscudo ? regiao !== null : faixa.band === "miss") return { ok: false, erro: naCobertura ? "A cobertura segurou este ataque." : noEscudo ? "O escudo segurou este ataque." : "O ataque errou." };
+    if (!noEscudo && (!regiao || !faixa.allowedRegions.includes(regiao))) {
+      return { ok: false, erro: regiao ? `A margem ${margem} não libera ${BODY_REGION_LABELS[regiao]}.` : "Escolha a Região." };
     }
     const formula = txt(p, "danoFormula");
     if (!formula) return { ok: false, erro: "A arma não tem dano estruturado — role o dano manualmente." };
 
-    const critico = faixa.modifierType === "extraDie";
-    const pedido = dadosDoDano(formula, critico);
+    const critico = !noEscudo && faixa.modifierType === "extraDie";
+    const fixoDaMargem = !noEscudo && faixa.modifierType === "flat" ? faixa.flatModifier : 0;
+    const pedido = damageDice(formula, critico);
     let bruto: number, ajuste: number, facesDano: number[] = [];
     if (pedido && pedido.quantidade > 0 && pedido.quantidade <= 100 && pedido.lados >= 2 && pedido.lados <= 100) {
-      // Mesmo sem a física da mesa, retenha cada face para Rerrolar Dano.
-      const faces = params.dados?.map((d) => Math.trunc(d)) ??
-        Array.from({ length: pedido.quantidade }, () => 1 + Math.floor(Math.random() * pedido.lados));
+      // Todo dado cai na mesa: aqui nada é sorteado às escondidas.
+      if (!params.dados) return { ok: false, erro: `Role ${pedido.quantidade}d${pedido.lados} de dano na mesa.` };
+      // Cada face fica guardada para Rerrolar Dano.
+      const faces = params.dados.map((d) => Math.trunc(d));
       if (faces.length !== pedido.quantidade || faces.some((d) => !(d >= 1 && d <= pedido.lados))) {
         return { ok: false, erro: `O dano pede ${pedido.quantidade}d${pedido.lados}.` };
       }
       facesDano = faces;
       const base = faces.slice(0, critico ? -1 : undefined).reduce((a, b) => a + b, 0) + pedido.mod;
       bruto = Math.max(0, base);
-      ajuste = critico ? faces[faces.length - 1] : faixa.modifierType === "flat" ? faixa.flatModifier : 0;
+      ajuste = critico ? faces[faces.length - 1] : fixoDaMargem;
     } else {
-      // Dano fixo (desarmado) vale como está; sem dados enviados, rola aqui.
+      // Dano fixo (desarmado) vale como está. Fórmula fora do comum fora da troca: rola aqui.
       const fixo = /^\d+$/.test(formula.trim()) ? Number(formula.trim()) : null;
+      if (fixo === null && p.troca === true) return { ok: false, erro: `Não entendi o dano "${formula}" desta arma.` };
       bruto = fixo ?? rollDamageFormula(formula);
-      const extra = critico ? rollExtraMarginDie(formula) ?? 0 : 0;
-      ajuste = faixa.modifierType === "flat" ? faixa.flatModifier : extra;
+      ajuste = critico ? rollExtraMarginDie(formula) ?? 0 : fixoDaMargem;
     }
-    const dano = Math.max(0, bruto + ajuste);
+    // Uma vez por rodada: se outro golpe já usou o efeito, este vai sem ele, e o dado que veio a mais não conta.
+    const cena = txt(p, "sceneId"), naCena = cena ? await trilhaOuLivre(cena, []) : null;
+    const vieram = extrasDe(p), jaUsado = (x: DadoExtra) => !!x.efeitoId && !!naCena?.efeitos.some((e) => e.id === x.efeitoId && e.usadoEm === naCena.rodada);
+    const extras = vieram.filter((x) => !jaUsado(x)), pedidos = dadosDosExtras(extras);
+    const mandadas = params.extras ?? [], todas = dadosDosExtras(vieram).length;
+    let lida = 0;
+    const servem = mandadas.length === todas && todas !== pedidos.length ? vieram.flatMap((x) => { const n = x.n ?? 1, dele = mandadas.slice(lida, lida + n); lida += n; return jaUsado(x) ? [] : dele; }) : mandadas;
+    const facesExtras = pedidos.map((_, i) => Math.trunc(servem[i] ?? 0));
+    if (facesExtras.some((d, i) => !(d >= 1 && d <= pedidos[i]))) return { ok: false, erro: `Role ${pedidos.map((l) => `1d${l}`).join(" + ")} de ${extras.map((x) => x.nome).join(" e ")} na mesa.` };
+    const comExtras = bruto + somaDosExtras(extras, facesExtras), dano = comDispersao(Math.max(0, comExtras + ajuste), metadeDe(p));
+    bruto = Math.max(0, comExtras);
 
-    if (!(await travarPasso(params.campaignId, workflowId, "dano_rolado", entrada.id, { dano, regiao: params.regiao }))) {
+    const [atacante, trilha] = await Promise.all([
+      txt(p, "atacanteCharacterId") ? getCharacterForCampaign(params.campaignId, txt(p, "atacanteCharacterId")!) : null,
+      lerTrilhaDaCenaAtiva(params.campaignId).catch(() => null) as Promise<{ rodada?: number } | null>,
+    ]);
+    if (!(await travarPasso(params.campaignId, workflowId, "dano_rolado", entrada.id, { dano, regiao }))) {
       return { ok: false, erro: "O dano já foi rolado." };
     }
+    // Uma vez por rodada: o Revestimento já deu o que tinha a dar.
+    const usados = extras.flatMap((x) => (x.efeitoId ? [x.efeitoId] : []));
+    let toxina: { de: string; vertente: number } | null = null, gastos: Efeito[] = [];
+    if (cena && (usados.length || txt(p, "armaInstanceId"))) await gravarNaCena(cena, [], (e) => {
+      // O Embalo e a dose na arma acabam quando o golpe acerta; o resto vale de novo na próxima rodada.
+      const x = usados.reduce((y, efeitoId) => aplicarComando(y, y.efeitos.some((q) => q.id === efeitoId && q.magia === EMBALO) ? { t: "tirarEfeito", efeitoId } : { t: "mudarEfeito", efeitoId, mudar: { usadoEm: y.rodada } }), e);
+      const dose = regiao ? x.efeitos.find((q) => q.magia === PECONHA && !!q.arma && q.arma.id === txt(p, "armaInstanceId") && q.em === txt(p, "actorTokenId")) : undefined;
+      gastos = e.efeitos.filter((q) => usados.includes(q.id) || q.id === dose?.id);
+      toxina = dose ? { de: dose.de, vertente: dose.vertente } : null;
+      return dose ? aplicarComando(x, { t: "tirarEfeito", efeitoId: dose.id }) : x;
+    }).catch(() => null);
     const nova = await addLog({
       campaignId: params.campaignId,
       characterId: txt(p, "atacanteCharacterId") ?? undefined,
@@ -374,14 +368,17 @@ export async function resolverDanoAction(params: {
       visibility: entrada.visibility,
       payload: {
         ...p,
-        workflowId,
-        regiao: params.regiao,
-        regiaoRotulo: BODY_REGION_LABELS[params.regiao],
+        workflowId, extras,
+        ...(regiao ? { regiao, regiaoRotulo: BODY_REGION_LABELS[regiao] } : {}),
         danoBrutoRolado: bruto,
         dadosDano: facesDano,
+        ...(facesExtras.length ? { dadosExtras: facesExtras } : {}), ...(toxina ? { toxina } : {}), ...(gastos.length ? { gastos } : {}),
         ajusteMargem: ajuste,
         dano,
         danoTipo: txt(p, "subtipoDano") ?? txt(p, "tipoDano"),
+        danoDireto: true,
+        atacanteEhPn: atacante?.payload.metadados?.tipo_personagem === "pn",
+        momento: momentoDoAtaque(v.acesso.campaign, atacante?.payload.current_round, trilha?.rodada),
       },
     });
     return { ok: true, dados: nova };

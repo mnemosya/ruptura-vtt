@@ -59,7 +59,7 @@ async function main() {
     atributos: { corpo: 3, mente: 2, animo: 2 },
     recursos_atuais: { pv: 13, pe: 9, mana: 8, integridade: 12 },
     estado_jogo: { pa_gastos: 1, reacoes_usadas: 0, defesas_sem_reacao: 0 },
-    pericias: { luta: 2, precisao: 1, biologia: 1 },
+    pericias: { luta: 2, pontaria: 1, biologia: 1 },
     inventario,
     condicoes_ativas: [],
     metadados: { criado_em: now, atualizado_em: now, schema_version: 1 },

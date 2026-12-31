@@ -1,7 +1,7 @@
 /**
  * Extensões próprias do editor do Organizador:
  *
- * - `destaque`: caixa com ícone (regra da casa, aviso);
+ * - `destaque`: caixa com ícone, que se troca clicando nele;
  * - `imagem`: arquivo da campanha (id, não URL: a URL assinada vence),
  *   com legenda e três tamanhos;
  * - `barra`: o menu `/`, sobre o Suggestion do TipTap;
@@ -17,17 +17,49 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { ComponentType } from "react";
 import type { ReactNodeViewProps } from "@tiptap/react";
+import { iconeDestaque } from "./iconesDestaque";
 import { filtrarBlocos, type BlocoDef } from "./blocos";
 
 // ── Destaque ────────────────────────────────────────────────────────
 
-export const Destaque = Node.create({
+export const Destaque = Node.create<{ onIcone: (pos: number, botao: HTMLElement) => void }>({
   name: "destaque",
+  addOptions: () => ({ onIcone: () => {} }),
   group: "block",
   content: "paragraph+",
   defining: true,
+  addAttributes: () => ({
+    icone: { default: "aviso", parseHTML: (el: HTMLElement) => iconeDestaque(el.dataset.icone).id, renderHTML: (a: Record<string, unknown>) => ({ "data-icone": iconeDestaque(a.icone).id }) },
+  }),
   parseHTML: () => [{ tag: "aside[data-destaque]" }],
   renderHTML: ({ HTMLAttributes }) => ["aside", mergeAttributes(HTMLAttributes, { "data-destaque": "", class: "og-ed-destaque" }), ["div", 0]],
+  // À mão, e não em React: o texto precisa estar no lugar já na mesma transação,
+  // senão a conversão não tem o que medir para animar.
+  addNodeView() {
+    return ({ node, getPos }) => {
+      const dom = document.createElement("aside"), botao = document.createElement("button"), contentDOM = document.createElement("div");
+      dom.className = "og-ed-destaque";
+      dom.dataset.destaque = "";
+      botao.type = "button"; botao.tabIndex = -1; botao.contentEditable = "false"; botao.className = "og-ed-destaque-ic";
+      botao.setAttribute("aria-haspopup", "menu");
+      const pintar = (n: PMNode) => {
+        const { id, nome } = iconeDestaque(n.attrs.icone);
+        dom.dataset.icone = id;
+        botao.title = "Trocar ícone";
+        botao.setAttribute("aria-label", `Trocar ícone: ${nome}`);
+      };
+      pintar(node);
+      botao.addEventListener("mousedown", (e) => e.preventDefault());
+      botao.addEventListener("click", () => { const pos = getPos(); if (pos != null) this.options.onIcone(pos, botao); });
+      dom.append(botao, contentDOM);
+      return {
+        dom, contentDOM,
+        update: (n) => { if (n.type !== node.type) return false; pintar(n); return true; },
+        stopEvent: (e) => botao.contains(e.target as globalThis.Node),
+        ignoreMutation: (m) => m.type !== "selection" && !contentDOM.contains(m.target),
+      };
+    };
+  },
 });
 
 // ── Imagem ──────────────────────────────────────────────────────────
@@ -65,6 +97,8 @@ export interface EstadoBarra {
   escolher: (b: BlocoDef) => void;
 }
 
+export const CHAVE_BARRA = new PluginKey("og-barra");
+
 export const Barra = Extension.create<{
   onEstado: (e: EstadoBarra | null) => void;
   onTecla: (e: KeyboardEvent) => boolean;
@@ -78,7 +112,7 @@ export const Barra = Extension.create<{
       Suggestion<BlocoDef, BlocoDef>({
         editor: this.editor,
         char: "/",
-        pluginKey: new PluginKey("og-barra"),
+        pluginKey: CHAVE_BARRA,
         allowSpaces: false,
         startOfLine: false,
         // Não abre dentro de código nem no título de Recolher.
@@ -89,9 +123,13 @@ export const Barra = Extension.create<{
         items: ({ query }) => filtrarBlocos(query),
         command: ({ editor, range, props }) => opts.aplicar(editor, range, props),
         render: () => {
-          const publicar = (p: SuggestionProps<BlocoDef, BlocoDef>) => opts.onEstado({
-            itens: p.items, consulta: p.query, rect: p.clientRect?.() ?? null, escolher: (b) => p.command(b),
-          });
+          const publicar = (p: SuggestionProps<BlocoDef, BlocoDef>) => {
+            // Enquanto busca, a lista vem vazia: mostrar isso piscaria "nenhum bloco".
+            if (p.loading) return;
+            // Três letras sem resultado: é texto ("/nada"), não um pedido de bloco.
+            if (!p.items.length && p.query.length >= 3) { opts.onEstado(null); return; }
+            opts.onEstado({ itens: p.items, consulta: p.query, rect: p.clientRect?.() ?? null, escolher: (b) => p.command(b) });
+          };
           return {
             onStart: publicar,
             onUpdate: publicar,

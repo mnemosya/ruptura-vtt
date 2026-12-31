@@ -16,28 +16,20 @@
  * Cor de vertente = a paleta canônica do VTT, não a do protótipo.
  */
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Select } from "@/features/vtt/dados3d/ResultadoRolagem";
-import { createPortal } from "react-dom";
-import { ArrowRight, Dices, Eye, HeartPulse, MessageSquare, Trash2, Zap } from "lucide-react";
+import { getVertenteCd } from "@/lib/character";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Dices, Eye, HeartPulse, MessageSquare, Sparkles, Trash2, Zap } from "lucide-react";
 import { oxanium } from "@/styles/oxanium";
-import { IconeVertente } from "@/components/icons/IconeVertente";
 import { CartaoListaHud } from "./CartaoListaHud";
 import { BarraCatalogoHud } from "./BarraCatalogoHud";
 import { EstadoVazioHud } from "./EstadoVazioHud";
+import { daVertente as escolhasDaVertente, faltam, FaixaMagias, Selo, VazioPendente, type EscolhasHud } from "./EscolhaMagias";
+import { Glifo, VERT, VERTENTES_HUD, type VertDef } from "./vertentesHud";
+import { EscolhaMenuHud, LinhaConfirmarHud, LinhaMenuHud, MenuHud } from "./MenuContextoHud";
 import "./hud-base.css";
 import { useFichaCompacta } from "@/features/ficha/console/useFichaCompacta";
 
-export const VERTENTES_HUD = [
-  { id: "cinetica", nome: "Cinética", c: "#e0455f", s: "CIN" },
-  { id: "energetica", nome: "Energética", c: "#f07a1f", s: "ENE" },
-  { id: "material", nome: "Material", c: "#f5a200", s: "MAT" },
-  { id: "biotica", nome: "Biótica", c: "#3ccf6e", s: "BIO" },
-  { id: "sinaptica", nome: "Sináptica", c: "#35c7d8", s: "SIN" },
-  { id: "cognitiva", nome: "Cognitiva", c: "#8b5cf6", s: "COG" },
-] as const;
-type VertDef = (typeof VERTENTES_HUD)[number];
-const VERT = (id: string): VertDef => VERTENTES_HUD.find((v) => v.id === id) ?? VERTENTES_HUD[0];
+export { Glifo, VERTENTES_HUD };
 /** Os quatro tipos de magia de Ruptura. */
 const COR_TIPO: Record<string, string> = { ataque: "#ff5f74", controle: "#f5a200", movimento: "#6ff0ff", suporte: "#22d3aa" };
 export const corTipo = (t: string) => COR_TIPO[t.toLowerCase()] ?? "#7f95b3";
@@ -119,6 +111,8 @@ export interface PropsMagiasHud {
   onRolarDano: (slug: string) => void;
   onRolarCura?: (slug: string) => void;
   onAbrirCatalogo?: () => void;
+  /** Magias a aprender (`escolhasDeMagia`). Ausente ou completo = sem aviso nenhum. */
+  aprender?: EscolhasHud & { onEscolher: (chave: string) => void };
   /** "Enviar ao chat" no menu do card (só na mesa). Devolve erro para avisar. */
   onEnviarAoChat?: (slug: string) => Promise<{ ok: boolean; erro?: string }>;
   /** "Esquecer magia" no menu do card (Modo Evolução). */
@@ -131,14 +125,10 @@ export interface PropsMagiasHud {
   vazio?: string;
 }
 
-/** CD = 6 + nível — nunca 5 + nível (regra do VTT, `getVertenteCd`). */
-const cdDe = (n: number | null | undefined) => (n == null ? null : 6 + n);
+/** CD = 6 + 2 × nível (`getVertenteCd`). */
+const cdDe = (n: number | null | undefined) => (n == null ? null : getVertenteCd(n));
 
 /* ── primitivas ── */
-/** Ícone da vertente — os do Códex (`IconeVertente`); `traco` fica por compatibilidade. */
-export function Glifo({ v, tam = 20, cor }: { v: VertDef; tam?: number; traco?: number; cor?: string }) {
-  return <IconeVertente vertente={v.id} tam={tam} cor={cor ?? v.c} />;
-}
 const Pips = ({ n, c, max = 5 }: { n: number; c: string; max?: number }) => (
   <span style={{ display: "inline-flex", gap: 2 }}>
     {Array.from({ length: max }, (_, i) => <span key={i} style={{ width: 5, height: 7, transform: "skewX(-20deg)", background: i < n ? c : "rgba(0,212,255,.08)" }} />)}
@@ -239,9 +229,9 @@ function LinhaRolagem({ rotulo, valor, cor, onRolar }: { rotulo: string; valor: 
       <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span className="hx-display" style={{ fontSize: 14, fontWeight: 900, color: cor }}>{valor}</span>
         {onRolar && (
-          <button type="button" className="hx-btn-rolar" aria-label={`Rolar ${rotulo}`} onClick={onRolar} style={{ ["--k" as string]: cor, display: "flex", alignItems: "center", gap: 5, padding: "3px 8px" }}>
+          <button type="button" className="botao botao--outline botao--p" aria-label={`Rolar ${rotulo}`} onClick={onRolar} style={{ ["--botao-cor" as string]: cor }}>
             <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" /><circle cx="9" cy="9" r="1" fill="currentColor" /><circle cx="15" cy="15" r="1" fill="currentColor" /><circle cx="15" cy="9" r="1" fill="currentColor" /><circle cx="9" cy="15" r="1" fill="currentColor" /></svg>
-            <Tag style={{ fontSize: 10 }}>rolar</Tag>
+            Rolar
           </button>
         )}
       </span>
@@ -334,8 +324,8 @@ export function Leitura({ m, mana, onRolarDano, onRolarCura, escolhido, onEscolh
     </span>
   );
   return (
-    // `--k`: o negrito do texto (`.rc-negrito`) sai na cor da vertente.
-    <div style={{ ["--k" as string]: c }}>
+    // `--rv-vertente-cor`: negrito, fórmulas e links do texto de regra saem na cor da vertente.
+    <div style={{ ["--k" as string]: c, ["--rv-vertente-cor" as string]: c }}>
       <div style={{ display: "flex", alignItems: "stretch", borderLeft: `2px solid ${mc}`, background: CASCO }}>
         <div style={{ flex: 1, padding: "10px 16px 10px 12px" }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
@@ -370,8 +360,7 @@ export function Leitura({ m, mana, onRolarDano, onRolarCura, escolhido, onEscolh
       </div>
       {m.descricao && <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.6, color: "var(--hx-texto)", opacity: .8 }}>{m.descricao}</div>}
       {(m.efeito || m.efeitoDepois || m.escolha?.tipo === "nivel") && (
-        /* --rv-vertente-cor: o texto da regra (fórmulas, links do livro) pinta na cor da vertente */
-        <div style={{ marginTop: 12, paddingLeft: 12, borderLeft: `2px solid ${c}`, fontSize: 14, lineHeight: 1.6, color: "var(--hx-texto)", ["--rv-vertente-cor" as string]: c }}>
+        <div style={{ marginTop: 12, paddingLeft: 12, borderLeft: `2px solid ${c}`, fontSize: 14, lineHeight: 1.6, color: "var(--hx-texto)" }}>
           {m.efeito}
           {m.escolha?.tipo === "nivel" && <TabelaDeNiveis e={m.escolha} cor={c} escolhido={escolhido} onEscolher={onEscolher} />}
           {m.efeitoDepois && <div style={{ marginTop: 12 }}>{m.efeitoDepois}</div>}
@@ -396,42 +385,15 @@ function bordaHex(ang: number, { w, h }: { w: number; h: number }) {
 }
 
 /**
- * Menu de clique direito do card de magia — mesmo desenho do menu do
- * inventário (`.hx-menu`): ação principal em destaque, secundárias,
- * destrutiva por último com confirmação.
+ * Menu de clique direito do card de magia: Conjurar primeiro, com o
+ * custo, e Esquecer por último, com confirmação.
  */
 function MenuDaMagia({ m, x, y, props, onFechar, onVer, onAviso }: {
   m: MagiaHud; x: number; y: number;
   props: PropsMagiasHud; onFechar: () => void; onVer: () => void; onAviso: (t: string) => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const idMenu = useId();
-  const [pos, setPos] = useState({ left: x, top: y });
-  const [confirmando, setConfirmando] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (el) setPos({ left: Math.min(x, window.innerWidth - el.offsetWidth - 8), top: Math.min(y, window.innerHeight - el.offsetHeight - 8) });
-    el?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
-    const listaAberta = () => {
-      const id = ref.current?.querySelector("[aria-haspopup=listbox][aria-expanded=true]")?.getAttribute("aria-controls");
-      return id ? document.getElementById(id) : null;
-    };
-    const fora = (ev: PointerEvent) => {
-      const alvo = ev.target as Node;
-      if (!ref.current?.contains(alvo) && !listaAberta()?.contains(alvo)) onFechar();
-    };
-    const tecla = (ev: KeyboardEvent) => {
-      if (ev.key !== "Escape" || listaAberta()) return;
-      ev.stopPropagation();
-      onFechar();
-    };
-    window.addEventListener("pointerdown", fora);
-    window.addEventListener("keydown", tecla, true);
-    return () => { window.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", tecla, true); };
-  }, [x, y, onFechar]);
   const fazer = (f: () => void) => () => { f(); onFechar(); };
   const v = VERT(m.vertente), acao = acaoDaMagia(m);
-  const custo = `${m.mana ?? "—"} mana · ${acao.valor}${acao.unidade ? ` ${acao.unidade}` : ""}`;
   const leitura = props.somenteLeitura;
   const [nivelOuCusto, setNivelOuCusto] = useState<number | null>(null);
   const [escolhas, setEscolhas] = useState<Record<string, string>>({});
@@ -448,76 +410,37 @@ function MenuDaMagia({ m, x, y, props, onFechar, onVer, onAviso }: {
     return valor ? [[grupo.id, valor.id]] : [];
   }));
 
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div ref={ref} className="hx-menu" role="menu" aria-label={`Ações de ${m.nome}`} style={{ ["--k" as string]: v.c, left: pos.left, top: pos.top }}
-      onContextMenu={(ev) => ev.preventDefault()}>
-      <div className="hx-menu-cab">
-        <span className="hx-menu-icone" aria-hidden="true"><Glifo v={v} tam={18} /></span>
-        <span className="hx-menu-id">
-          <span className="hx-menu-nome">{m.nome}</span>
-          <span className="hx-menu-meta"><span>{v.nome} · nv {m.nivel}</span><span>{custo}</span></span>
-        </span>
-      </div>
+  const niveis = m.escolha?.tipo === "nivel";
+  const demorada = acao.pa === null ? `${acao.valor}${acao.unidade ? ` ${acao.unidade}` : ""}` : null;
+  return (
+    <MenuHud ancora={{ x, y }} titulo={m.nome} sub={[v.nome, `nv ${m.nivel}`, demorada].filter(Boolean).join(" · ")} dano={m.dano ? { valor: m.dano } : null} icone={<Glifo v={v} tam={22} cor="currentColor" />} onFechar={onFechar}>
       {!leitura && !m.bloqueada && (grupos.length > 0 || opcoes.length > 0) && (
-        <div className="hx-menu-magia-escolhas">
+        <div className="hx-menu-escolhas">
           {opcao && (
-            <Select
-              label={m.escolha?.tipo === "nivel" ? "Nível da conjuração" : "Custo"}
-              value={String(opcao.chave)}
-              options={opcoes.map(o => ({
-                id: String(o.chave),
-                rotulo: o.rotulo,
-                valor: m.escolha?.tipo === "nivel" ? `${o.mana} MANA` : undefined,
-              }))}
-              onChange={id => setNivelOuCusto(Number(id))}
-              listaClassName="hx-menu-magia-lista"
-            />
+            <EscolhaMenuHud nome={niveis ? "Nível" : "Custo"} itens={opcoes.map(o => ({
+              id: String(o.chave), nome: niveis ? String(o.chave) : o.rotulo, mana: niveis ? o.mana : undefined, on: o === opcao, escolher: () => setNivelOuCusto(o.chave),
+            }))} />
           )}
           {grupos.map(grupo => (
-            <fieldset key={grupo.id} className="hx-menu-magia-grupo">
-              <legend>{grupo.rotulo}</legend>
-              <div className="hx-menu-magia-opcoes">
-                {grupo.opcoes.map(opcao => (
-                  <label key={opcao.id} className="hx-menu-magia-opcao" title={opcao.resumo}>
-                    <input type="radio" name={`${idMenu}-${grupo.id}`} value={opcao.id}
-                      checked={selecionadas[grupo.id] === opcao.id}
-                      onChange={() => setEscolhas(atuais => ({ ...atuais, [grupo.id]: opcao.id }))} />
-                    <span>{opcao.nome}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <EscolhaMenuHud key={grupo.id} nome={grupo.rotulo} itens={grupo.opcoes.map(o => ({
+              id: o.id, nome: o.nome, dica: o.resumo, on: selecionadas[grupo.id] === o.id, escolher: () => setEscolhas(atuais => ({ ...atuais, [grupo.id]: o.id })),
+            }))} />
           ))}
         </div>
       )}
-      {!leitura && (
-        <button type="button" role="menuitem" className="hx-menu-acao" disabled={!!motivo} title={motivo ?? undefined}
-          aria-describedby={motivo ? `motivo-conjurar-${m.slug}` : undefined}
-          onClick={fazer(() => props.onConjurar(m.slug, opcao?.mana, grupos.length ? selecionadas : undefined))}>
-          Conjurar<ArrowRight aria-hidden="true" />
-        </button>
-      )}
-      {!leitura && motivo && <p className="hx-menu-magia-motivo" id={`motivo-conjurar-${m.slug}`}>{motivo}</p>}
-      <div className="hx-menu-secao">
-        <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(onVer)}><Eye aria-hidden="true" />Ver magia</button>
-        {!leitura && m.dano && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => props.onRolarDano(m.slug))}><Dices aria-hidden="true" />Rolar dano {m.dano}</button>}
-        {!leitura && m.cura && props.onRolarCura && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => props.onRolarCura!(m.slug))}><HeartPulse aria-hidden="true" />Rolar cura {m.cura}</button>}
-        {!leitura && semMana && !m.bloqueada && props.onSurtoDeEnergia && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(props.onSurtoDeEnergia)}><Zap aria-hidden="true" />Surto de energia (+5 mana)</button>}
-        {props.onEnviarAoChat && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => {
+      <div className="ls">
+        {!leitura && <LinhaMenuHud icone={<Sparkles aria-hidden="true" />} nome="Conjurar" sub={motivo} pa={acao.pa} mana={mana} falta={semMana} desligada={!!motivo}
+          onClick={fazer(() => props.onConjurar(m.slug, opcao?.mana, grupos.length ? selecionadas : undefined))} />}
+        <LinhaMenuHud icone={<Eye aria-hidden="true" />} nome="Ver magia" onClick={fazer(onVer)} />
+        {!leitura && m.dano && <LinhaMenuHud icone={<Dices aria-hidden="true" />} nome={`Rolar dano ${m.dano}`} onClick={fazer(() => props.onRolarDano(m.slug))} />}
+        {!leitura && m.cura && props.onRolarCura && <LinhaMenuHud icone={<HeartPulse aria-hidden="true" />} nome={`Rolar cura ${m.cura}`} onClick={fazer(() => props.onRolarCura!(m.slug))} />}
+        {!leitura && semMana && !m.bloqueada && props.onSurtoDeEnergia && <LinhaMenuHud icone={<Zap aria-hidden="true" />} nome="Surto de energia (+5 mana)" onClick={fazer(props.onSurtoDeEnergia)} />}
+        {props.onEnviarAoChat && <LinhaMenuHud icone={<MessageSquare aria-hidden="true" />} nome="Enviar ao chat" onClick={fazer(() => {
           void props.onEnviarAoChat!(m.slug).then((r) => onAviso(r.ok ? `${m.nome} enviada ao chat` : r.erro ?? "Falha ao enviar."));
-        })}><MessageSquare aria-hidden="true" />Enviar ao chat</button>}
+        })} />}
+        {!leitura && props.onEsquecer && <LinhaConfirmarHud icone={<Trash2 aria-hidden="true" />} nome="Esquecer magia" confirmar="Clique de novo para esquecer" onConfirmar={fazer(() => props.onEsquecer!(m.slug))} />}
       </div>
-      {!leitura && props.onEsquecer && (
-        <div className="hx-menu-secao">
-          <button type="button" role="menuitem" className="hx-menu-item" data-perigo data-confirmando={confirmando || undefined}
-            onClick={() => { if (confirmando) { props.onEsquecer!(m.slug); onFechar(); } else setConfirmando(true); }}>
-            <Trash2 aria-hidden="true" />{confirmando ? "Clique de novo para esquecer" : "Esquecer magia"}
-          </button>
-        </div>
-      )}
-    </div>,
-    document.body,
+    </MenuHud>
   );
 }
 
@@ -581,6 +504,14 @@ export function MagiasHud(props: PropsMagiasHud) {
   const lista = (q ? magias : daVertente).filter((m) => sem(m.nome).includes(sem(q))).sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome, "pt-BR"));
   const nivelMax = Math.max(5, ...lista.map((m) => m.nivel));
   const magiaAberta = magias.find((m) => m.slug === aberta) ?? null;
+  /* o anel acompanha a escolha: ao voltar do catálogo, o grimório mostra as magias recém-aprendidas */
+  const aprender = props.aprender && { ...props.aprender, onEscolher: (chave: string) => {
+    const alvo = props.aprender!.escolhas.find((e) => e.chave === chave);
+    if (alvo?.vertente) setVid(alvo.vertente);
+    props.aprender!.onEscolher(chave);
+  } };
+  /* grimório da vertente vazio com magias a escolher nela: o convite ocupa o lugar do estado vazio e da faixa */
+  const convite = !!aprender && !q && !lista.length && escolhasDaVertente(aprender.escolhas, vid).length > 0;
   /* custo escolhido (nível da tabela / valor); começa na opção mais barata liberada */
   const opcoes = magiaAberta?.escolha ? opcoesDeCusto(magiaAberta.escolha, mana.atual) : [];
   const opcao = opcoes.find((o) => o.chave === escolhido) ?? opcoes[0] ?? null;
@@ -588,7 +519,10 @@ export function MagiasHud(props: PropsMagiasHud) {
   const magiaComCusto = magiaAberta && opcao ? { ...magiaAberta, mana: custoEfetivo } : magiaAberta;
   const semMana = !!magiaAberta && custoEfetivo != null && custoEfetivo > mana.atual;
   const nomesEscolhidos = (magiaAberta?.escolhasConjuracao ?? []).map((e) => e.opcoes.find((o) => o.id === opcoesEscolhidas[e.id])?.nome).filter(Boolean);
-  const conjuravel = (m: MagiaHud) => !m.bloqueada && (m.mana == null || m.mana <= mana.atual) && (!m.escolha || opcao != null);
+  /* magia de custo escolhido: basta uma opção DELA caber na mana */
+  const conjuravel = (m: MagiaHud) => !m.bloqueada && (m.escolha
+    ? opcoesDeCusto(m.escolha, mana.atual).some((o) => o.mana <= mana.atual)
+    : m.mana == null || m.mana <= mana.atual);
   /* FICHA COMPACTA (celular): anel em cima, do tamanho que couber, e o
      grimório embaixo; a aba rola inteira, sem rolagem interna. */
   const R = C_ANEL - 50, C = C_ANEL;
@@ -614,8 +548,9 @@ export function MagiasHud(props: PropsMagiasHud) {
             {VERTENTES_HUD.map((x, i) => {
               const a = (i / 6) * Math.PI * 2 - Math.PI / 2, on = x.id === vid, n = magias.filter((m) => m.vertente === x.id).length;
               const lado = on ? HEX_ON : HEX_OFF, prim = x.id === props.primaria;
+              const pend = aprender ? faltam(escolhasDaVertente(aprender.escolhas, x.id)) : 0;
               return (
-                <button key={x.id} type="button" className="hx-anel-vert" onClick={() => setVid(x.id)} aria-pressed={on} aria-label={`${x.nome}${prim ? " (primária)" : ""}: ${n} magia${n === 1 ? "" : "s"}`}
+                <button key={x.id} type="button" className="hx-anel-vert" onClick={() => setVid(x.id)} aria-pressed={on} aria-label={`${x.nome}${prim ? " (primária)" : ""}: ${n} magia${n === 1 ? "" : "s"}${pend ? `, ${pend} para aprender` : ""}`}
                   style={{ position: "absolute", left: C + Math.cos(a) * R, top: C + Math.sin(a) * R, transform: "translate(-50%,-50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: ROTULO_GAP }}>
                   {/* primária = moldura hexagonal dupla */}
                   <span className="hx-ch-hex hx-anel-hex" data-on={on || undefined} style={{ display: "grid", placeItems: "center", width: lado.w, height: lado.h, background: prim ? x.c : "transparent", padding: prim ? 2 : 0 }}>
@@ -625,6 +560,7 @@ export function MagiasHud(props: PropsMagiasHud) {
                       </span>
                     </span>
                   </span>
+                  {pend > 0 && <span style={{ position: "absolute", left: `calc(50% + ${lado.w / 2 - 17}px)`, top: -5 }}><Selo n={pend} c={x.c} /></span>}
                   <span className="hx-mono" style={{ height: ROTULO_H, lineHeight: `${ROTULO_H}px`, fontSize: 10, letterSpacing: ".16em", color: on ? x.c : niveis[x.id] ? "var(--hx-dim)" : "#46647a" }}>{x.s} <span className="hx-dim">{n}</span></span>
                 </button>
               );
@@ -667,6 +603,7 @@ export function MagiasHud(props: PropsMagiasHud) {
         {/* grimório */}
         <div style={{ display: "flex", minHeight: 0, flexDirection: "column", padding: compacta ? "20px 12px 0" : "24px 24px 0" }}>
           <BarraCatalogoHud rotuloBusca="Buscar magia" busca={q} onBuscar={setQ} onAbrirCatalogo={props.onAbrirCatalogo} />
+          {aprender && !convite && <FaixaMagias {...aprender} />}
           <div className="hx-semsb" style={{ marginTop: 8, minHeight: 0, flex: 1, overflowY: compacta ? "visible" : "auto", paddingBottom: 20 }}>
             {Array.from({ length: nivelMax }, (_, i) => i + 1).map((n) => {
               const linha = lista.filter((m) => m.nivel === n);
@@ -692,7 +629,8 @@ export function MagiasHud(props: PropsMagiasHud) {
                 </Secao>
               );
             })}
-            {!lista.length && (
+            {convite && <VazioPendente escolhas={aprender!.escolhas} vertente={vid} onEscolher={aprender!.onEscolher} />}
+            {!lista.length && !convite && (
               <EstadoVazioHud icone={<Glifo v={v} />} cor={c}
                 titulo={q ? "Nada encontrado" : magias.length && !nv ? "Vertente adormecida" : "Grimório vazio"}
                 descricao={q ? <>Nenhuma magia do grimório corresponde a “{q}”.</>
@@ -758,8 +696,8 @@ export function MagiasHud(props: PropsMagiasHud) {
                           : "Sem Surtos disponíveis até o próximo descanso longo."}
                       </p>
                       {props.onSurtoDeEnergia && (
-                        <button type="button" className="hx-btn-surto" onClick={props.onSurtoDeEnergia}
-                          style={{ marginTop: 10, width: "100%", padding: "10px 0", fontFamily: "var(--hx-display)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".2em" }}>
+                        <button type="button" className="botao botao--laranja botao--largo" onClick={props.onSurtoDeEnergia}
+                          style={{ marginTop: 10 }}>
                           surto de energia
                         </button>
                       )}
@@ -775,8 +713,7 @@ export function MagiasHud(props: PropsMagiasHud) {
                         })}
                       </span>
                     )}
-                    <button type="button" disabled={!conjuravel(magiaComCusto!)} className="hx-btn-conjurar"
-                      style={{ flex: 1, padding: "12px 0", fontFamily: "var(--hx-display)", fontSize: 14, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".3em" }}
+                    <button type="button" disabled={!conjuravel(magiaComCusto!)} className="botao botao--solid" style={{ flex: 1, minWidth: 0 }}
                       onClick={() => { props.onConjurar(magiaAberta.slug, opcao ? opcao.mana : undefined, nomesEscolhidos.length ? opcoesEscolhidas : undefined); setAberta(null); }}>
                       {["conjurar", ...nomesEscolhidos, ...(opcao ? [`${opcao.mana} mana`] : [])].join(" · ")}
                     </button>

@@ -15,13 +15,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ExternalLink, X } from "lucide-react";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
-import { lerHandout, marcarHandoutsVistos, meusHandouts, type MeuHandout } from "@/lib/campaign/handoutMesaActions";
+import { lerHandout, marcarHandoutsVistos, meusHandouts, mostrarHandoutAoGrupo, type MeuHandout } from "@/lib/campaign/handoutMesaActions";
 import type { DocHandout } from "@/lib/campaign/narrativeActions";
 import { LeitorHandout } from "../painel/janelas/organizador/handout/PaginaHandout";
 import { MiniPele } from "./MiniPele";
 import { GuardarItem } from "./GuardarItem";
-import { EVENTO_FECHAR_HANDOUT, EVENTO_LER_HANDOUT, lerNaMesa, type ComoChegou } from "./mime";
+import { EVENTO_FECHAR_HANDOUT, EVENTO_HANDOUT_NA_TELA, EVENTO_LER_HANDOUT, lerNaMesa, type ComoChegou } from "./mime";
 import "./handouts-mesa.css";
 
 const lista = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}` : n[0] ?? "");
@@ -44,6 +45,8 @@ type Leitura = { entryId: string; como: ComoChegou; titulo: string; handout: Doc
 
 export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string; ehNarrador: boolean }) {
   const [leitura, setLeitura] = useState<Leitura | null>(null);
+  /** Handout que esta pessoa acabou de mostrar ao grupo. */
+  const [mostrado, setMostrado] = useState<string | null>(null);
   const [aviso, setAviso] = useState<MeuHandout | null>(null);
   const [fora, setFora] = useState<MeuHandout[]>([]);
   const [area, setArea] = useState({ largura: 0, altura: 0 });
@@ -59,6 +62,7 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
     const r = await lerHandout(campaignId, entryId);
     if (!r.ok || !r.data) return;
     setArea(areaDoMapa());
+    window.dispatchEvent(new Event(EVENTO_HANDOUT_NA_TELA));
     setLeitura({ entryId, como, ...r.data });
     marcar([entryId]);
   }, [campaignId, marcar]);
@@ -67,9 +71,9 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
   useEffect(() => {
     if (ehNarrador) return;
     let vivo = true;
-    void meusHandouts(campaignId).then((r) => {
+    void lerDaMesa(campaignId, "meusHandouts").then((r) => {
       if (vivo && r.ok) setFora(r.data.filter((h) => !h.visto));
-    });
+    }).catch(() => {});
     return () => { vivo = false; };
   }, [campaignId, ehNarrador]);
 
@@ -141,7 +145,12 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
                 <div className="tag" style={{ color: "#ff8a1f" }}>{TAG[leitura.como]}</div>
                 <div style={{ marginTop: 6, font: "800 22px var(--font-oxanium), sans-serif", letterSpacing: ".04em", textTransform: "uppercase", color: "#eaf6ff" }}>{leitura.titulo}</div>
               </div>
-              <span className="kbd">Esc</span>
+              {!ehNarrador && mostrado !== leitura.entryId && (
+                <button type="button" className="botao botao--laranja botao--tonal botao--p" data-testid="handout-mostrar-ao-grupo"
+                  onClick={() => { const id = leitura.entryId; setMostrado(id); void mostrarHandoutAoGrupo(campaignId, id).then((r) => { if (!r.ok) setMostrado(null); }).catch(() => setMostrado(null)); }}>
+                  Mostrar ao grupo
+                </button>
+              )}
               <button type="button" className="u quad" aria-label="Fechar" data-testid="handout-na-tela-fechar" onClick={() => setLeitura(null)}>
                 <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
@@ -165,7 +174,7 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
                 {aviso.modo === "liberado" ? "Liberado para" : "Entregue a"} {lista(aviso.com)} pelo narrador.
               </div>
               <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                <button type="button" className="u prim ch6" data-testid="handout-voce-recebeu-abrir"
+                <button type="button" className="botao botao--laranja botao--tonal botao--m" data-testid="handout-voce-recebeu-abrir"
                   onClick={() => { const a = aviso; setAviso(null); lerNaMesa(a.entryId, a.modo); }}>
                   <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />Abrir
                 </button>
@@ -203,7 +212,7 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
                     <div style={{ font: "700 12.5px var(--font-oxanium), sans-serif", letterSpacing: ".06em", textTransform: "uppercase", color: "#cfeff4" }}>{h.titulo}</div>
                     <div style={{ marginTop: 3, fontSize: 12, color: "#7f95b3" }}>{COMO[h.modo]}{h.sessao ? ` · Sessão ${h.sessao}` : ""}</div>
                   </div>
-                  <button type="button" className="u prim ch6" style={{ height: 28, padding: "0 12px" }} data-testid="handout-ao-entrar-abrir"
+                  <button type="button" className="botao botao--laranja botao--tonal botao--p" data-testid="handout-ao-entrar-abrir"
                     onClick={() => { setFora((f) => f.filter((x) => x.entryId !== h.entryId)); lerNaMesa(h.entryId, h.modo); }}>
                     Abrir
                   </button>

@@ -19,7 +19,7 @@ import { chromium, type Page } from "playwright";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-export const BASE_URL = "http://localhost:3000";
+export const BASE_URL = `http://localhost:${process.env.PORTA ?? 3000}`;
 
 /** Fora do repositório em espírito (gitignored) — nunca commitar. */
 export const SESSION_FILE = join(__dirname, "..", "..", ".auth", "admin-session.json");

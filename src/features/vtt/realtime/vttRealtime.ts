@@ -14,10 +14,14 @@
  * abertos pela campanha (sessão, personagens, controllers).
  */
 
+import { type RecadoDoDado, recadoDeJson } from "../combate/recadoDoDado";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
+import type { AvisoDaMao } from "../dados3d/maoDeDados";
+import type { LoteDeDados } from "../dados3d/transmissao";
 import type { AreaVtt, CelulaTerreno, MarcaVtt, MedicaoVtt, TokenVtt } from "@/lib/vtt/sceneStorage";
 import { dentroDoMapa } from "../dominio/movimento";
+import { celulaDe } from "../dominio/semGrade";
 
 export type EventoToken =
   | { tipo: "insert" | "update"; token: TokenVtt }
@@ -56,7 +60,7 @@ export type EventoArea =
  * Trilha de turnos iniciada/avançada/encerrada (migration 0088).
  *
  * O `estado` viaja CRU (`unknown`): quem recebe valida com
- * `_turnos/serializacao.ts`, o mesmo validador da leitura persistida —
+ * `combate/serializacao.ts`, o mesmo validador da leitura persistida —
  * um payload de realtime não é mais confiável que uma linha lida, e
  * ter duas portas de entrada com validações diferentes é como estados
  * impossíveis nascem. `encerrada` é o DELETE: os trilhos somem pra
@@ -478,6 +482,12 @@ export interface EventoMovimentoToken {
   tokenId: string;
   /** Rota expandida, célula a célula, adjacente — a mesma mandada a `move_vtt_token`. */
   rota: { q: number; r: number }[];
+  /** Lugar exato dentro da célula final. */
+  offset?: { q: number; r: number };
+  /** Cena sem grade: o caminho de verdade, em pontos exatos. */
+  trajeto?: { q: number; r: number }[];
+  /** Para onde o token fica olhando ao chegar, se virou. */
+  direcao?: number;
   revisionEsperada: number;
   autorId: string;
   /** `Date.now()` de quando o autor iniciou — quem recebe usa isto pra compensar o atraso de rede e sincronizar o relógio da própria animação. */
@@ -485,6 +495,83 @@ export interface EventoMovimentoToken {
   /** Duração total em ms — a MESMA que o autor está usando pra animar localmente. */
   duracao: number;
 }
+
+/**
+ * ARRASTO AO VIVO — enquanto o token está na mão de alguém, um aviso a
+ * cada troca do hex de chegada (nunca por pixel), pra mesa ver o token
+ * deslizar em vez de ficar parado e depois andar o caminho todo.
+ *
+ * Efêmero como a régua: nada é gravado, e o que os outros veem é só
+ * desenho, pelo tempo do gesto. A posição continua vindo do movimento
+ * final (`token_move` + `move_vtt_token`), que é o que vale.
+ *
+ * Token oculto nunca entra aqui (quem publica filtra): o canal é da
+ * campanha inteira, jogador incluído.
+ */
+export interface EventoArrastoAoVivo {
+  v: 1;
+  campaignId: string;
+  sceneId: string;
+  /** Autodeclarado — serve pra ignorar o próprio eco e agrupar, nunca pra autorizar. */
+  autorId: string;
+  /** Tokens na mão; o primeiro é o que está sob o ponteiro (o líder). */
+  tokenIds: string[];
+  /** Ponta da trilha do líder. `null` = o gesto acabou sem mover: todos voltam pro lugar. */
+  ponta: { q: number; r: number } | null;
+  metros: number;
+  /** Para onde os tokens olham se forem soltos agora. Sem ela, para onde olhavam. */
+  direcao?: number;
+  /** `Date.now()` do autor. */
+  ts: number;
+}
+
+/** Sem aviso há mais que isto, quem assiste devolve o token ao lugar (aba fechada no meio do gesto, rede caiu). */
+export const ARRASTO_VALIDADE_MS = 4000;
+
+/** Ponto do mapa vindo da rede: exato (cena sem grade) ou o centro de uma célula. */
+function pontoDaRede(bruto: unknown): { q: number; r: number } | null {
+  if (typeof bruto !== "object" || bruto === null) return null;
+  const { q, r } = bruto as Record<string, unknown>;
+  return typeof q === "number" && typeof r === "number" && Math.abs(q) <= 10000 && Math.abs(r) <= 10000 ? { q, r } : null;
+}
+
+/** Uma direção vinda da rede: de 0 até antes de 6, ou nada. */
+export const direcaoDaRede = (d: unknown): number | undefined => (typeof d === "number" && d >= 0 && d < 6 ? d : undefined);
+
+/** O lugar exato e o caminho livre de um movimento: o que não presta é descartado, e vale a rota. */
+export function lugarExatoDoMovimento(e: { offset?: unknown; trajeto?: unknown }): Pick<EventoMovimentoToken, "offset" | "trajeto"> {
+  const offset = pontoDaRede(e.offset);
+  const trajeto = Array.isArray(e.trajeto) && e.trajeto.length > 1 && e.trajeto.length <= 4096 ? e.trajeto.map(pontoDaRede) : null;
+  return {
+    ...(offset && Math.abs(offset.q) <= 1 && Math.abs(offset.r) <= 1 ? { offset } : {}),
+    ...(trajeto && trajeto.every((p) => p !== null) ? { trajeto: trajeto as { q: number; r: number }[] } : {}),
+  };
+}
+
+/** Mesma disciplina da régua: nada vira desenho sem passar por aqui. */
+export function validarPayloadArrasto(bruto: unknown, esperado: { campaignId: string }): EventoArrastoAoVivo | null {
+  if (typeof bruto !== "object" || bruto === null || Array.isArray(bruto)) return null;
+  const p = bruto as Record<string, unknown>;
+  if (p.v !== 1) return null;
+  if (typeof p.campaignId !== "string" || p.campaignId !== esperado.campaignId) return null;
+  if (typeof p.sceneId !== "string" || !REGEX_UUID.test(p.sceneId)) return null;
+  if (typeof p.autorId !== "string" || !REGEX_UUID.test(p.autorId)) return null;
+  if (typeof p.ts !== "number" || !Number.isFinite(p.ts)) return null;
+  if (!Array.isArray(p.tokenIds) || p.tokenIds.length === 0 || p.tokenIds.length > 64) return null;
+  if (!p.tokenIds.every((id) => typeof id === "string" && id.length > 0 && id.length <= 64)) return null;
+  const metros = typeof p.metros === "number" && p.metros >= 0 && p.metros <= 10000 ? p.metros : null;
+  if (metros === null) return null;
+  let ponta: { q: number; r: number } | null = null;
+  if (p.ponta !== null) {
+    ponta = pontoDaRede(p.ponta);
+    if (!ponta) return null;
+  }
+  const direcao = direcaoDaRede(p.direcao);
+  return { v: 1, campaignId: p.campaignId, sceneId: p.sceneId, autorId: p.autorId, tokenIds: p.tokenIds as string[], ponta, metros, ...(direcao === undefined ? {} : { direcao }), ts: p.ts };
+}
+
+/** `troca`: mudou um ataque em andamento, que mora nos registros da mesa e não na trilha. */
+export interface AvisoDoCombate { sceneId: string; troca: boolean; /** Até onde o combate de quem avisou já foi. */ revisao?: number; /** O dado de dano destes golpes saiu da mão. */ lancou?: string[]; /** Quem testa escolhe entre o Dado Normal e o de Sobrecarga. */ dado?: RecadoDoDado }
 
 function nomeCanalMovimento(campaignId: string): string {
   return `campaign:${campaignId}:vtt:movimento`;
@@ -512,19 +599,50 @@ function nomeCanalMovimento(campaignId: string): string {
 export function subscribeToVttTokenMovement(params: {
   campaignId: string;
   onMovimento: (e: EventoMovimentoToken) => void;
-}): { publicar: (e: EventoMovimentoToken) => void; unsubscribe: () => void } {
+  /**
+   * Dados 3D de outra pessoa (`dados3d/transmissao.ts`). Vai no MESMO
+   * canal do movimento porque é a mesma coisa — espetáculo efêmero da
+   * mesa, publicado por qualquer membro — e a autorização da 0070 já o
+   * cobre. Payload bruto: quem recebe valida.
+   */
+  onDados: (bruto: unknown) => void;
+  /** Arrasto ao vivo de outra pessoa — já validado. Também vai no canal do movimento: é a primeira metade dele. */
+  onArrasto?: (e: EventoArrastoAoVivo) => void;
+  /** Alguém mudou o combate desta cena. Só avisa: quem recebe confere com o servidor. */
+  onCombate?: (e: AvisoDoCombate) => void;
+  /** O canal conectou ou voltou: o que foi avisado antes disso se perdeu. */
+  onConectado?: () => void;
+}): {
+  publicar: (e: EventoMovimentoToken) => void;
+  publicarCombate: (e: AvisoDoCombate) => void;
+  publicarDados: (l: LoteDeDados | AvisoDaMao) => void;
+  publicarArrasto: (e: EventoArrastoAoVivo) => void;
+  unsubscribe: () => void;
+} {
   const client = getBrowserSupabaseClient();
-  if (!client) return { publicar: () => {}, unsubscribe: () => {} };
+  if (!client) return { publicar: () => {}, publicarCombate: () => {}, publicarDados: () => {}, publicarArrasto: () => {}, unsubscribe: () => {} };
 
   const channel: RealtimeChannel = client
     .channel(nomeCanalMovimento(params.campaignId), { config: { private: true } })
     .on("broadcast", { event: "token_move" }, (payload) => {
       params.onMovimento(payload.payload as EventoMovimentoToken);
     })
-    .subscribe();
+    .on("broadcast", { event: "dados" }, (payload) => { params.onDados(payload.payload); })
+    .on("broadcast", { event: "token_drag" }, (payload) => {
+      const e = validarPayloadArrasto(payload.payload, { campaignId: params.campaignId });
+      if (e) params.onArrasto?.(e);
+    })
+    .on("broadcast", { event: "combate" }, (payload) => {
+      const e = payload.payload as Partial<AvisoDoCombate> | null;
+      if (typeof e?.sceneId === "string") params.onCombate?.({ sceneId: e.sceneId, troca: e.troca === true, revisao: typeof e.revisao === "number" ? e.revisao : undefined, ...(e.dado ? { dado: recadoDeJson(e.dado) ?? undefined } : {}), ...(Array.isArray(e.lancou) ? { lancou: e.lancou.filter((x) => typeof x === "string").slice(0, 40) } : {}) });
+    })
+    .subscribe((status) => { if (status === "SUBSCRIBED") params.onConectado?.(); });
 
   return {
     publicar: (e) => { void channel.send({ type: "broadcast", event: "token_move", payload: e }); },
+    publicarCombate: (e) => { void channel.send({ type: "broadcast", event: "combate", payload: e }); },
+    publicarDados: (l) => { void channel.send({ type: "broadcast", event: "dados", payload: l }); },
+    publicarArrasto: (e) => { void channel.send({ type: "broadcast", event: "token_drag", payload: e }); },
     unsubscribe: () => { client.removeChannel(channel); },
   };
 }
@@ -594,11 +712,9 @@ export function validarPayloadRegua(bruto: unknown, esperado: { campaignId: stri
 
   const pontos: { q: number; r: number }[] = [];
   for (const bruto of p.pontos) {
-    if (typeof bruto !== "object" || bruto === null) return null;
-    const ponto = bruto as Record<string, unknown>;
-    if (typeof ponto.q !== "number" || !Number.isInteger(ponto.q)) return null;
-    if (typeof ponto.r !== "number" || !Number.isInteger(ponto.r)) return null;
-    pontos.push({ q: ponto.q, r: ponto.r });
+    const ponto = pontoDaRede(bruto);
+    if (!ponto) return null;
+    pontos.push(ponto);
   }
   // Sem checagem de `dentroDoMapa`: desde a 0127 um token pode estar
   // fora da grade, e medir até ele é legítimo.
@@ -662,6 +778,8 @@ export interface EventoPing {
    * adiante, nunca interpreta.
    */
   foco: boolean;
+  /** Veio do narrador: no escuro, vira ruído para quem está na vista de jogador. `false` se ausente. */
+  narrador: boolean;
   /** `Date.now()`-like, em ms, do INSTANTE do servidor — usado pra descartar eventos antigos (ver `validadeMs`). */
   ts: number;
 }
@@ -697,11 +815,12 @@ export function validarPayloadPing(bruto: unknown, esperado: { campaignId: strin
   if (typeof p.autorId !== "string" || !REGEX_UUID.test(p.autorId)) return null;
   if (typeof p.campaignId !== "string" || p.campaignId !== esperado.campaignId) return null;
   if (typeof p.sceneId !== "string" || p.sceneId !== esperado.sceneId) return null;
-  if (typeof p.q !== "number" || !Number.isInteger(p.q)) return null;
-  if (typeof p.r !== "number" || !Number.isInteger(p.r)) return null;
+  // Fração é legítima: sem grade, o ping cai no ponto exato.
+  if (typeof p.q !== "number" || !Number.isFinite(p.q)) return null;
+  if (typeof p.r !== "number" || !Number.isFinite(p.r)) return null;
   if (typeof p.largura !== "number" || !Number.isInteger(p.largura) || p.largura <= 0) return null;
   if (typeof p.altura !== "number" || !Number.isInteger(p.altura) || p.altura <= 0) return null;
-  if (!dentroDoMapa({ q: p.q, r: p.r }, p.largura, p.altura)) return null;
+  if (!dentroDoMapa(celulaDe({ q: p.q, r: p.r }), p.largura, p.altura)) return null;
   if (typeof p.ts !== "number" || !Number.isFinite(p.ts)) return null;
 
   const agora = Date.now();
@@ -716,6 +835,7 @@ export function validarPayloadPing(bruto: unknown, esperado: { campaignId: strin
     // anterior da RPC (janela de deploy) continua produzindo pings
     // válidos, só sem foco.
     foco: p.foco === true,
+    narrador: p.narrador === true,
     ts: p.ts,
   };
 }
@@ -752,7 +872,7 @@ export function subscribeToVttPing(params: {
  * momento da entrega, e não existe substituto automático (não vira um
  * DELETE sintético). Este canal é o complemento: avisa que ALGO mudou
  * pra esta cena, sem revelar O QUÊ, e quem recebe relê a cena inteira
- * pela mesma leitura sujeita à RLS (`lerCenaAtiva`) — o que É
+ * pela mesma leitura sujeita à RLS (`lerTokensDaCenaAction`) — o que É
  * observável nessa releitura (a lista de tokens autorizados) já é,
  * por definição, tudo que este usuário tem permissão de ver.
  *
@@ -870,51 +990,6 @@ export function subscribeToVttAreasChanged(params: {
     .subscribe();
 
   return () => { client.removeChannel(channel); };
-}
-
-/**
- * Assinatura SÓ da trilha de turnos — para quem está fora do VTT.
- *
- * O dock da casca precisa do combate ao vivo em qualquer rota da
- * campanha, e `subscribeToVttScene` não serve: ela exige os sete
- * manipuladores da cena inteira e usa o canal `:vtt`, que o VTT já
- * ocupa. Duas inscrições no MESMO canal, do mesmo cliente, é onde
- * supabase-js começa a devolver evento pra um e não pro outro — por
- * isso esta tem canal próprio.
- *
- * Mesma disciplina da irmã: o `estado` viaja CRU e quem recebe valida
- * com `_turnos/serializacao.ts`. Um payload de realtime não é mais
- * confiável que uma linha lida.
- */
-export function subscribeToTrilhaDaMesa(params: {
-  campaignId: string;
-  sceneId: string;
-  onTrilha: (e: EventoTrilha) => void;
-}): () => void {
-  const client = getBrowserSupabaseClient();
-  if (!client) return () => {};
-
-  const channel: RealtimeChannel = client
-    .channel(`campaign:${params.campaignId}:trilha`)
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "vtt_turn_tracks", filter: `campaign_id=eq.${params.campaignId}` },
-      (payload) => {
-        const novo = payload.new as Record<string, unknown> | null;
-        const velho = payload.old as Record<string, unknown> | null;
-        if (payload.eventType === "DELETE") {
-          // `replica identity full` (0088) é o que traz `scene_id` no "old".
-          if (velho?.scene_id === params.sceneId) params.onTrilha({ tipo: "encerrada" });
-          return;
-        }
-        if (novo && novo.scene_id === params.sceneId) {
-          params.onTrilha({ tipo: "estado", estado: novo.estado as unknown, revision: novo.revision as number });
-        }
-      },
-    )
-    .subscribe();
-
-  return () => { void client.removeChannel(channel); };
 }
 
 /**

@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/react";
-import { ArrowLeft, Check, CornerDownRight, MoreHorizontal, NotebookPen, Pin, PinOff, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, CornerDownRight, MoreHorizontal, NotebookPen, Pin, PinOff, Plus, Trash2 } from "lucide-react";
 import type { ConsoleApi } from "@/features/ficha/console/types";
 import { arquivoDoJogador, lerPaginaArquivo, type LeituraPagina, type PaginaArquivo } from "@/lib/campaign/arquivoActions";
 import { EditorBlocos, docDeTexto, type EditorBlocosApi } from "./janelas/organizador/editor/EditorBlocos";
@@ -19,7 +19,7 @@ import { MenuContextoHud, type AncoraMenuHud } from "@/features/ficha/console/pa
 import { LeituraArquivo } from "./ArquivoTab";
 import { useDicaPortal } from "./ui/DicaPortal";
 import {
-  criarEntradaAction, excluirEntradaAction, fixarEntradaAction, lerEntradaAction, listarEntradasAction, salvarEntradaAction,
+  criarEntradaAction, excluirEntradaAction, fixarEntradaAction, lerEntradaAction, listarEntradasAction, privarEntradaAction, salvarEntradaAction,
   type EntradaCompleta, type IntegranteBando, type ItemDoBando,
 } from "./acoes/bandoPainel";
 import { hudDoItem, mencoesDe, primeiroNome, trechoDaMencao } from "./bandoModelo";
@@ -143,7 +143,7 @@ export function BandoCaderno({ campaignId, sinal, itens, integrantes, api, onVol
   const faixaDesfazer = desfazer && (
     <div className="bd-conflito" role="status" style={{ margin: "0 15px 12px" }}>
       “{desfazer.titulo}” foi para a lixeira.
-      <button type="button" onClick={() => { const d = desfazer; setDesfazer(null); void excluirEntradaAction(campaignId, d.id, false).then(() => recarregar()); }}>Desfazer</button>
+      <button type="button" className="botao botao--neutro botao--p" onClick={() => { const d = desfazer; setDesfazer(null); void excluirEntradaAction(campaignId, d.id, false).then(() => recarregar()); }}>Desfazer</button>
     </div>
   );
 
@@ -156,10 +156,10 @@ export function BandoCaderno({ campaignId, sinal, itens, integrantes, api, onVol
     const e = entradas?.find((x) => x.id === ctx.id);
     if (!e) return null;
     return (
-      <MenuContextoHud ancora={ctx.ancora} titulo={tituloDe(e)} cor="#45b8c9" icone={<NotebookPen size={18} strokeWidth={1.6} aria-hidden="true" />}
-        detalhes={<span>{metaDe(e)}</span>}
-        principal={{ rotulo: "Abrir", agir: () => setAberta(e.id) }}
+      <MenuContextoHud ancora={ctx.ancora} titulo={tituloDe(e)} icone={<NotebookPen size={22} strokeWidth={1.6} aria-hidden="true" />}
+        detalhes={metaDe(e)}
         itens={[
+          { rotulo: "Abrir", icone: <BookOpen aria-hidden="true" />, agir: () => setAberta(e.id) },
           { rotulo: e.fixada ? "Desafixar" : "Fixar no topo", icone: e.fixada ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />, agir: () => void fixar(e.id, !e.fixada) },
           { rotulo: "Nova entrada aqui dentro", icone: <CornerDownRight aria-hidden="true" />, agir: () => void criar({ parentId: e.id }) },
           { rotulo: "Mandar para a lixeira", icone: <Trash2 aria-hidden="true" />, perigo: true, agir: () => void excluir(e.id) },
@@ -201,7 +201,7 @@ export function BandoCaderno({ campaignId, sinal, itens, integrantes, api, onVol
         <button type="button" className="bd-ent-abrir" onClick={() => setAberta(e.id)} data-testid="painel-bando-entrada">
           <span className="bd-ent-tit">{e.fixada && <Pin size={11} aria-hidden="true" />}{tituloDe(e)}</span>
           {previaDe(e.corpo) && <span className="bd-ent-prev">{previaDe(e.corpo)}</span>}
-          <span className="bd-ent-meta">{[e.fixada ? "Fixada" : null, metaDe(e), filhas ? `${filhas} dentro` : null].filter(Boolean).join(" · ")}</span>
+          <span className="bd-ent-meta">{[e.fixada ? "Fixada" : null, e.privada ? "Só minha" : null, metaDe(e), filhas ? `${filhas} dentro` : null].filter(Boolean).join(" · ")}</span>
         </button>
       </div>
     );
@@ -215,7 +215,7 @@ export function BandoCaderno({ campaignId, sinal, itens, integrantes, api, onVol
         <span className="mono" style={{ fontSize: 10, color: "#7f95b3" }}>{entradas ? `${entradas.length} ${entradas.length === 1 ? "entrada" : "entradas"}` : ""}</span>
       </div>
       <div className="bd-corpo">
-        <button type="button" className="bd-novo-btn" onClick={() => void criar({})} data-testid="painel-bando-novo">
+        <button type="button" className="botao botao--tonal botao--m botao--largo" onClick={() => void criar({})} data-testid="painel-bando-novo">
           <Plus size={14} aria-hidden="true" />Nova anotação
         </button>
         {fixas.map(cartao)}
@@ -344,11 +344,23 @@ function PaginaEntrada({ campaignId, id, entradas, onVoltar, onAbrir, onCriarDen
       </div>
       <div className="bd-pag">
         {conflito && (
-          <div className="bd-conflito" role="alert">Outra pessoa salvou esta entrada enquanto você escrevia.<button type="button" onClick={() => void recarregar()}>Recarregar</button></div>
+          <div className="bd-conflito" role="alert">Outra pessoa salvou esta entrada enquanto você escrevia.<button type="button" className="botao botao--neutro botao--p" onClick={() => void recarregar()}>Recarregar</button></div>
         )}
         {entrada && (
           <>
             <div className="bd-pag-meta">{entrada.fixada ? "Fixada · " : ""}{metaDe(entrada) || "Caderno"}</div>
+            {entrada.minha && (
+              <div className="bd-quem-le" role="group" aria-label="Quem lê">
+                {([[false, "Do grupo"], [true, "Só minha"]] as const).map(([privada, nome]) => (
+                  <button key={nome} type="button" aria-pressed={entrada.privada === privada} data-testid={privada ? "caderno-so-minha" : "caderno-do-grupo"}
+                    onClick={() => {
+                      if (entrada.privada === privada) return;
+                      setEntrada({ ...entrada, privada });
+                      void privarEntradaAction(campaignId, id, privada).then((r) => { if (!r.ok) { setEntrada((e) => (e ? { ...e, privada: !privada } : e)); onErro(r.erro ?? "Não foi possível mudar quem lê."); } else onSalvou(); });
+                    }}>{nome}</button>
+                ))}
+              </div>
+            )}
             <textarea ref={tituloRef} className="bd-pag-tit" rows={1} placeholder="Sem título" aria-label="Título da entrada" value={titulo} maxLength={200}
               onChange={(e) => { const v = e.target.value.replace(/\n/g, ""); setTitulo(v); atual.current.titulo = v; agendar({ titulo: v }); }}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); editor.current?.focar(); } }} />
@@ -375,7 +387,7 @@ function PaginaEntrada({ campaignId, id, entradas, onVoltar, onAbrir, onCriarDen
                 </div>
               ))}
             </div>
-            <button type="button" className="bd-dentro-novo" onClick={() => onCriarDentro(id)}><Plus size={12} aria-hidden="true" />Nova entrada aqui dentro</button>
+            <button type="button" className="botao botao--neutro botao--ghost botao--p bd-dentro-novo" onClick={() => onCriarDentro(id)}><Plus size={12} aria-hidden="true" />Nova entrada aqui dentro</button>
           </>
         )}
 
@@ -397,10 +409,10 @@ function PaginaEntrada({ campaignId, id, entradas, onVoltar, onAbrir, onCriarDen
         )}
       </div>
       {mais && entrada && (
-        <MenuContextoHud ancora={mais} titulo={titulo.trim() || "Sem título"} cor="#45b8c9" icone={<NotebookPen size={18} strokeWidth={1.6} aria-hidden="true" />}
-          detalhes={<span>{metaDe(entrada) || "Caderno"}</span>}
-          principal={{ rotulo: entrada.fixada ? "Desafixar" : "Fixar no topo", agir: () => { onFixar(id, !entrada.fixada); setEntrada({ ...entrada, fixada: !entrada.fixada }); } }}
+        <MenuContextoHud ancora={mais} titulo={titulo.trim() || "Sem título"} icone={<NotebookPen size={22} strokeWidth={1.6} aria-hidden="true" />}
+          detalhes={metaDe(entrada) || "Caderno"}
           itens={[
+            { rotulo: entrada.fixada ? "Desafixar" : "Fixar no topo", icone: entrada.fixada ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />, agir: () => { onFixar(id, !entrada.fixada); setEntrada({ ...entrada, fixada: !entrada.fixada }); } },
             { rotulo: "Nova entrada aqui dentro", icone: <CornerDownRight aria-hidden="true" />, agir: () => onCriarDentro(id) },
             { rotulo: "Mandar para a lixeira", icone: <Trash2 aria-hidden="true" />, perigo: true, agir: () => onExcluir(id) },
           ]}

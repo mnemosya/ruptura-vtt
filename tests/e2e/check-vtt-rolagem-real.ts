@@ -29,7 +29,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type ConsoleMessage, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
-import { garantirAlcancavel } from "../../scripts/dev/painelDaSessao";
+import { expandirPainelDaSessao, garantirAlcancavel } from "../../scripts/dev/painelDaSessao";
 
 import { personagemV12 } from "../fixtures/personagemV12";
 loadDotenv({ path: ".env.local" });
@@ -70,7 +70,7 @@ const criados = { usuarios: [] as string[], campanhas: [] as string[] };
 const CORPO = 4;
 const MENTE = 2;
 const ANIMO = 3;
-const PERICIA_SLUG = "balistica"; // slug REAL do catálogo publicado (`regras_personagem`)
+const PERICIA_SLUG = "pontaria"; // slug REAL do catálogo publicado (`regras_personagem`)
 const PERICIA_VALOR = 3;
 
 let campaignId = "";
@@ -183,6 +183,7 @@ async function main() {
 
   try {
     await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
+    await expandirPainelDaSessao(page);
     await page.waitForSelector('[data-testid="painel-vtt"]', { timeout: 20000 });
 
     // ── J — abrir não pula, reabrir não recarrega ──────────────────
@@ -271,13 +272,13 @@ async function main() {
 
     const opcoesPericia = await opcoesDe("rolador-pericia");
     // O catálogo publicado nomeia as perícias; a FICHA dá o valor.
-    const balistica = opcoesPericia.find((o) => /bal[íi]stica/i.test(o)) ?? "";
+    const pontaria = opcoesPericia.find((o) => /pontaria/i.test(o)) ?? "";
     ok(
       "2 (perícias vêm do catálogo com o valor da ficha)",
-      balistica.includes(`+${PERICIA_VALOR}`) && opcoesPericia.some((o) => /arcanismo/i.test(o)),
-      `${balistica} · total=${opcoesPericia.length}`,
+      pontaria.includes(`+${PERICIA_VALOR}`) && opcoesPericia.some((o) => /arcanismo/i.test(o)),
+      `${pontaria} · total=${opcoesPericia.length}`,
     );
-    await janela.locator(".rv-rf-pop .rv-rf-opt").filter({ hasText: /bal[íi]stica/i }).first().click();
+    await janela.locator(".rv-rf-pop .rv-rf-opt").filter({ hasText: /pontaria/i }).first().click();
 
     // ── 3 — a conta: d10 + (atributo + perícia + mod) ───────────────
     const base = CORPO + PERICIA_VALOR;

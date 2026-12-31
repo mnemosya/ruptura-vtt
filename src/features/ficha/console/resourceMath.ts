@@ -9,7 +9,7 @@
  * Só inteiros. O resultado é limitado entre `min` (zero por padrão) e
  * `max`; o máximo NUNCA é alterado por esta operação. O piso é
  * parâmetro porque o PE desce abaixo de zero, até −⌈pe_max/2⌉ — ver
- * `pisoPeNegativo` em `lib/character/consoleMutations.ts`. Entrada
+ * `pisoPeNegativo` em `lib/character/gmActions.ts`. Entrada
  * inválida devolve `{ ok: false }` para a UI dar feedback sem mexer
  * no personagem.
  */

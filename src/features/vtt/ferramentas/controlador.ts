@@ -17,7 +17,7 @@
  * simples, sem tentar mesclar histórias concorrentes).
  */
 
-export type FerramentaId = "interagir" | "dados" | "medir" | "marcar" | "desenhar" | "texto" | "terreno" | "objetos" | "imagens" | "areas" | "rodadas" | "marcadores";
+export type FerramentaId = "interagir" | "dados" | "medir" | "marcar" | "desenhar" | "texto" | "terreno" | "objetos" | "imagens" | "areas" | "rodadas" | "marcadores" | "ambiente" | "luz" | "pontos";
 
 export const ROTULO_FERRAMENTA: Record<FerramentaId, string> = {
   interagir: "Interagir",
@@ -30,8 +30,11 @@ export const ROTULO_FERRAMENTA: Record<FerramentaId, string> = {
   objetos: "Objetos",
   imagens: "Imagens",
   areas: "Áreas",
-  rodadas: "Rodadas",
+  rodadas: "Combate",
   marcadores: "Marcadores",
+  ambiente: "Ambiente",
+  luz: "Luz",
+  pontos: "Ponto de Interesse",
 };
 
 export const ATALHO_FERRAMENTA: Record<FerramentaId, string> = {
@@ -52,9 +55,13 @@ export const ATALHO_FERRAMENTA: Record<FerramentaId, string> = {
   rodadas: "L",
   // K estava livre (M já é Medir, D é Marcar).
   marcadores: "K",
+  ambiente: "B",
+  luz: "U",
+  // P ficou livre quando Apontar virou gesto.
+  pontos: "P",
 };
 
-const TECLA_PARA_FERRAMENTA: Record<string, FerramentaId> = { v: "interagir", r: "dados", m: "medir", d: "marcar", f: "desenhar", x: "texto", t: "terreno", o: "objetos", i: "imagens", a: "areas", l: "rodadas", k: "marcadores" };
+const TECLA_PARA_FERRAMENTA: Record<string, FerramentaId> = { v: "interagir", r: "dados", m: "medir", d: "marcar", f: "desenhar", x: "texto", t: "terreno", o: "objetos", i: "imagens", a: "areas", l: "rodadas", k: "marcadores", b: "ambiente", u: "luz", p: "pontos" };
 
 /**
  * Ferramentas visíveis pro papel — Terreno e Rodadas são do narrador;
@@ -79,7 +86,8 @@ export function ferramentasParaPapel(ehNarrador: boolean): FerramentaId[] {
   // Marcadores: o jogador VÊ a faixa no mapa, mas criar e avançar é do
   // narrador (RLS de `vtt_markers`) — a ferramenta não tem o que oferecer
   // a quem não pode escrever.
-  return ehNarrador ? [...base, "rodadas", "terreno", "objetos", "imagens", "marcadores"] : base;
+  // Ambiente (clima, fumaça e névoa da cena) e Luz também são montagem de mesa.
+  return ehNarrador ? [...base, "rodadas", "terreno", "objetos", "imagens", "marcadores", "ambiente", "luz", "pontos"] : base;
 }
 
 /**
@@ -210,7 +218,9 @@ export type AcaoAtalho =
    * centralizado). Tecla 1, livre como as outras simples: nenhum atalho
    * da mesa usa números.
    */
-  | { tipo: "enquadrar" };
+  | { tipo: "enquadrar" }
+  /** Abre e fecha a janela da Trama (narrador). Fica aberta com qualquer ferramenta. */
+  | { tipo: "trama" };
 
 /**
  * Interpreta um evento de teclado em uma ação, ou `null` se não for
@@ -239,6 +249,7 @@ export function interpretarAtalho(evento: {
     if (tecla === "n") return { tipo: "adicionar-token" };
     if (tecla === "c") return { tipo: "camadas" };
     if (tecla === "g") return { tipo: "camada-narrador" };
+    if (tecla === "h") return { tipo: "trama" };
     if (tecla === "1") return { tipo: "enquadrar" };
     const ferramenta = TECLA_PARA_FERRAMENTA[tecla];
     if (ferramenta && ferramentasDisponiveis.includes(ferramenta)) return { tipo: "ferramenta", id: ferramenta };

@@ -108,7 +108,7 @@ function CodexVertente({ id, d: rascunho, set, onClose }: { id: VertenteId; d: D
       <div className="fj-ch fj-vidro fj-codex__corpo">
         <CabecalhoCodex icone={<span className="fj-ch-hex fj-codex-cab__hex" style={{ background: v.cor, boxShadow: `0 0 14px ${v.brilho}` }}><img src={v.arte} alt="" /></span>} kicker="Grimório de vertente · Códex" titulo={v.nome} onClose={onClose}>
           <span className="fj-codex-cab__contador"><Mono pequeno>Magias iniciais</Mono><span>{need}</span></span>
-          <BotaoEscolha on={tuned} onClick={() => set({ vertente: id })}>{tuned ? "✓ Sintonizada" : "Sintonizar"}</BotaoEscolha>
+          <BotaoEscolha on={tuned} onClick={() => set({ vertente: id })}>{tuned ? "Sintonizada" : "Sintonizar"}</BotaoEscolha>
         </CabecalhoCodex>
 
         <div className="fj-codex__grade">
@@ -153,7 +153,7 @@ function CodexVertente({ id, d: rascunho, set, onClose }: { id: VertenteId; d: D
                     ))}
                   </ol>
                   <div className="fj-vertente-regra">
-                    <span className="fj-vertente-regra__formula"><span>CD</span><b>6 + nível</b></span>
+                    <span className="fj-vertente-regra__formula"><span>CD</span><b>6 + 2 × nível</b></span>
                     <p>Na criação, a Vertente Primária começa no <strong>nível 1</strong>.</p>
                   </div>
                 </div>

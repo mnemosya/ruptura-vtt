@@ -16,8 +16,8 @@ import { type MapaTerreno, type TipoTerreno, custoDeEntrada, terrenoComCriaturas
 import { pegadaPadrao } from "../../src/features/vtt/dominio/pegada";
 import {
   type ContextoArrasto, type EstadoArrasto,
-  adicionarWaypoint, arrastoDoAcompanhante, iniciarArrastoToken, moverDestino, posicaoVisual,
-  recuarAtePosicaoLivre, removerUltimoWaypoint, rotaDoEstadoArrasto, rotaExibida, semMovimento,
+  arrastoDoAcompanhante, iniciarArrastoToken, moverDestino, posicaoVisual,
+  recuarAtePosicaoLivre, rotaDoEstadoArrasto, rotaExibida, semMovimento, semQuina,
 } from "../../src/features/vtt/dominio/arrastoToken";
 
 let passou = 0;
@@ -282,63 +282,15 @@ function temRepetida(hexes: readonly Hex[]): boolean {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// F. Marcos (Q / Backspace) e cancelamento
+// F. Cancelamento
 // ══════════════════════════════════════════════════════════════════
 
-// ── 24: Q marca a ponta da trilha ──────────────────────────────────
+// ── 28: voltar à origem desfaz o gesto ─────────────────────────────
 {
   let a = arrastar(h(0, 0), [h(1, 0), h(2, 0)]);
-  a = adicionarWaypoint(a);
-  ok("24 (Q fixa a ponta atual como marco)",
-    a.waypoints.length === 1 && hexIguais(a.waypoints[0], h(2, 0)), caminho(a.waypoints));
-}
-
-// ── 25: Q não duplica o mesmo marco nem marca a origem ─────────────
-{
-  let a = iniciarArrastoToken("t1", h(0, 0));
-  const naOrigem = adicionarWaypoint(a);
-  a = arrastar(h(0, 0), [h(1, 0)]);
-  const primeiro = adicionarWaypoint(a);
-  const repetido = adicionarWaypoint(primeiro);
-  ok("25 (Q na origem e Q repetido são no-op)",
-    naOrigem.waypoints.length === 0 && repetido === primeiro, "mesma ref nos dois");
-}
-
-// ── 26: Backspace remove só o último marco, sem cortar a trilha ────
-{
-  let a = arrastar(h(0, 0), [h(1, 0)]);
-  a = adicionarWaypoint(a);
-  a = moverDestino(a, h(2, 0), ctx());
-  a = adicionarWaypoint(a);
-  const trilhaAntes = caminho(rotaExibida(a));
-  const depois = removerUltimoWaypoint(a);
-  ok("26 (Backspace tira o marco e deixa a trilha intacta)",
-    depois.waypoints.length === 1 && caminho(rotaExibida(depois)) === trilhaAntes,
-    `marcos=${depois.waypoints.length} trilha=${caminho(rotaExibida(depois))}`);
-}
-
-// ── 27: marco além do corte gestual é descartado ───────────────────
-{
-  let a = arrastar(h(0, 0), [h(1, 0), h(2, 0), h(3, 0)]);
-  a = adicionarWaypoint(a);            // marco em (3,0)
-  a = moverDestino(a, h(1, 0), ctx()); // volta — corta (2,0) e (3,0)
-  ok("27 (marco que ficou fora da trilha some junto)",
-    a.waypoints.length === 0 && caminho(rotaExibida(a)) === "0,0 1,0",
-    `marcos=${a.waypoints.length} trilha=${caminho(rotaExibida(a))}`);
-}
-
-// ── 28: voltar à origem apaga TAMBÉM os marcos ─────────────────────
-// Um marco vive na trilha; desfazendo a trilha inteira ele não pode
-// sobreviver órfão e transformar um gesto anulado em "movimento" — o
-// resultado tem que ser indistinguível de nunca ter arrastado.
-{
-  let a = arrastar(h(0, 0), [h(1, 0), h(2, 0)]);
-  a = adicionarWaypoint(a);
-  const comMarco = a.waypoints.length === 1;
   a = moverDestino(a, h(0, 0), ctx());
-  ok("28 (voltar à origem limpa a trilha E os marcos — gesto anulado de verdade)",
-    comMarco && a.waypoints.length === 0 && semMovimento(a),
-    `marcos ${comMarco ? 1 : 0}→${a.waypoints.length}, semMovimento=${semMovimento(a)}`);
+  ok("28 (voltar à origem limpa a trilha — gesto anulado de verdade)",
+    rotaExibida(a).length === 1 && semMovimento(a), caminho(rotaExibida(a)));
 }
 
 // ── 29: cancelamento — a origem nunca é perdida ────────────────────
@@ -423,6 +375,32 @@ function temRepetida(hexes: readonly Hex[]): boolean {
   ok("38 (sem obstáculo, o grupo não muda nada da trilha)",
     caminho(rotaExibida(a)) === "5,5 6,5 7,5" && a.destinoAlcancavel,
     caminho(rotaExibida(a)));
+}
+
+// ── 39: na divisa de duas fileiras, arrastar reto conta a distância reta ──
+{
+  // O cursor alterna entre a fileira de cima e a de baixo a cada passo.
+  const a = arrastar(h(0, 5), [h(1, 4), h(1, 5), h(2, 4), h(2, 5), h(3, 4), h(3, 5)]);
+  const r = rotaExibida(a);
+  ok("39 (serrote na divisa vira linha reta: 3 m, não 6 m)",
+    r.length === 4 && adjacentePassoAPasso(r) && hexIguais(r[r.length - 1], h(3, 5)),
+    caminho(r));
+}
+
+// ── 40: contorno de verdade continua inteiro ──────────────────────
+{
+  const ocupado = new Set([hexKey(h(6, 5))]);
+  const a = arrastar(h(5, 5), [h(5, 4), h(6, 4), h(7, 4), h(7, 5)], ctx(VAZIO, ocupado));
+  const r = rotaExibida(a);
+  ok("40 (desviar de uma criatura não é quina: a trilha não passa por ela)",
+    adjacentePassoAPasso(r) && !r.some((c) => hexIguais(c, h(6, 5))) && hexIguais(r[r.length - 1], h(7, 5)),
+    caminho(r));
+}
+
+// ── 41: semQuina só tira, nunca inventa ───────────────────────────
+{
+  const reta = [h(0, 0), h(1, 0), h(2, 0)];
+  ok("41 (trilha já reta não muda)", caminho(semQuina(reta)) === caminho(reta), caminho(semQuina(reta)));
 }
 
 console.log(`\n${passou} ok, ${falhou} falha(s).`);

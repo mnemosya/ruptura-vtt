@@ -40,12 +40,8 @@
 .rv-obj-peca .jf-leg, .rv-obj-abertura { height: 19px; box-sizing: border-box; line-height: 19px; }
 .rv-obj-abertura { margin-top: -4px; padding: 0 8px; border: 1px solid #34515e; background: #10252d; color: #c8dbdb; font-size: 11px; cursor: pointer; }
 .rv-fp--f .rv-fp-rodape:has(.rv-obj-acao) { display: flex; flex-direction: column; gap: 14px; padding: 0 20px 20px; border-top: 0; }
+/* Botões na mesma linha dos campos. */
 .rv-obj-limpar { align-self: center; margin: -6px 0 0; }
-
-/* Chanfro do botão principal nas duas janelas (o chassi tira dos controles). */
-:is(.rv-obj-acao, .rv-tok-acao) .jf-prim {
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
-}
 
 /* ═══ TOKEN — a peça é o formulário (protótipo H-Token) ═══════════════ */
 .rv-fp--f.rv-tok-janela { padding-left: 0; }
@@ -104,5 +100,4 @@
 .rv-tok-janela .jf-cor[aria-checked="true"] > span { box-shadow: 0 0 0 2px var(--fj-fundo-2, #071621), 0 0 0 3.5px var(--jf-k); }
 .rv-tok-janela .jf-linha .jf-cores { margin-left: auto; }
 .rv-tok-condicoes .jf-tile--chave { height: 36px; font-size: 11.5px; }
-.rv-tok-condicoes .jf-rot .jf-quieto { margin: -8px -10px -8px auto; height: 26px; }
 .rv-tok-acao + .jf-nota { margin-top: -14px; }

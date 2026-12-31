@@ -21,12 +21,13 @@ import { listLegacyCharactersDev } from "@/lib/character/storage";
 import { listCampaigns } from "@/lib/table/storage";
 import type { CharacterRecord } from "@/lib/character";
 import type { Campaign } from "@/lib/table";
-import { TABS, type TabId } from "./character-sheet/components/CharacterSheetTabs";
+import { ABAS_DO_CONSOLE, TABS, type TabId } from "./character-sheet/components/CharacterSheetTabs";
+import type { AbaId } from "./console/tabs";
 import CharacterSheetClient from "./character-sheet/CharacterSheetClient";
 
-function resolveInitialTab(tab: string | null | undefined): TabId | undefined {
+function resolveInitialTab(tab: string | null | undefined): TabId | AbaId | undefined {
   if (!tab) return undefined;
-  return (TABS as readonly string[]).includes(tab) ? (tab as TabId) : undefined;
+  return [...TABS, ...ABAS_DO_CONSOLE].find((t) => t === tab);
 }
 
 export async function CharacterSheetView({

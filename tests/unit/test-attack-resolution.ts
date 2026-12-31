@@ -245,7 +245,7 @@ assert.equal(resultadoComMit.mitigatedByMit, 3, "MIT (3) da armadura equipada de
 assert.equal(resultadoComMit.finalDamage, 1, "Excesso (4-3) passa ao PV.");
 assert.equal(resultadoComMit.pvAfter, 9);
 const mitApósGolpe = resultadoComMit.character.inventario?.find((i) => i.id === compraArmadura.instance!.id)?.mitAtual;
-assert.equal(mitApósGolpe, 0, "MIT atual do item deve persistir zerado no personagem devolvido.");
+assert.equal(mitApósGolpe, 2, "O impacto gasta 1 de MIT, e o desgaste persiste no personagem.");
 assert.match(resultadoComMit.defenseSummary, /MIT absorveu/);
 console.log("7. Ataque sem defesa preserva comportamento antigo; armadura equipada aplica MIT e persiste no personagem — OK");
 

@@ -60,6 +60,8 @@ export interface ProtecaoMovimentoVisual {
   tokenId: string;
   movementId: string;
   destino: Hex;
+  /** Lugar exato dentro da célula (cena sem grade). Ausente = não se sabe; só a célula conta. */
+  offset?: { q: number; r: number };
   /**
    * epoch ms de quando o AUTOR deste movimento o iniciou — NUNCA a hora
    * em que este cliente recebeu/processou o evento. Pra um broadcast
@@ -123,6 +125,7 @@ export function criarProtecaoMovimento(params: {
   tokenId: string;
   movementId: string;
   destino: Hex;
+  offset?: { q: number; r: number };
   iniciadoEm: number;
   agora: number;
   janelaMs: number;
@@ -131,14 +134,22 @@ export function criarProtecaoMovimento(params: {
     tokenId: params.tokenId,
     movementId: params.movementId,
     destino: params.destino,
+    ...(params.offset ? { offset: params.offset } : {}),
     iniciadoEm: params.iniciadoEm,
     expiraEm: params.agora + params.janelaMs,
   };
 }
 
+/** Dois lugares dentro da célula são o mesmo? O que não se sabe não desmente. */
+export function mesmoOffset(a?: { q: number; r: number } | null, b?: { q: number; r: number } | null): boolean {
+  return !a || !b || (Math.abs(a.q - b.q) < 0.002 && Math.abs(a.r - b.r) < 0.002);
+}
+
 export interface DecisaoReconciliacaoPosicao {
   /** Posição a aplicar de verdade em `estadoCena.tokens[].q/r` pra este evento — só relevante quando o chamador ainda vai ESCREVER a linha (revisão nova o suficiente; ver nota abaixo sobre `jaAplicado`). */
   posicao: Hex;
+  /** O lugar exato a manter junto com `posicao`, quando a proteção o conhece. */
+  offset?: { q: number; r: number };
   /** `true` quando o chamador deve REMOVER a proteção do mapa (destino confirmado, ou janela expirada) — independente de a linha do token ter sido reescrita ou não. `false` quando a proteção deve continuar. */
   limparProtecao: boolean;
 }
@@ -160,6 +171,7 @@ export function reconciliarPosicaoOnToken(params: {
   protecao: ProtecaoMovimentoVisual | null;
   eventoTokenId: string;
   eventoPosicao: Hex;
+  eventoOffset?: { q: number; r: number };
   agora: number;
 }): DecisaoReconciliacaoPosicao {
   const { protecao, eventoTokenId, eventoPosicao, agora } = params;
@@ -172,12 +184,13 @@ export function reconciliarPosicaoOnToken(params: {
     return { posicao: eventoPosicao, limparProtecao: true };
   }
 
-  const confirmaDestino = eventoPosicao.q === protecao.destino.q && eventoPosicao.r === protecao.destino.r;
+  const confirmaDestino = eventoPosicao.q === protecao.destino.q && eventoPosicao.r === protecao.destino.r
+    && mesmoOffset(params.eventoOffset, protecao.offset);
   if (confirmaDestino) {
     return { posicao: eventoPosicao, limparProtecao: true };
   }
 
-  return { posicao: protecao.destino, limparProtecao: false };
+  return { posicao: protecao.destino, ...(protecao.offset ? { offset: protecao.offset } : {}), limparProtecao: false };
 }
 
 /** Remove a proteção de UM token — usado quando ele é removido, perde autorização, ou seu destino acabou de ser confirmado. Devolve a MESMA referência quando não havia nada a remover. */

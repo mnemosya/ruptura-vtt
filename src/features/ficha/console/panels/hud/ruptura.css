@@ -18,11 +18,11 @@
   --rp-texto: #a9c4d4;
   --rp-branco: #e8f6fb;
   container-type: inline-size;
-  flex: 1; min-height: 0; overflow-y: auto;
+  flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 24px 22px 20px;
+  padding: 24px 12px 20px 22px;
   color: var(--rp-texto);
 }
 .rp-k { font-family: var(--hx-mono); font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--rp-apagado); }
@@ -68,25 +68,10 @@
 .rp-etapa-fio[data-feito] { background: var(--hx-ok); }
 
 /* ------------------------------------------------------------ botões */
-.rp-btn {
-  min-height: 46px; padding: 0 20px;
-  background: var(--rp-am) !important; color: #160c03 !important;
-  font-family: var(--hx-display); font-weight: 700; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap;
-  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
-  transition: filter .15s ease, background .15s ease;
-}
-.rp-btn:hover:not(:disabled) { filter: brightness(1.1); }
-.rp-btn:disabled { background: #15222b !important; color: #4d6475 !important; }
-.rp-btn-grande { width: 100%; min-height: 52px; font-size: 14px; letter-spacing: .18em; }
-.rp-btn-sec {
-  min-height: 46px; padding: 0 18px; border: 1px solid var(--rp-linha-forte) !important; color: var(--rp-texto);
-  font-family: var(--hx-mono); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; transition: border-color .15s, color .15s;
-}
-.rp-btn-sec:hover { border-color: #2f5163 !important; color: var(--rp-branco); }
 .rp-acoes { display: flex; gap: 8px; }
-.rp-acoes .rp-btn { flex: 1; }
+.rp-acoes .rp-principal { flex: 1; }
 .rp-acoes-rodape { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--rp-linha); justify-content: flex-end; }
-.rp-acoes-rodape .rp-btn { flex: none; min-width: 260px; }
+.rp-acoes-rodape .rp-principal { flex: none; min-width: 260px; }
 
 /* ------------------------------------------------------------ visão: herói */
 .rp-hero {
@@ -191,7 +176,7 @@ div.rp-card { cursor: default; }
 .rp-slots-vazio { align-self: center; min-width: 120px; padding-left: 6px; font-size: 12px; line-height: 1.5; color: var(--rp-apagado); }
 
 /* ------------------------------------------------------------ detalhe do card */
-.rp { position: relative; scrollbar-width: thin; scrollbar-color: #24404c transparent; }
+.rp { position: relative; }
 @keyframes rp-ficha-entra { 0% { opacity: 0; transform: translateY(10px) scale(.97) } 100% { opacity: 1; transform: none } }
 @keyframes rp-ficha-fundo { 0% { opacity: 0 } 100% { opacity: 1 } }
 .rp-ficha-fundo {
@@ -199,8 +184,8 @@ div.rp-card { cursor: default; }
   background: rgba(3, 9, 15, .78); backdrop-filter: blur(2px); animation: rp-ficha-fundo .18s ease-out;
 }
 .rp-ficha {
-  position: relative; overflow: hidden; width: min(460px, 100%); min-height: min(400px, 100%); max-height: 100%; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 18px; padding: 26px 26px 24px;
+  position: relative; overflow: hidden; width: min(460px, 100%); min-height: min(400px, 100%); max-height: 100%; overflow-y: auto; scrollbar-gutter: stable;
+  display: flex; flex-direction: column; gap: 18px; padding: 26px 16px 24px 26px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--rp-fundo) 90%, transparent) 0%, #060e15 55%);
   border: 1px solid color-mix(in srgb, var(--rp-cor) 45%, #12283a);
   box-shadow: inset 0 0 0 4px #060e15, inset 0 0 0 5px color-mix(in srgb, var(--rp-cor) 18%, transparent), 0 30px 60px rgba(0, 0, 0, .6);
@@ -379,9 +364,6 @@ div.rp-card { cursor: default; }
 }
 @keyframes rp-pisca { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
 .rp-pisca { animation: rp-pisca .5s ease-in-out infinite; }
-.rp-girar { min-height: 28px; padding: 0 14px !important; border: 1px solid var(--rp-am) !important; color: var(--rp-am-claro) !important; font-family: var(--hx-mono); font-size: 10px; letter-spacing: .2em; text-transform: uppercase; transition: background .15s; }
-.rp-girar:hover:not(:disabled) { background: rgba(255, 138, 31, .12) !important; }
-.rp-girar:disabled { opacity: .45; }
 
 /* ------------------------------------------------------------ larguras do painel */
 @container (max-width: 720px) {
@@ -401,11 +383,11 @@ div.rp-card { cursor: default; }
   .rp-detalhe-lado { grid-column: 1 / -1; }
   .rp-traco { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .rp-traco-roda { grid-row: auto; }
-  .rp-acoes-rodape .rp-btn { flex: 1; min-width: 0; }
+  .rp-acoes-rodape .rp-principal { flex: 1; min-width: 0; }
   .rp-roda { max-width: 280px; }
 }
 @container (max-width: 460px) {
-  .rp { padding: 14px 14px 18px; }
+  .rp { padding: 14px 4px 18px 14px; }
   .rp-marca-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rp-etapa { font-size: 0; gap: 0; }
   .rp-stat { padding: 10px 12px; }

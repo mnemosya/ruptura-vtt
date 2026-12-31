@@ -23,6 +23,7 @@ import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
 import { escolherTamanhoDoToken } from "../../scripts/dev/gerenciadorDeToken";
+import { abrirFerramentasNarrador } from "../fixtures/ferramentasNarrador";
 
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {
@@ -121,6 +122,7 @@ async function abrirCriarConfigurando(page: Page, indiceCelula = 40) {
     // o menu do hex vazio deixa de ser uma porta possível. O botão da
     // barra é a outra porta real, e é a que o cenário precisa — ele
     // testa o LAYOUT do formulário, não por onde ele foi aberto.
+    await abrirFerramentasNarrador(page);
     await page.locator('.rv-ferr-btn[aria-label^="Adicionar token"]').click();
   }
   await page.waitForSelector(".rv-gerenciador-token", { timeout: 5000 });
@@ -400,7 +402,7 @@ async function main() {
     const dentroDaViewport = barraErroBox!.x >= 0 && barraErroBox!.x + barraErroBox!.width <= 1280;
     const textoErroVisivel = await page.locator('.rv-escolha-posicao [role="alert"]').isVisible();
     registrar("11 (erro de servidor: barra de erro visível, dentro da tela)", dentroDaViewport && textoErroVisivel, `dentroDaViewport=${dentroDaViewport}, textoVisivel=${textoErroVisivel}`);
-    await page.locator(".rv-btn", { hasText: "Voltar para editar" }).click();
+    await page.locator(".botao", { hasText: "Voltar para editar" }).click();
     await page.waitForSelector(".rv-gerenciador-token", { timeout: 3000 });
     const nomePreservado = await page.locator(".rv-gerenciador-token input[type=text]").first().inputValue();
     registrar("11b (rascunho preservado após o erro — nome não se perdeu)", nomePreservado === "Visual Erro Servidor", `nome="${nomePreservado}"`);

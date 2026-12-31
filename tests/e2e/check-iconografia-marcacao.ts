@@ -73,8 +73,8 @@ async function main() {
   {
     const valores = SINAIS_MARCA.map((s) => s.valor);
     const glifos = new Set(SINAIS_MARCA.map((s) => s.Icone));
-    registrar("1 (quatro sinais, quatro glifos distintos, numa tabela só)",
-      valores.length === 4 && glifos.size === 4, JSON.stringify(valores));
+    registrar("1 (cinco sinais, cinco glifos distintos, numa tabela só)",
+      valores.length === 5 && glifos.size === 5, JSON.stringify(valores));
   }
 
   const dono = await conta();
@@ -107,13 +107,13 @@ async function main() {
     await page.reload({ waitUntil: "networkidle" });
     await page.waitForSelector(".rv-ferramentas", { timeout: 20000 });
 
-    // --- 2. As quatro marcas aparecem no mapa, com desenhos diferentes ---
+    // --- 2. As cinco marcas aparecem no mapa, com desenhos diferentes ---
     {
       // O glifo é inserido inline no SVG do mapa (não é um <svg>
       // aninhado): a assinatura é o conteúdo do <g> que o envolve.
       await page.waitForSelector(".rv-camada-marcas", { timeout: 15000 });
       const assinaturas = await page.evaluate(() =>
-        Array.from(document.querySelectorAll(".rv-camada-marcas g[style*='color'] "))
+        Array.from(document.querySelectorAll(".rv-camada-marcas .rv-marca-glifo"))
           // O DESENHO é o conjunto de `d`/geometrias, não o cabeçalho
           // do <svg>, que é igual em todos os ícones do lucide —
           // cortar os primeiros caracteres comparava só o cabeçalho.
@@ -123,7 +123,7 @@ async function main() {
           .filter((x) => x.length > 0));
       const distintas = new Set(assinaturas);
       registrar("2 (cada sinal desenha um glifo próprio no mapa)",
-        assinaturas.length >= 4 && distintas.size >= 4,
+        assinaturas.length >= 5 && distintas.size >= 5,
         `desenhos=${assinaturas.length}, distintos=${distintas.size}`);
     }
 

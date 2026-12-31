@@ -125,7 +125,7 @@ export function ImagemBloco({ node, updateAttributes, selected, editor, getPos }
             {!assetId && node.attrs.origem && <span>{String(node.attrs.origem)}</span>}
             {!assetId && editavel && (
               <span contentEditable={false} style={{ display: "contents" }}>
-                <button type="button" className="og-sec" onClick={() => arquivo.current?.click()} data-testid="organizador-subir-imagem">
+                <button type="button" className="botao botao--neutro botao--p" onClick={() => arquivo.current?.click()} data-testid="organizador-subir-imagem">
                   <ImageUp size={14} aria-hidden="true" />Subir imagem
                 </button>
                 {subindo && <span>{subindo}</span>}

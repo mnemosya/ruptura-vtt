@@ -1,3 +1,4 @@
+import { montarRegistrosManobra } from '../../src/lib/character/classAbilityLog';
 import assert from 'node:assert/strict';
 import { createInitialCharacter } from '../../src/lib/character/createCharacter';
 import { applyClassCommand, availableClassActions, classActionBlock, readClassPlay, resetClassLongRest, guardDefenseBonus, hunterCarriedPa, resetRoundPaWithClass } from '../../src/lib/character/classManagement';
@@ -82,6 +83,12 @@ console.log('Unidades: instalação posicionada/acoplada, sistema conectado, PD 
  d=applyClassCommand(d.character,{type:'desfazerCombate'},4);assert.equal(readClassPlay(d.character).resource,4,'desfaz até o primeiro gasto');
  assert.ok(applyClassCommand(d.character,{type:'desfazerCombate'},4).error,'pilha vazia');
  let m=applyClassCommand(k,{type:'toggleDie',index:2},4);st=readClassPlay(m.character);assert.equal(st.gastos?.[0].nome,'Marcado à mão');m=applyClassCommand(m.character,{type:'toggleDie',index:2},4);assert.equal(readClassPlay(m.character).gastos?.length,0,'restaurar tira do registro');
+ let rolado=applyClassCommand(k,{type:'toggleDie',index:2,valor:5},4);st=readClassPlay(rolado.character);assert.equal(st.valoresDados?.[2],5);assert.equal(st.gastos?.[0].nome,'Dado de Manobra');
+ assert.ok(applyClassCommand(k,{type:'toggleDie',index:2,valor:9},4).error,'d8 não sai 9');
+ const semAlvo=()=>undefined;
+ const reg=montarRegistrosManobra({type:'toggleDie',index:2,valor:5},k,rolado.character,semAlvo);assert.equal(reg.length,1);assert.equal(reg[0].dado,5);assert.equal(reg[0].faces,8);
+ const volta=applyClassCommand(rolado.character,{type:'toggleDie',index:2},4);assert.equal(readClassPlay(volta.character).resource,4);assert.equal(montarRegistrosManobra({type:'toggleDie',index:2},rolado.character,volta.character,semAlvo).length,0,'restaurar não gera card');
+ const par={type:'gastarManobra' as const,itens:[{nome:'Cortar',valor:2,texto:'+2'},{nome:'Explorar',valor:5,texto:'+5'}]};assert.deepEqual(montarRegistrosManobra(par,k,applyClassCommand(k,par,4).character,semAlvo).map(r=>r.nome),['Cortar','Explorar'],'Composta gera um card por dado');
  let u=applyClassCommand(k,{type:'marcarUso',chave:'round:vantagem'},4);assert.equal(readClassPlay(u.character).uses['round:vantagem'],1);u=applyClassCommand(u.character,{type:'marcarUso',chave:'round:vantagem'},4);assert.equal(readClassPlay(u.character).uses['round:vantagem'],undefined,'marcar de novo desmarca');
  let pf=applyClassCommand(k,{type:'pontoFraco',alvo:'saq',regiao:'pernas'},4);assert.equal(readClassPlay(pf.character).marcas?.saq.regiao,'pernas');
  assert.equal(applyClassCommand(pf.character,{type:'pontoFraco',alvo:'saq',regiao:'cabeca'},4).error,undefined,'marcar de novo na rodada não trava');

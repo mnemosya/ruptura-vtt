@@ -26,7 +26,7 @@
 .hm-seletor--icone .hm-seletor-gatilho { position: relative; display: block; width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 0; border-color: rgba(0,212,255,.25); color: var(--hx-dim); }
 .hm-seletor--icone .hm-seletor-gatilho > svg { position: absolute; top: 50%; left: 50%; width: 18px; height: 18px; margin: 0; transform: translate(-50%, -50%); }
 .hm-seletor--icone .hm-seletor-gatilho:hover, .hm-seletor--icone .hm-seletor-gatilho[aria-expanded="true"], .hm-seletor--icone .hm-seletor-gatilho[data-ativo] { border-color: var(--hx-amb); color: var(--hx-amb); background: rgba(255,138,31,.08); }
-.hm-mercado .hm-seletor-menu.rv-menu-contextual { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: max(100%, 180px); min-width: 0; max-width: min(280px, 80vw); max-height: min(320px, 50vh); overflow-y: auto; box-sizing: border-box; padding: 6px; border: 1px solid rgba(255,138,31,.4); border-radius: 2px; background: linear-gradient(180deg, #0b1322, #080e19); box-shadow: 0 18px 40px #0009; }
+.hm-mercado .hm-seletor-menu.rv-menu-contextual { position: absolute; display: flex; flex-direction: column; gap: 1px; z-index: 30; top: calc(100% + 4px); left: 0; width: max(100%, 180px); min-width: 0; max-width: min(280px, 80vw); max-height: min(320px, 50vh); overflow-y: auto; box-sizing: border-box; padding: 6px; border: 1px solid rgba(255,138,31,.4); border-radius: 2px; background: linear-gradient(180deg, #0b1322, #080e19); box-shadow: 0 18px 40px #0009; }
 .hm-mercado .hm-seletor--icone .hm-seletor-menu.rv-menu-contextual { left: auto; right: 0; width: 218px; }
 .hm-mercado .hm-seletor-menu .rv-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: 2px; background: transparent; color: var(--hx-dim); font: 600 11px var(--hx-corpo); letter-spacing: .05em; text-align: left; text-transform: uppercase; cursor: pointer; }
 .hm-mercado .hm-seletor-menu .rv-menu-item > svg { margin-left: auto; flex: none; }
@@ -36,7 +36,7 @@
 .hm-mercado .hx-fechar-quad { width: 44px; height: 44px; }
 .hm-fechar { flex: none; }
 .hm-corpo { position: relative; display: grid; min-height: 0; flex: 1; grid-template-columns: 232px minmax(0,1fr) clamp(320px,29cqw,360px); }
-.hm-categorias { min-height: 0; overflow-y: auto; border-right: 1px solid rgba(0,212,255,.1); padding: 16px 10px; background: var(--hx-abismo); scrollbar-width: thin; scrollbar-color: #24404c transparent; }
+.hm-categorias { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; border-right: 1px solid rgba(0,212,255,.1); padding: 16px 0 16px 10px; background: var(--hx-abismo); }
 .hm-categorias > div + div { margin-top: 4px; }
 .hm-categorias .hx-cat-linha { gap: 8px; padding: 10px !important; min-height: 44px; border: 1px solid transparent !important; }
 .hm-categorias .hx-cat-linha[data-ativo] { border-color: color-mix(in srgb, var(--k, var(--hx-amb)) 35%, transparent) !important; }
@@ -52,7 +52,7 @@
 .hm-filtro-fundo, .hm-voltar { display: none; }
 .hm-catalogo { display: flex; min-height: 0; min-width: 0; flex-direction: column; }
 .hm-ferramentas { flex: none; display: flex; align-items: center; gap: 12px; padding: 18px 20px 0; }
-.hm-lista { min-height: 0; flex: 1; overflow-y: auto; margin-top: 10px; padding: 20px; display: flex; flex-direction: column; gap: 28px; scrollbar-width: thin; scrollbar-color: #24404c transparent; }
+.hm-lista { min-height: 0; flex: 1; overflow-y: auto; scrollbar-gutter: stable; margin-top: 10px; padding: 20px 10px 20px 20px; display: flex; flex-direction: column; gap: 28px; }
 .hm-lista section { min-width: 0; }
 .hm-secao-titulo { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .hm-secao-titulo > svg { flex: none; }
@@ -71,7 +71,7 @@
 .hm-produto-tags .hx-tag { overflow-wrap: anywhere; }
 .hm-produto-identidade { position: relative; padding-right: 28px; }
 .hm-produto-nome { margin: 0; font-size: 26px; font-weight: 900; text-transform: uppercase; line-height: 1.1; letter-spacing: .02em; text-shadow: 0 2px 0 #000; overflow-wrap: anywhere; outline: none; }
-.hm-leitura { min-height: 0; flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #24404c transparent; }
+.hm-leitura { min-height: 0; flex: 1; overflow-y: auto; scrollbar-gutter: stable; }
 .hm-descricao { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
 .hm-detalhe { --hm-cor-texto: var(--k); }
 .hm-descricao .rc-negrito { color: var(--hm-cor-texto); }
@@ -84,12 +84,12 @@
 .hm-descricao .rc-prosa .rc-ficha dt { padding: 0; background: none; color: var(--hx-cy); }
 .hm-descricao .rc-prosa .rc-ficha dd { padding: 4px 0 0; line-height: 1.55; }
 .hm-compra { flex: none; border-top: 1px solid rgba(255,138,31,.25); background: rgba(0,0,0,.3); padding: 16px 18px; }
-.hm-compra .hx-passo { height: 44px; }
-.hm-compra .hx-passo button { width: 44px; }
 .hm-mercado button:focus-visible { outline: 2px solid var(--hx-cy); outline-offset: -2px; }
 
 .hm-categorias-cab { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 12px; margin-bottom: 8px; border-bottom: 1px solid #24404c; }
 .hm-ferramentas .hx-busca { flex: 1; min-width: 0; }
+.hm-limpar-busca { display: grid; place-items: center; flex: none; width: 32px; height: 32px; margin-right: -8px; color: var(--hx-dim) !important; background: transparent !important; }
+.hm-limpar-busca:hover { color: var(--hx-ice) !important; }
 .hm-filtro, .hm-recolher { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; color: var(--hx-dim) !important; }
 .hm-categorias-cab .hm-recolher { justify-items: end; padding: 0 !important; }
 .hm-filtro[hidden] { display: none; }
@@ -123,7 +123,7 @@
   .jm-janela .hm-mercado .hm-corpo > .hm-detalhe { animation: none; }
   .hm-mercado[data-detalhe] .hm-catalogo { display: none; }
   .hm-ferramentas { padding: 14px 14px 0; }
-  .hm-lista { padding: 18px 14px; gap: 24px; }
+  .hm-lista { padding: 18px 4px 18px 14px; gap: 24px; }
   .hm-grade { grid-template-columns: repeat(auto-fill,minmax(min(100%,max(144px,calc((100% - 20px)/3))),1fr)); gap: 10px; }
   .hm-secao-titulo .hx-display { font-size: 12px !important; letter-spacing: .1em !important; }
   .hm-voltar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 16px !important; flex: none; border-bottom: 1px solid rgba(0,212,255,.1) !important; color: var(--hx-dim) !important; font-size: 13px !important; }
@@ -169,63 +169,22 @@
 .hm-compra-alvo { display: grid; gap: 5px; margin-bottom: 15px; }
 .hm-compra-alvo strong { font-size: 13px; line-height: 1.4; color: var(--hx-texto); }
 
-/* Negociação local à compra: painel sobre a ficha, sem alterar o catálogo. */
-.hm-compra { position: relative; }
 .hm-compra-botoes { display: flex; gap: 8px; }
 .hm-compra-botoes > :first-child { flex: 1; min-width: 0; }
-.hm-ajustar-preco { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--hx-cy); background: var(--hx-casco); border: 1px solid rgba(0,212,255,.3); }
-.hm-negociacao { position: absolute; bottom: 100%; left: 8px; right: 8px; z-index: 10; padding: 16px; max-height: min(420px, 60vh); overflow-y: auto; background: var(--hx-casco); border: 1px solid rgba(255,138,31,.5); box-shadow: 0 8px 30px #0008; }
-.hm-negociacao-cab, .hm-negociacao-acoes, .hm-preco-aplicado { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.hm-negociacao button:not(.hm-botao), .hm-preco-aplicado button { color: var(--hx-texto); background: transparent; border: 1px solid rgba(0,212,255,.2); padding: 8px; }
-.hm-negociacao-cab button { display: grid; place-items: center; }
-.hm-negociacao-modos { display: flex; gap: 6px; margin: 14px 0; }
-.hm-negociacao-modos button { flex: 1; }
-.hm-negociacao-modos button[aria-pressed="true"] { color: var(--hx-cy); border-color: var(--hx-cy); background: rgba(0,212,255,.08); }
-.hm-negociacao-campo { display: grid; gap: 8px; }
-.hm-negociacao-campo input { width: 100%; min-width: 0; box-sizing: border-box; padding: 10px; font: inherit; color: var(--hx-ice); background: var(--hx-abismo); border: 1px solid rgba(0,212,255,.3); }
-.hm-negociacao-erro { display: block; color: #ff5f74; margin-top: 8px; font-size: 12px; }
-.hm-negociacao-resumo { margin: 8px 0 14px; }
-.hm-negociacao-acoes .hm-botao { flex: 1; padding-inline: 8px; letter-spacing: .08em; }
-.hm-preco-aplicado { margin-top: 8px; flex-wrap: wrap; }
-.hm-preco-aplicado button { padding: 3px 6px; font-size: 11px; }
+.hm-preco-aplicado { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
 
-.hm-mercado .hm-ajustar-preco,
-.hm-mercado .hm-negociacao button,
-.hm-mercado .hm-negociacao input,
-.hm-mercado .hm-preco-aplicado button { border-radius: 0 !important; corner-shape: round !important; }
-.hm-mercado .hm-ajustar-preco { transition: background .15s, color .15s, border-color .15s; }
-.hm-mercado .hm-ajustar-preco:hover:not(:disabled),
-.hm-mercado .hm-ajustar-preco[aria-expanded="true"] { background: var(--hx-cy); color: var(--hx-abismo); border-color: var(--hx-cy); }
-.hm-mercado .hm-negociacao { padding: 14px 16px; border-color: rgba(0,212,255,.3); box-shadow: 0 12px 32px #000b; }
-.hm-negociacao-cab > .hx-display { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--hx-ice); }
-.hm-negociacao-cab button { width: 28px; height: 28px; padding: 0 !important; border: 0 !important; color: var(--hx-dim) !important; }
-.hm-negociacao-cab button:hover { color: var(--hx-cy) !important; background: rgba(0,212,255,.1) !important; }
-.hm-negociacao-modos { gap: 0; margin: 12px 0 16px; border-bottom: 1px solid rgba(0,212,255,.16); }
-.hm-negociacao-modos button { padding: 10px 4px !important; border: 0 !important; border-bottom: 2px solid transparent !important; background: transparent !important; font-family: var(--hx-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--hx-dim) !important; transition: color .15s, background .15s; }
-.hm-negociacao-modos button[aria-pressed="true"] { color: var(--hx-cy) !important; border-bottom-color: var(--hx-cy) !important; background: rgba(0,212,255,.05) !important; }
-.hm-negociacao-modos button:hover { color: var(--hx-ice) !important; background: rgba(0,212,255,.1) !important; }
-.hm-negociacao-campo input { font-family: var(--hx-display); font-weight: 700; font-size: 24px; padding: 8px 12px; height: 46px; transition: border-color .15s, background .15s; }
-/* Sem as setinhas do navegador no campo numérico; as teclas ↑/↓ continuam valendo. */
-.hm-negociacao-campo input[type="number"] { appearance: textfield; }
-.hm-negociacao-campo input::-webkit-inner-spin-button,
-.hm-negociacao-campo input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-/* Foco do VTT (o mesmo da busca do inventário), no lugar do anel do navegador. */
-.hm-mercado .hm-negociacao-campo input:focus { outline: none; border-color: var(--hx-cy); background: color-mix(in srgb, var(--hx-cy) 6%, var(--hx-abismo)); }
-.hm-negociacao-acoes > button:not(.hm-botao), .hm-preco-aplicado button { font-family: var(--hx-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--hx-dim); }
-.hm-negociacao-acoes > button:not(.hm-botao) { height: 40px; border-color: transparent; padding: 0 8px; }
-.hm-negociacao-acoes > button:not(.hm-botao):hover, .hm-preco-aplicado button:hover { color: var(--hx-cy); background: rgba(0,212,255,.1); }
-
-/* Botão principal do Mercado: a mesma receita do "Mercado" do inventário
-   (`.ih-mercado`): contorno âmbar, preenche no hover. */
-.hm-mercado .hm-botao {
-  height: 44px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--hx-amb) 40%, transparent);
-  border-radius: 0; corner-shape: round; background: transparent; color: var(--hx-amb);
-  font-family: var(--hx-display); font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .2em;
-  transition: background .15s, color .15s, border-color .15s;
-}
-.hm-mercado .hm-botao:hover:not(:disabled) { border-color: var(--hx-amb); background: var(--hx-amb); color: var(--hx-abismo); }
-.hm-mercado .hm-botao:disabled { border-color: rgba(255,255,255,.1); color: var(--hx-dim); }
-.hm-mercado .hm-negociacao-acoes .hm-botao { height: 40px; padding-inline: 8px; font-size: 11px; letter-spacing: .08em; }
+/* Ajustar preço: a janela é a `JanelaFicha`; aqui, só o campo e a variação. */
+.hm-ajuste .pf-opcao { --c: var(--pf-tom); }
+.hm-ajuste-campo { display: grid; gap: 8px; }
+.hm-ajuste-valor { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; background: var(--hx-abismo); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 14%, transparent); font: 700 20px var(--hx-display); transition: box-shadow .14s; }
+.hm-ajuste-valor:focus-within { box-shadow: inset 0 0 0 1px var(--pf-tom); }
+.hm-ajuste-valor > i { font-style: normal; color: var(--pf-tom); }
+.hm-ajuste-valor > input { flex: 1; width: 100%; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: var(--pf-forte); font: inherit; font-variant-numeric: tabular-nums; }
+.hm-ajuste-erro { margin: 8px 0 0; font-size: 12px; color: var(--hx-perigo); }
+.hm-ajuste-linha { display: inline-flex; align-items: baseline; gap: 10px; }
+.hm-ajuste-linha > small { font: 600 11px var(--hx-mono); color: var(--pf-corpo); }
+.hm-ajuste-linha > small[data-sobe] { color: var(--hx-perigo); }
+.hm-ajuste .pf-linhas > div:last-child { border-bottom: 0; }
 
 .hm-cab-acoes { display: flex; gap: 8px; flex: none; }
 .hm-cartao { position: relative; min-width: 0; }

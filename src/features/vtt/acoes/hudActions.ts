@@ -9,11 +9,18 @@ import {
   computeDerivedStats,
   normalizeCharacter,
   normalizeReactionRules,
+  regioesComMitPropria,
+  setItemMitAtual,
+  setItemPdAtual,
+  BODY_REGIONS,
+  type Character,
   type CharacterRulesPayload,
   type ConsoleMutation,
   type ConsoleMutationContext,
 } from "@/lib/character";
 import { getCharacterRules, getCombatFlow, listConditions } from "@/lib/content";
+import { armaduraDe } from "@/lib/vtt/armadura";
+import { protecoesVestidas } from "@/lib/vtt/armaduraServidor";
 import {
   mutateUnlinkedSelectedTokenHud,
   readSelectedTokenHud,
@@ -91,7 +98,9 @@ async function loadAndValidate(campaignId: string, tokenId: string, rules?: Char
   if (!(await hasCampaignAccess(campaignId))) return null;
   const raw = await readSelectedTokenHud(tokenId).catch(() => null);
   if (!raw || String(raw.campaignId) !== campaignId) return null;
-  return { raw, data: projectHud(raw, rules === undefined ? await loadRules() : rules) };
+  const data = projectHud(raw, rules === undefined ? await loadRules() : rules);
+  if (data.character) data.armadura = armaduraDe(data.character, await protecoesVestidas(data.character));
+  return { raw, data };
 }
 
 export async function readSelectedTokenHudAction(params: {
@@ -120,7 +129,18 @@ export async function setSelectedTokenHudVisibilityAction(params: {
   }
 }
 
-function toConsoleMutation(input: HudMutationInput, nowIso: string): ConsoleMutation {
+/** MIT e PD ajustados à mão: nunca acima do que a peça tem inteira. `null` = a peça não está vestida. */
+async function ajustarProtecao(character: Character, m: Extract<HudMutationInput, { type: "mit" | "pd" }>): Promise<Character | null> {
+  const itens = await protecoesVestidas(character), a = armaduraDe(character, itens);
+  if (m.type === "pd") return a.escudo?.instanceId === m.instanceId ? setItemPdAtual(character, m.instanceId, m.value, a.escudo.max) : null;
+  const peca = Object.values(a.pecas).find((p) => p.instanceId === m.instanceId && (!m.regiao || p.cobre.includes(m.regiao)));
+  if (!peca) return null;
+  const item = itens.find((i) => i.slug === character.inventario?.find((x) => x.id === m.instanceId)?.itemSlug);
+  const propria = !!m.regiao && regioesComMitPropria(item).includes(m.regiao);
+  return setItemMitAtual(character, m.instanceId, Math.min(m.value, peca.max), null, propria ? m.regiao : undefined);
+}
+
+function toConsoleMutation(input: Exclude<HudMutationInput, { type: "mit" | "pd" }>, nowIso: string): ConsoleMutation {
   if (input.type === "resource") return { ...input, nowIso };
   if (input.type === "condition_add") {
     return {
@@ -152,6 +172,11 @@ async function validateAndCanonicalizeMutation(input: HudMutationInput): Promise
     return { ...input, delta: Math.trunc(input.delta) };
   }
   if (input.type === "defense") return input;
+  if (input.type === "mit" || input.type === "pd") {
+    if (typeof input.instanceId !== "string" || !input.instanceId || typeof input.value !== "number" || !Number.isFinite(input.value)) return null;
+    if (input.type === "mit" && input.regiao !== undefined && !BODY_REGIONS.includes(input.regiao)) return null;
+    return { ...input, value: Math.max(0, Math.trunc(input.value)) };
+  }
   if (input.type === "condition_remove") {
     if (typeof input.conditionId !== "string" || !input.conditionId.trim()) return null;
     if (input.tokenConditionSlug !== undefined && (typeof input.tokenConditionSlug !== "string" || !input.tokenConditionSlug.trim())) return null;
@@ -224,8 +249,15 @@ export async function mutateSelectedTokenHudAction(params: {
       return afterUnlinked ? { ok: true, data: afterUnlinked.data } : { ok: false, error: "Token indisponível." };
     }
 
+    if (mutation.type === "mit" || mutation.type === "pd") {
+      const mudada = await ajustarProtecao(loaded.data.character, mutation);
+      if (!mudada) return { ok: false, error: "Esta proteção não está mais vestida." };
+      await updateLinkedSelectedTokenCharacter({ tokenId: params.tokenId, expectedUpdatedAt: loaded.data.characterUpdatedAt, payload: normalizeCharacter(mudada, loaded.data.derived) });
+      const depois = await loadAndValidate(params.campaignId, params.tokenId, rules);
+      return depois ? { ok: true, data: depois.data } : { ok: false, error: "Token indisponível." };
+    }
     const context = await loadMutationContext(loaded.data.character, rules);
-    const boundedMutation: HudMutationInput = mutation.type === "resource"
+    const boundedMutation: Exclude<HudMutationInput, { type: "mit" | "pd" }> = mutation.type === "resource"
       ? {
           ...mutation,
           value: Math.min(

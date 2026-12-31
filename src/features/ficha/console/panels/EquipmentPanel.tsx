@@ -1,5 +1,5 @@
 "use client";
-import { workshopDefenseBonus } from "@/lib/character/inventory";
+import { getItemMitBase, precoDaInstancia, regioesComMitPropria, workshopDefenseBonus } from "@/lib/character/inventory";
 import { itemDescription } from "@/lib/character/itemDescription";
 import { itemDisplayName } from "@/lib/character/itemDisplayName";
 import { itemPropertyPresentation } from "@/lib/character/itemPropertyPresentation";
@@ -20,18 +20,31 @@ import { itemPropertyPresentation } from "@/lib/character/itemPropertyPresentati
 
 import { espacosDoItem, espacosDaInstancia } from "@/lib/character/carga";
 import type { InventoryItemInstance, ItemContent } from "@/lib/character";
-import { itemCabeNoSlot, type BodySlot, type BodySlotId } from "../slots";
+import { itemCabeNoSlot, kitCabeNaOutraMao, type BodySlot, type BodySlotId } from "../slots";
 import type { ConsoleApi } from "../types";
+import { SEM_MESA, type NaMesa } from "../naMesa";
 import { TextoComRegras } from "../TextoComRegras";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { EquipamentoHud, type EncaixeHud, type PecaHud } from "./hud/EquipamentoHud";
-import { grupoESubDoModelo, temaDoModelo, VERTENTE_DA_CATEGORIA, descricaoDeOcultavel, descricaoDoPorte, descricaoDaMunicao, descricaoDoAlcance, descricaoDoDano } from "./InventarioPanel";
+import { grupoESubDoModelo, temaDoModelo, VERTENTE_DA_CATEGORIA, descricaoDeOcultavel, descricaoDoPorte, descricaoDaMunicao, descricaoDoAlcance, descricaoDoDano, danosPorModo } from "./InventarioPanel";
 
 /** Item do inventário → peça do HUD de equipamento (também alimenta o modal de item do Inventário). */
-export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance): PecaHud {
+/** Encaixe do corpo → região da armadura. */
+const REGIAO_DO_ENCAIXE: Partial<Record<BodySlotId, string>> = { cabeca: "cabeca", tronco: "tronco", membro_superior: "bracos", membro_inferior: "pernas" };
+
+/**
+ * `encaixe`: o encaixe do corpo onde a peça é vista. Armadura que cobre
+ * mais de uma região mostra e edita a MIT daquela região; fora de um
+ * encaixe (cartão do inventário), a do tronco ou da primeira região.
+ */
+export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance, encaixe?: BodySlotId): PecaHud {
   const modelo = api.catalogo.get(inst.itemSlug);
   const categoria = modelo?.categoria ?? inst.categoria;
-  const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, inst.modoAtaqueEscolhido);
+  const proprias = regioesComMitPropria(modelo);
+  const doEncaixe = encaixe ? REGIAO_DO_ENCAIXE[encaixe] : undefined;
+  const regiao = proprias.length === 0 ? undefined
+    : doEncaixe && proprias.includes(doEncaixe) ? doEncaixe : proprias.includes("tronco") ? "tronco" : proprias[0];
+  const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0);
   const alcance = descricaoDoAlcance(modelo);
   const ocultavel = descricaoDeOcultavel(modelo);
   const linhas: { rotulo: string; valor: string }[] = [];
@@ -45,7 +58,8 @@ export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance): PecaHud {
   if (inst.aljava) linhas.push({rotulo:"Munição armazenada",valor:`${inst.aljava.stacks.reduce((n,s)=>n+s.quantidade*(s.pesoCapacidade??1),0)}/${inst.aljava.capacidade}`});
   if (ocultavel) linhas.push({ rotulo: "Ocultável", valor: ocultavel });
   // Valor do item (o mesmo "Ⱥ 1.500" da coluna Valor da lista do Inventário).
-  if (modelo?.preco) linhas.push({ rotulo: "Valor", valor: `Ⱥ ${modelo.preco.toLocaleString("pt-BR")}` });
+  const preco = precoDaInstancia(inst, modelo);
+  if (preco || inst.precoProprio != null) linhas.push({ rotulo: "Valor", valor: `Ⱥ ${(preco ?? 0).toLocaleString("pt-BR")}` });
   const propriedades = api.propriedadesDoItem(inst.id).filter(t => !/ocult/i.test(`${t.slug} ${t.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "")}`)).map(t => itemPropertyPresentation(t, modelo));
   const descricao = itemDescription(modelo, [...linhas.map(l => l.rotulo), ...(dano ? ["Dano"] : []),
     ...(propriedades.length ? ["Propriedades"] : []), ...(modelo?.mitMax != null ? ["MIT", "Proteção"] : []),
@@ -56,7 +70,6 @@ export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance): PecaHud {
     weaponName: modelo?.nome,
     tipo: modelo ? grupoESubDoModelo(modelo).tipo : null,
     suporteMunicao: !!modelo?.suporteMunicao,
-    modosAtaque: modelo?.modosAtaque, modoAtaqueEscolhido: inst.modoAtaqueEscolhido,
     temaCategoria: modelo ? temaDoModelo(modelo, "equipamentos") : undefined,
     duasMaos: modelo?.maos === 2,
     // "Ocultável" já tem linha própria (Sim/Parcial/Não) — como etiqueta, contradizia o "Não".
@@ -68,10 +81,12 @@ export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance): PecaHud {
     onde: inst.estado === "abrigo" ? "abrigo" : inst.estado === "mochila" ? "mochila" : "equipado",
     espacos: espacosDoItem(modelo),
     protecao: modelo?.tipoProtecao ?? null,
-    mit: modelo?.mitMax != null ? [inst.mitAtual ?? modelo.mitMax, modelo.mitMax+workshopDefenseBonus(inst,"mit")] : null,
+    mit: modelo?.mitMax != null ? [getItemMitBase(inst, modelo, regiao), modelo.mitMax+workshopDefenseBonus(inst,"mit")] : null,
+    ...(regiao ? { regiaoMit: regiao } : {}),
     pd: modelo?.pdMax != null ? [inst.pdAtual ?? modelo.pdMax, modelo.pdMax+workshopDefenseBonus(inst,"pd")] : null,
     regioes: modelo?.regioes ?? [],
     dano: dano ? { dado: dano.dado, tipo: dano.tipo } : null,
+    danos: danosPorModo(modelo, api.character.atributos.corpo ?? 0),
     municao: modelo?.municaoMax != null ? [inst.municaoAtual ?? modelo.municaoMax, modelo.municaoMax] : null,
     municaoCarregada: municaoCarregadaDe(api, inst),
     usavel: modelo != null && (modelo.custoPaUso != null || modelo.cargasMax != null),
@@ -83,11 +98,13 @@ export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance): PecaHud {
 export function EquipmentPanel({
   slots,
   api,
+  naMesa = SEM_MESA,
   onAbrirAtaque,
   onRecarregar,
 }: {
   slots: BodySlot[];
   api: ConsoleApi;
+  naMesa?: NaMesa;
   /** Mantido na assinatura: a gaveta do HUD substituiu a mochila filtrada. */
   onAbrirVazio?: (slot: BodySlotId) => void;
   onAbrirAtaque: (inst: InventoryItemInstance, modelo: ItemContent, slot: "arma_primaria" | "arma_secundaria") => void;
@@ -99,6 +116,7 @@ export function EquipmentPanel({
   const porId = new Map(inventario.map((i) => [i.id, i]));
   const peca = (i: InventoryItemInstance | null) => (i ? pecaDe(api, i) : null);
   const secundaria = por("arma_secundaria");
+  const pecaNoCorpo = (e: BodySlotId) => { const i = por(e); return i ? pecaDe(api, i, e) : null; };
 
   const encaixes: Record<EncaixeHud, PecaHud | null> = {
     traje: peca(por("traje")),
@@ -108,10 +126,10 @@ export function EquipmentPanel({
     locomocao: peca(por("locomocao")),
     mochila_equipada: peca(por("mochila_equipada")),
     suporte_municao: peca(por("suporte_municao")),
-    cabeca: peca(por("cabeca")),
-    tronco: peca(por("tronco")),
-    membro_superior: peca(por("membro_superior")),
-    membro_inferior: peca(por("membro_inferior")),
+    cabeca: pecaNoCorpo("cabeca"),
+    tronco: pecaNoCorpo("tronco"),
+    membro_superior: pecaNoCorpo("membro_superior"),
+    membro_inferior: pecaNoCorpo("membro_inferior"),
     arma_primaria: peca(por("arma_primaria")),
     arma_secundaria: peca(secundaria),
     acesso_rapido_1: peca(por("acesso_rapido_1")),
@@ -124,7 +142,7 @@ export function EquipmentPanel({
      trazer para a mochila; equipar direto do abrigo não existe. */
   const candidatos = (e: EncaixeHud): PecaHud[] =>
     inventario
-      .filter((i) => (i.estado === "mochila" || i.estado === "abrigo") && !ocupados.has(i.id) && itemCabeNoSlot(api.catalogo.get(i.itemSlug), e) && (!e.startsWith("acesso_rapido") || espacosDaInstancia({quantidade:1,estado:"mochila"},api.catalogo.get(i.itemSlug)) <= 1))
+      .filter((i) => kitCabeNaOutraMao(i, api.catalogo.get(i.itemSlug), e) || (i.estado === "mochila" || i.estado === "abrigo") && !ocupados.has(i.id) && itemCabeNoSlot(api.catalogo.get(i.itemSlug), e) && (!e.startsWith("acesso_rapido") || espacosDaInstancia({quantidade:1,estado:"mochila"},api.catalogo.get(i.itemSlug)) <= 1))
       .map((i) => pecaDe(api, i));
 
   return (
@@ -137,12 +155,11 @@ export function EquipmentPanel({
             candidatos={candidatos}
             somenteLeitura={api.somenteLeitura}
             onEquipar={(id, e) => api.equiparNoSlot(id, e)}
-            onTirar={(id) => api.desequipar(id)}
+            onTirar={(id, e) => api.desequipar(id, e)}
             onTrazer={(id) => api.moverItemPara(id, "mochila")}
             onMover={(id, estado) => api.moverItemPara(id, estado)}
             onDescartar={(id) => api.descartarItem(id)}
-            onModoAtaque={(id, modo) => api.definirModoAtaque?.(id, modo)}
-            onDefinirMit={(id, v) => api.definirMit(id, v)}
+            onDefinirMit={(id, v, regiao) => api.definirMit(id, v, regiao)}
             onDefinirPd={(id, v) => api.definirPd(id, v)}
             onDefinirMunicao={(id, v) => api.definirMunicao(id, v)}
             onAtacar={(e) => {
@@ -151,7 +168,7 @@ export function EquipmentPanel({
               if (inst && modelo) onAbrirAtaque(inst, modelo, e);
             }}
             onRecarregar={(id) => { const inst = porId.get(id); if (inst) onRecarregar(inst); }}
-            onUsar={(id) => api.usarItem(id)}
+            onUsar={(id) => { if (!naMesa.fazer({ faz: "opcao", chave: `item:${id}` })) api.usarItem(id); }}
             custoRecarga={(id) => {
               // Regra: suporte/acesso rápido 1 PA, mochila 2 PA. Com uma fonte
               // só, é o custo dela; senão, a faixa entre as fontes.

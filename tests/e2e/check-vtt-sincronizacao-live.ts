@@ -21,6 +21,7 @@ import { garantirTokenAlcancavel, garantirAlcancavel } from "../../scripts/dev/p
 import { continuarParaPosicionar, escolherTamanhoDoToken } from "../../scripts/dev/gerenciadorDeToken";
 
 import { personagemV12 } from "../fixtures/personagemV12";
+import { abrirFerramentasNarrador } from "../fixtures/ferramentasNarrador";
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {
   const v = process.env[nome];
@@ -339,7 +340,7 @@ async function main() {
     const box = await tokenLocator.boundingBox();
     await narradorPage.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2, { button: "right" });
     await narradorPage.locator(".rv-menu-item", { hasText: "Remover" }).click();
-    await narradorPage.locator(".rv-modal--confirmar .rv-btn--perigo", { hasText: "Remover" }).click();
+    await narradorPage.locator(".rv-modal--confirmar .botao--vermelho", { hasText: "Remover" }).click();
     const sumiuNarrador = await esperarAte(async () => !(await contarSiglas(narradorPage)).includes("SS"), 5000);
     // 5s era apertado pra propagação de um DELETE até a outra sessão —
     // o critério reprovava com "jogador=false" de vez em quando, e isso
@@ -514,6 +515,7 @@ async function main() {
   // mesa esconde pra mesa. O narrador segue vendo o que escondeu, só
   // atenuado — ele precisa saber o que está lá; o jogador não vê.
   {
+    await abrirFerramentasNarrador(narradorPage);
     await narradorPage.locator('.rv-ferr-btn[aria-label^="Camadas do mapa"]').click();
     await narradorPage.evaluate(() => {
       const b = [...document.querySelectorAll(".rv-camadas-item")].find((li) => li.querySelector(".rv-camadas-nome")?.textContent === "Tokens")?.querySelector('button[aria-label^="Ocultar"], button[aria-label^="Mostrar"]') as HTMLButtonElement | undefined;

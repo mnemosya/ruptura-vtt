@@ -77,6 +77,9 @@ export interface PropsPainelObjetos {
 
   rascunho: RascunhoEdicaoObjeto | null;
   onRascunho: (patch: (r: RascunhoEdicaoObjeto) => RascunhoEdicaoObjeto) => void;
+  /** Tapa a vista de quem está atrás. */
+  opaco: boolean;
+  onOpaco: (v: boolean) => void;
   salvandoEdicao: boolean;
   onIniciarEdicao: () => void;
   onSalvarEdicao: () => void;
@@ -237,10 +240,11 @@ export function PainelObjetos(p: PropsPainelObjetos) {
     <JanelaFerramenta
       id="objetos"
       icone={<Box size={16} />}
-      titulo="Objetos"
+      titulo="Objeto"
+      tecla={null}
       modo={modoTexto}
-      rotulo="Ferramenta Objetos"
-      rotuloFechar="Fechar ferramenta Objetos"
+      rotulo="Objeto"
+      rotuloFechar="Fechar objeto"
       aoFechar={p.onFechar}
     >
 
@@ -263,7 +267,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                   checked={temAbertura(obj.preset) ? !rascunho.bloqueiaMovimento : rascunho.bloqueiaMovimento} disabled={p.salvandoEdicao || obj.trancada}
                   onChange={(v) => p.onRascunho((r) => ({ ...r, bloqueiaMovimento: temAbertura(obj.preset) ? !v : v }))}
                   rotulo={temAbertura(obj.preset) ? "Aberta" : "Bloqueia movimento"}
-                  sub={temAbertura(obj.preset) ? "Permite atravessar enquanto aberta" : "Impede atravessar as células do objeto"}
+                  sub={temAbertura(obj.preset) ? "Permite atravessar enquanto aberta" : "Impede atravessar o objeto"}
                 />
                 <Switch
                   checked={rascunho.terrenoProjetado === "dificil"} disabled={p.salvandoEdicao}
@@ -337,7 +341,8 @@ export function PainelObjetos(p: PropsPainelObjetos) {
               </div>
 
               <div className="rv-fp-grupo jf-grupo">
-                <span className="rv-fp-rotulo jf-rot">Visibilidade</span>
+                <span className="rv-fp-rotulo jf-rot">Visão</span>
+                <Switch checked={p.opaco} disabled={p.salvandoEdicao} onChange={p.onOpaco} rotulo="Bloqueia a visão" sub="Quem está atrás dele não aparece" />
                 <Switch
                   checked={rascunho.visivel} disabled={p.salvandoEdicao}
                   onChange={(v) => p.onRascunho((r) => ({ ...r, visivel: v }))}
@@ -363,7 +368,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                 {obj.categoria && <span className="rv-fp-tag">{ROTULO_CATEGORIA[obj.categoria].rotulo}</span>}
                 {!obj.visivel && <span className="rv-fp-tag rv-fp-tag--am">Oculto</span>}
                 {obj.travado && <span className="rv-fp-tag rv-fp-tag--am">Travado</span>}
-                <span className="rv-fp-tag">{obj.celulas.length} célula{obj.celulas.length === 1 ? "" : "s"}</span>
+                {p.onEncaixarNaGrade && <span className="rv-fp-tag">{obj.celulas.length} célula{obj.celulas.length === 1 ? "" : "s"}</span>}
               </div>
               {obj.pd !== null && obj.pdMax !== null && <BarraPd pd={obj.pd} pdMax={obj.pdMax} />}
             </div>
@@ -378,20 +383,20 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                     placeholder="qtd" aria-label="Quantidade de dano ou reparo"
                   />
                   <button
-                    type="button" className="rv-btn"
+                    type="button" className="botao botao--neutro botao--m"
                     disabled={p.aplicandoDano || !p.deltaPd} onClick={() => p.onAplicarDano(-1)}
                   >
                     {p.aplicandoDano ? <Loader2 size={13} className="rv-spin" /> : null} Dano
                   </button>
                   <button
-                    type="button" className="rv-btn"
+                    type="button" className="botao botao--neutro botao--m"
                     disabled={p.aplicandoDano || !p.deltaPd} onClick={() => p.onAplicarDano(1)}
                   >
                     Reparar
                   </button>
                 </div>
                 {obj.pd === 0 && (
-                  <button type="button" className="rv-btn" disabled={p.salvandoEdicao} onClick={p.onVirarEntulho}>
+                  <button type="button" className="botao botao--neutro botao--m" disabled={p.salvandoEdicao} onClick={p.onVirarEntulho}>
                     {p.salvandoEdicao ? <Loader2 size={13} className="rv-spin" /> : <TriangleAlert size={13} />}
                     Virar entulho
                   </button>
@@ -402,15 +407,15 @@ export function PainelObjetos(p: PropsPainelObjetos) {
             <div className="rv-fp-grupo jf-grupo">
               <span className="rv-fp-rotulo jf-rot" id="rv-fp-rot-acoes">Ações</span>
               <div className="rv-fp-grade-acoes" role="group" aria-labelledby="rv-fp-rot-acoes">
-                {temAbertura(obj.preset) && p.onFechadura && <button type="button" className="rv-btn"
+                {temAbertura(obj.preset) && p.onFechadura && <button type="button" className="botao botao--neutro botao--m"
                   disabled={p.salvandoEdicao} onClick={p.onFechadura}>
                   {obj.trancada ? <LockOpen size={14}/> : <Lock size={14}/>}
                   {obj.trancada ? "Destrancar" : "Trancar"}
                 </button>}
-                <button type="button" className="rv-btn" disabled={p.salvandoEdicao} onClick={p.onIniciarEdicao}>
+                <button type="button" className="botao botao--neutro botao--m" disabled={p.salvandoEdicao} onClick={p.onIniciarEdicao}>
                   <Pencil size={14} /> Editar
                 </button>
-                <button type="button" className="rv-btn" disabled={p.salvandoEdicao} onClick={p.onAlternarTravamento}>
+                <button type="button" className="botao botao--neutro botao--m" disabled={p.salvandoEdicao} onClick={p.onAlternarTravamento}>
                   {p.salvandoEdicao
                     ? <Loader2 size={14} className="rv-spin" />
                     : obj.travado ? <LockOpen size={14} /> : <Lock size={14} />}
@@ -428,19 +433,19 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                   <p>Excluir <strong>{obj.nome}</strong>? Esta ação não entra no desfazer.</p>
                   <div className="rv-fp-confirmar-acoes">
                     <button
-                      type="button" className="rv-btn rv-btn--perigo" disabled={p.excluindo}
+                      type="button" className="botao botao--vermelho botao--outline botao--m" disabled={p.excluindo}
                       onClick={() => { setConfirmandoExclusao(false); p.onExcluir(); }}
                     >
                       {p.excluindo ? <Loader2 size={13} className="rv-spin" /> : <Trash2 size={13} />} Excluir
                     </button>
-                    <button type="button" className="rv-btn rv-btn--ghost" disabled={p.excluindo} onClick={() => setConfirmandoExclusao(false)}>
+                    <button type="button" className="botao botao--neutro botao--ghost botao--m" disabled={p.excluindo} onClick={() => setConfirmandoExclusao(false)}>
                       Manter
                     </button>
                   </div>
                 </div>
               ) : (
                 <button
-                  type="button" className="rv-btn rv-btn--perigo rv-fp-primaria"
+                  type="button" className="botao botao--vermelho botao--outline botao--m"
                   disabled={p.excluindo || obj.travado}
                   title={obj.travado ? "Destrave o objeto antes de excluir" : undefined}
                   onClick={() => setConfirmandoExclusao(true)}
@@ -453,7 +458,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
               )}
             </div>
 
-            <button type="button" className="rv-fp-discreta jf-quieto" onClick={p.onDesmarcar}>Desmarcar</button>
+            <button type="button" className="botao botao--neutro botao--ghost botao--p" onClick={p.onDesmarcar}>Desmarcar</button>
           </>
         )}
 
@@ -555,19 +560,19 @@ export function PainelObjetos(p: PropsPainelObjetos) {
           {estado === "editando" && (
             <>
               <button
-                type="button" className="rv-btn rv-btn--pri rv-fp-primaria"
+                type="button" className="botao botao--tonal botao--m"
                 disabled={p.salvandoEdicao} onClick={p.onSalvarEdicao}
               >
                 {p.salvandoEdicao ? <Loader2 size={14} className="rv-spin" /> : <Check size={14} />}
                 Salvar alterações
               </button>
-              <button type="button" className="rv-btn rv-btn--ghost rv-fp-primaria" disabled={p.salvandoEdicao} onClick={p.onCancelarEdicao}>
+              <button type="button" className="botao botao--neutro botao--ghost botao--m" disabled={p.salvandoEdicao} onClick={p.onCancelarEdicao}>
                 <Ban size={14} /> Cancelar
               </button>
             </>
           )}
           {estado === "criando" && (
-            <p className="jf-nota">Clique para colocar uma peça. Arraste para ocupar várias células.</p>
+            <p className="jf-nota">Clique para colocar uma peça. Arraste para aumentar.</p>
           )}
         </div>
       )}

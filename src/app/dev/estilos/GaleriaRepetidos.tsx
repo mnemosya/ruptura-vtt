@@ -140,12 +140,7 @@ interface Botao {
   /**
    * Classe do ANCESTRAL exigido pela regra CSS.
    *
-   * Sem isto o espécime mente. Foi o que aconteceu com
-   * `rv-fp-primaria`: a regra dela vive em `.rv-fp-rodape
-   * .rv-fp-primaria`, e montada solta ela caía no `.rv-btn` genérico —
-   * uma caixa cinza que eu cheguei a diagnosticar como bug do produto,
-   * quando o bug era do meu palco. No produto, todos os usos estão
-   * dentro do rodapé, e ela desenha certo.
+   * Sem ele a regra não casa e o espécime mente.
    */
   pai?: string;
   nota?: string;
@@ -157,23 +152,16 @@ const ICONES = {
 };
 
 const BOTOES: Botao[] = [
-  { c: "rv-btn", n: 40, sis: "rv", folha: "globals.css", papel: "Botão genérico do VTT", rotulo: "Voltar para editar", nota: "Declara UMA linha (transition: filter). Quem usa desenha no próprio arquivo." },
   { c: "rv-ferr-btn", n: 7, sis: "rv", folha: "vtt.css", papel: "Ícone do trilho de ferramentas", icone: "Menu" },
   { c: "rv-fp-seg-btn", filhos: [{ classe: "rv-fp-seg-nome", txt: "Pincel" }, { classe: "rv-fp-seg-sub", txt: "1 célula" }], pai: "rv-fp-tamanhos", n: 5, sis: "rv", folha: "vtt.css", papel: "Segmentado dentro da janela", rotulo: "Instantânea" },
   { c: "rv-area-item-acao", n: 5, sis: "rv", folha: "—", papel: "Ação na linha da lista de áreas", rotulo: "Localizar", nota: "SEM REGRA CSS: cinco usos, nenhuma declaração. Desenha como botão cru do navegador." },
   { c: "rv-modal-fechar", n: 3, sis: "rv", folha: "vtt-chassi.css", papel: "Fechar modal", icone: "X" },
   { c: "rv-fp-secundaria", pai: "rv-fp-rodape", n: 3, sis: "rv", folha: "vtt.css", papel: "Ação secundária do rodapé da janela", rotulo: "Restaurar padrão", icone: "RotateCcw" },
   { c: "rv-fp-fechar", n: 3, sis: "rv", folha: "vtt-chassi.css", papel: "Fechar janela de ferramenta", icone: "X", nota: "Mesma regra e mesmo comentário de pn-jan-btn." },
-  { c: "rv-pn-retry", n: 3, sis: "rv", folha: "painel.css", papel: "Refazer leitura que falhou", rotulo: "Tentar de novo" },
-  { c: "rv-pn-voltar", n: 3, sis: "rv", folha: "painel.css", papel: "Voltar do detalhe para a lista", rotulo: "Voltar", icone: "ChevronLeft" },
-  { c: "rv-rodadas-massa-btn", n: 3, sis: "rv", folha: "vtt.css", papel: "Seleção em massa de participantes", rotulo: "Todos" },
   { c: "rv-camadas-btn", n: 2, sis: "rv", folha: "vtt.css", papel: "Trancar/destrancar camada", icone: "Lock" },
   { c: "rv-area-secao-cab", n: 2, sis: "rv", folha: "vtt.css", papel: "Cabeçalho dobrável de seção", rotulo: "Aparência", icone: "ChevronDown" },
-  { c: "rv-area-acao-flutuante", n: 2, sis: "rv", folha: "vtt.css", papel: "Confirmar a área desenhada, sobre o mapa", rotulo: "Manter" },
   { c: "rv-hud-toggle", n: 1, sis: "rv", folha: "vtt.css", papel: "Recolher o HUD do token", icone: "ChevronDown" },
   { c: "rv-segmentado-item", pai: "rv-janela-token", n: 1, sis: "rv", folha: "vtt.css", papel: "Item de segmentado (tamanho do token)", rotulo: "Médio" },
-  { c: "rv-fp-discreta", n: 1, sis: "rv", folha: "vtt.css", papel: "Ação discreta — nunca compete com a primária", rotulo: "Desmarcar" },
-  { c: "rv-fp-primaria", pai: "rv-fp-rodape", n: 1, sis: "rv", folha: "vtt.css", papel: "Ação primária: ocupa a linha inteira", rotulo: "Salvar cena" },
   { c: "rv-fp-preset", n: 1, sis: "rv", folha: "vtt.css", papel: "Preset de objeto tático", rotulo: "Muro" },
   { c: "rv-fp-cor", n: 1, sis: "rv", folha: "vtt.css", papel: "Amostra de cor (o botão é a cor)" },
   { c: "rv-menu-item", n: 1, sis: "rv", folha: "vtt.css", papel: "Item do menu contextual do mapa", rotulo: "Criar token" },
@@ -183,17 +171,9 @@ const BOTOES: Botao[] = [
   { c: "rv-area-item-nome", n: 1, sis: "rv", folha: "vtt.css", papel: "Nome clicável na lista de áreas", rotulo: "Cone de Compressão" },
   { c: "rv-area-edicao-rapida-btn", n: 1, sis: "rv", folha: "vtt.css", papel: "Editar área, flutuando sobre o mapa", icone: "Pencil" },
   { c: "rv-aba", n: 1, sis: "rv", folha: "vtt-chassi.css", papel: "Aba do chassi", rotulo: "Chat" },
-  { c: "rv-pn-chat-novas", n: 1, sis: "rv", folha: "painel.css", papel: "Aviso flutuante sobre o feed", rotulo: "Novas mensagens", icone: "ChevronDown" },
   { c: "rv-pn-chip", n: 1, sis: "rv", folha: "painel.css", papel: "Chip clicável na lista", rotulo: "Arcana" },
   { c: "rv-pn-busca-limpar", n: 1, sis: "rv", folha: "painel.css", papel: "Limpar a busca", icone: "X" },
   { c: "rv-pn-grupo-btn", n: 1, sis: "rv", folha: "painel.css", papel: "Cabeçalho de grupo dobrável", rotulo: "Antagonistas", icone: "ChevronRight" },
-  { c: "rv-rodadas-modo", n: 1, sis: "rv", folha: "vtt.css", papel: "Modo da trilha de turnos", rotulo: "Combate" },
-  { c: "rv-rodadas-lado", n: 1, sis: "rv", folha: "vtt.css", papel: "Lado (facção) do participante", rotulo: "PJ" },
-  { c: "rv-rodadas-encerrar", n: 1, sis: "rv", folha: "vtt.css", papel: "Ação destrutiva da janela de Rodadas", rotulo: "Encerrar combate" },
-  { c: "rv-rodadas-trilha", n: 1, sis: "rv", folha: "vtt.css", papel: "Avançar a janela pela trilha de turnos", rotulo: "Trilha de turnos" },
-  { c: "rv-ator-retrato", pai: "rv-faccao rv-faccao--pj", n: 1, sis: "rv", folha: "vtt.css", papel: "Retrato no trilho — seleciona e centraliza", rotulo: "MV" },
-  { c: "rv-ator-agir", pai: "rv-faccao rv-faccao--pn", n: 1, sis: "rv", folha: "vtt.css", papel: "Assumir o turno do participante", rotulo: "Agir" },
-  { c: "pn-btn", n: 1, sis: "pn", folha: "painel.css", papel: "Botão técnico do painel", rotulo: "Aplicar dano", nota: "O ÚNICO com componente React: BotaoTecnico." },
   { c: "pn-jan-btn", n: 3, sis: "pn", folha: "vtt-chassi.css", papel: "Fechar janela interna", icone: "X" },
   { c: "pn-chipbtn", n: 3, sis: "pn", folha: "painel.css", papel: "Chip clicável do composer", rotulo: "Mesa" },
   { c: "pn-jan-dock", n: 1, sis: "pn", folha: "painel.css", papel: "Atalho para reabrir janela minimizada", rotulo: "Console" },
@@ -222,7 +202,6 @@ const BOTOES: Botao[] = [
   { c: "rc-nric-pip", n: 1, sis: "rc", folha: "console.css", papel: "Pip de integridade", rotulo: "◆" },
   { c: "rc-nric-attr", n: 1, sis: "rc", folha: "console.css", papel: "Atributo — clicar rola", rotulo: "Corpo" },
   { c: "rc-nsob-pip", n: 1, sis: "rc", folha: "console.css", papel: "Pip de surto de sobrecarga", rotulo: "◆" },
-  { c: "rm-btn", n: 25, sis: "rm", folha: "mesa.css", papel: "Botão genérico da Mesa", rotulo: "Recarregar mesa" },
   { c: "rm-session-tab", n: 2, sis: "rm", folha: "mesa.css", papel: "Aba de sessão", rotulo: "Sessão" },
   { c: "rm-turndock-acao", n: 1, sis: "rm", folha: "mesa.css", papel: "Ação do dock de turnos", rotulo: "Encerrar rodada" },
   { c: "rm-session-tentar-de-novo", n: 1, sis: "rm", folha: "—", papel: "Refazer leitura que falhou", rotulo: "Tentar de novo", nota: "SEM REGRA CSS." },

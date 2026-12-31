@@ -226,16 +226,16 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
           {(chipProt || chipReg || subMod?.chipsUnidade?.length) && <div className="te-chips">{chipProt && chipView(chipProt, "cima")}{chipReg && chipView(chipReg, "cima")}{subMod?.chipsUnidade?.map(c => chipView(c, "cima"))}</div>}
           <div className="te-acoes">
             {instalada && <>
-              {inativa && <button type="button" className="te-link" data-tom="claro" disabled={locked} onClick={() => acao({ op: "reparar", unidade: j }, `${passoU}Unidade reparada`)}>REPARAR · 10 MIN</button>}
-              <button type="button" className="te-link" disabled={locked} onClick={() => acao({ op: "recolher", unidade: j }, `${passoU}Unidade recolhida`, 1)}>RECOLHER · 1 PA</button>
+              {inativa && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={() => acao({ op: "reparar", unidade: j }, `${passoU}Unidade reparada`)}>REPARAR · 10 MIN</button>}
+              <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => acao({ op: "recolher", unidade: j }, `${passoU}Unidade recolhida`, 1)}>RECOLHER · 1 PA</button>
               {subMod?.acoesInstalada}
             </>}
             {!instalada && <>
-              <button type="button" className="te-uso" disabled={locked} onClick={() => acao({ op: "instalar", unidade: j, forma: "posicionada" }, `${passoU}Instalada posicionada`, 1)}>INSTALAR POSICIONADA · 1 PA</button>
-              <button type="button" className="te-uso" disabled={locked} onClick={() => abrirAcoplar(true)}>INSTALAR ACOPLADA · 1 PA</button>
+              <button type="button" className="botao botao--outline botao--m" disabled={locked} onClick={() => acao({ op: "instalar", unidade: j, forma: "posicionada" }, `${passoU}Instalada posicionada`, 1)}>INSTALAR POSICIONADA · 1 PA</button>
+              <button type="button" className="botao botao--outline botao--m" disabled={locked} onClick={() => abrirAcoplar(true)}>INSTALAR ACOPLADA · 1 PA</button>
               {subMod?.acoesGuardada}
             </>}
-            {topoPilha && <button type="button" className="te-link" data-tom="claro" disabled={locked} onClick={() => enviar({ type: "desfazerCombate" })}>DESFAZER · {topoPilha.toUpperCase()}</button>}
+            {topoPilha && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={() => enviar({ type: "desfazerCombate" })}>DESFAZER · {topoPilha.toUpperCase()}</button>}
           </div>
         </section>
 
@@ -256,7 +256,7 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
 
     <footer className="ar-rodape te-rodape">
       {subMod?.rodape ?? <span />}
-      <button type="button" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
     </footer>
 
     {subMod?.painel}
@@ -268,7 +268,7 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
             {equipamentosComPd.map((item) => <option value={item.id} key={item.id}>{item.nome}</option>)}
           </select>
         </label>
-        <button type="button" className="te-primario" disabled={locked || manutencaoEmCurso || !!fn || !itemManutencao}
+        <button type="button" className="botao te-primario" disabled={locked || manutencaoEmCurso || !!fn || !itemManutencao}
           onClick={() => void confirmarManutencao()}>{manutencaoEmCurso ? "REPARANDO…" : "ROLAR 1D6 · 1 PA"}</button>
         {retornoManutencao ? <p role={retornoManutencao.erro ? "alert" : "status"}>{retornoManutencao.mensagem}</p> : null}
       </div>
@@ -290,7 +290,7 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
             </button>; })}</div>
         </>}
         <label className="te-campo">OUTRO SISTEMA<input type="text" maxLength={60} placeholder="Ex.: porta do cofre, torre automatizada" value={sistemas.some(s => s.nome === rascAlvo) ? "" : rascAlvo} onChange={e => setRascAlvo(e.target.value)} /></label>
-        <button type="button" className="te-primario" disabled={locked || !rascAlvo.trim()} onClick={confirmarAlvo}>{instalando ? "ACOPLAR · 1 PA" : "SALVAR"}</button>
+        <button type="button" className="botao te-primario" disabled={locked || !rascAlvo.trim()} onClick={confirmarAlvo}>{instalando ? "ACOPLAR · 1 PA" : "SALVAR"}</button>
       </div>
     </Painel>}
 
@@ -305,8 +305,8 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
             <span><strong>{f.nome}</strong><small>{f.curta}</small></span>
           </button>; })}</div>
         <div className="te-folha-fim">
-          <button type="button" className="te-link" disabled={locked || !prot} onClick={() => { acao({ op: "protocolo", unidade: j, protocolo: null }, `${passoU}Protocolo removido`); setPainel(null); }}>SEM PROTOCOLO</button>
-          <button type="button" className="te-primario" disabled={locked || !rascProt.gatilho.trim() || !rascProt.resposta} onClick={salvarProtocolo}>SALVAR PROTOCOLO</button>
+          <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked || !prot} onClick={() => { acao({ op: "protocolo", unidade: j, protocolo: null }, `${passoU}Protocolo removido`); setPainel(null); }}>SEM PROTOCOLO</button>
+          <button type="button" className="botao te-primario" disabled={locked || !rascProt.gatilho.trim() || !rascProt.resposta} onClick={salvarProtocolo}>SALVAR PROTOCOLO</button>
         </div>
       </div>
     </Painel>}

@@ -42,7 +42,7 @@ export function cardTemMenu(cartao: CartaoFeed): boolean {
 /** Uma linha curta que identifica o card na faixa de fixados. */
 export function resumoDoCartao(cartao: CartaoFeed): string {
   const c = cartao as unknown as Record<string, unknown>;
-  for (const k of ["texto", "nome", "tipoTeste"]) {
+  for (const k of ["texto", "nome", "tipoTeste", "efeito"]) {
     const v = c[k];
     if (typeof v === "string" && v.trim()) return v.trim();
   }
@@ -119,7 +119,6 @@ export function ItemFeedComMenu({
           itens={itens}
           onFechar={() => setPosicao(null)}
           gatilhoRef={botaoRef}
-          semEspinha
         />
       )}
     </div>

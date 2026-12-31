@@ -10,8 +10,9 @@ export async function enviarAvatarPessoalAction(characterId: string, dados: Form
   if (!user) return { ok: false, erro: "Sessão expirada." };
   const arquivo = dados.get("arquivo");
   if (!(arquivo instanceof File)) return { ok: false, erro: "Nenhuma imagem recebida." };
+  const inteira = dados.get("inteira");
   try {
-    const caminho = await enviarAvatarPessoal(user.id, characterId, arquivo);
+    const caminho = await enviarAvatarPessoal(user.id, characterId, arquivo, inteira instanceof File ? inteira : null);
     return { ok: true, url: urlAvatarPessoal(characterId, caminho) ?? undefined };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Não foi possível enviar o avatar." };

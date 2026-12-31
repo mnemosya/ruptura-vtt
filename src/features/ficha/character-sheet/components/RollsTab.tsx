@@ -163,8 +163,8 @@ export function RollsTab({
   // é sempre true neste checkpoint, ver activeEffects.ts).
   const [chipsDesligados, setChipsDesligados] = useState<Set<string>>(new Set());
   // Propriedade Rajada (arma de fogo/arremesso_disparo) — dispara múltiplas vezes numa
-  // ação em troca de −1 no teste.
-  const [rajadaAtiva, setRajadaAtiva] = useState(false);
+  // ação, com −1 no teste por disparo além do primeiro.
+  const [disparosDaRajada, setDisparosDaRajada] = useState("1");
 
   function toggleTagExtra(tag: ToggleTag) {
     setTagsExtras((prev) => {
@@ -279,7 +279,7 @@ export function RollsTab({
     const manualModifier = parseIntOrDefault(modificadorInput, 0);
     const cd = cdInput.trim() === "" ? undefined : parseIntOrDefault(cdInput, 0);
     const temPericia = periciaId !== SEM_PERICIA;
-    const rajadaPenalidade = rajadaAtiva ? -1 : 0;
+    const rajadaPenalidade = 1 - Math.max(1, parseIntOrDefault(disparosDaRajada, 1));
     const finalModifier = manualModifier + modificadorEfeitos + rajadaPenalidade;
 
     const resultado = rollPericia({
@@ -487,12 +487,15 @@ export function RollsTab({
         <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: -6, marginBottom: 12 }}>
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11 }}>
             <input
-              data-testid="roll-rajada-ativa"
-              type="checkbox"
-              checked={rajadaAtiva}
-              onChange={(e) => setRajadaAtiva(e.target.checked)}
+              data-testid="roll-rajada-disparos"
+              type="number"
+              min={1}
+              step={1}
+              value={disparosDaRajada}
+              onChange={(e) => setDisparosDaRajada(e.target.value)}
+              style={{ ...inputStyle, width: 56 }}
             />
-            Usar Rajada (arma de fogo/arremesso com propriedade Rajada — −1 no teste)
+            Disparos (Rajada: −1 no teste por disparo além do primeiro)
           </label>
         </div>
 

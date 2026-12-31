@@ -10,7 +10,7 @@
  * O Console NÃO foi redesenhado — é o mesmo `CharacterSheetClient`,
  * com a mesma folha `console.css` e a MESMA janela flutuante
  * (`ConsoleWindow`, que já traz cabeçalho "CONSOLE DO PERSONAGEM",
- * minimizar, maximizar e fechar). Quem se aproximou dele foi o painel.
+ * minimizar, abrir em outra aba e fechar). Quem se aproximou dele foi o painel.
  *
  * Por isso o Console pronto NÃO é embrulhado em `JanelaInterna`: ele já
  * É a janela. `JanelaInterna` só aparece enquanto carrega (o shell
@@ -22,9 +22,10 @@
  * PERFORMANCE (a abertura era lenta porque `CharacterSheetView` fazia
  * onze `await` em série):
  *
- *   1. SHELL IMEDIATO — a janela abre no mesmo quadro, com esqueleto de
- *      geometria próxima do conteúdo final (identidade, vitais,
- *      perícias), nunca tela branca nem spinner central solitário.
+ *   1. SHELL IMEDIATO — a janela abre no mesmo quadro, já no lugar e no
+ *      tamanho em que a ficha nasce, com as abas e os botões dela e o
+ *      painel de carregamento no corpo (`CascaDaFicha`). A ficha entra
+ *      por cima sem repetir a animação, na aba escolhida nesse meio tempo.
  *   2. ESSENCIAL PRIMEIRO — `abrirConsoleAction` traz personagem +
  *      regras e responde rápido.
  *   3. CATÁLOGOS EM PARALELO — `carregarCatalogosConsoleAction` chama
@@ -42,55 +43,56 @@
  *      ~1,8 s contra ~0,2 s com tudo aquecido.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { UserRound } from "lucide-react";
 import dynamic from "next/dynamic";
 import { JanelaInterna } from "../ui/JanelaInterna";
-import { ConsoleCloseProvider, useDestinoDockConsole, usePedidoAberturaConsole, type PedidoAberturaConsole } from "@/features/ficha/console/ConsoleCloseContext";
+import { ConsoleCloseProvider, useDestinoDockConsole, usePedidoAberturaConsole, type AtalhoDaFicha, type PedidoAberturaConsole } from "@/features/ficha/console/ConsoleCloseContext";
+import { buscarAvatar } from "@/features/ficha/console/avatarEmMemoria";
 import { useConsoleDaMesa } from "@/features/campanhas/sessao/ConsoleDaMesa";
-import { EstadoErro } from "../Estados";
+import { classeLembrada, lembrarClasse } from "@/features/ficha/console/classeEmMemoria";
+import type { AbaId } from "@/features/ficha/console/tabs";
+import { EstadoCarregando, EstadoErro } from "../Estados";
+import { DockCarregando } from "./DockCarregando";
 import {
   abrirConsoleAction,
-  carregarCatalogosConsoleAction,
+  type carregarCatalogosConsoleAction,
   type AberturaConsole,
 } from "../acoes/consolePainel";
 import type { DadosConsole } from "@/lib/console/dadosConsole";
 import type { AlvoAcaoToken, PedidoAcaoToken } from "@/features/vtt/dominio/targets";
+import type { VisibilidadeNoMapa } from "@/lib/vtt/visibilidade";
 
 /**
  * `CharacterSheetClient` puxa a ficha inteira (abas, motores, ícones).
  * Fora do bundle inicial do VTT: quem só abre o mapa nunca baixa isso.
  * `ssr: false` porque o Console é client-only de qualquer forma.
  */
-const CharacterSheetClient = dynamic(() => import("@/features/ficha/character-sheet/CharacterSheetClient"), {
+const importarFicha = () => import("@/features/ficha/character-sheet/CharacterSheetClient");
+const CharacterSheetClient = dynamic(importarFicha, {
   ssr: false,
   loading: CarregandoFicha,
 });
 
+/** Fora do pacote inicial pela folha e pela janela da ficha; o aquecimento a traz junto. */
+const importarCasca = () => import("./CascaDaFicha");
+const CascaDaFicha = dynamic(importarCasca, { ssr: false });
+
+const ATALHOS_DA_FICHA: readonly AtalhoDaFicha[] = ["descanso", "ajustar", "ranking"];
+
 function CarregandoFicha() {
   const pedido = usePedidoAberturaConsole();
   const destino = useDestinoDockConsole();
-  return pedido?.minimizado ? <CarregandoNoCanto destino={destino} /> : <EsqueletoConsole />;
+  // Aberta em janela, quem espera pelo bundle é a própria janela de
+  // carregamento (ver `carregar`): aqui não sobra nada para mostrar.
+  return pedido?.minimizado ? <CarregandoNoCanto destino={destino} /> : null;
 }
 
 function CarregandoNoCanto({ destino }: { destino?: HTMLElement | null }) {
   return destino ? createPortal(
     <div className="rc-cursor-scope">
       <div className="rc-dock rv-console-carregando" role="status">
-        <span className="rc-dock-av" aria-hidden="true"><UserRound size={18} /></span>
-        <div className="rc-dock-info">
-          <span className="rc-dock-nome">Carregando ficha…</span>
-          <div className="rc-dock-res" aria-hidden="true">
-            {["PV", "PE", "MANA"].map((tag) => (
-              <div className="rc-dock-row" key={tag}>
-                <span className="rc-dock-tag">{tag}</span>
-                <span className="rc-dock-bar" />
-                <span className="rc-dock-val" />
-              </div>
-            ))}
-          </div>
-        </div>
+        <DockCarregando />
         <div className="rc-dock-acoes" aria-hidden="true">
           <span className="rc-winbtn" />
           <span className="rc-winbtn" />
@@ -111,7 +113,8 @@ const cacheCatalogos = new Map<string, Promise<DadosConsole | null>>();
 export function buscarCatalogos(campaignId: string): Promise<DadosConsole | null> {
   const emCache = cacheCatalogos.get(campaignId);
   if (emCache) return emCache;
-  const p = carregarCatalogosConsoleAction(campaignId)
+  const p = fetch(`/api/campaigns/${encodeURIComponent(campaignId)}/catalogos`)
+    .then((r) => r.json() as ReturnType<typeof carregarCatalogosConsoleAction>)
     .then((r) => (r.ok && r.dados ? r.dados : null))
     .catch(() => null);
   cacheCatalogos.set(campaignId, p);
@@ -124,37 +127,8 @@ export function buscarCatalogos(campaignId: string): Promise<DadosConsole | null
  */
 export function precarregarConsole(campaignId: string): void {
   void buscarCatalogos(campaignId);
-  void import("@/features/ficha/character-sheet/CharacterSheetClient");
-}
-
-/** Esqueleto com a geometria do Console — nunca um spinner solto. */
-function EsqueletoConsole() {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-testid="painel-console-esqueleto" aria-busy="true">
-      <div style={{ display: "flex", gap: 12 }}>
-        <div className="pn-skel" data-brilho="true" style={{ width: 96, height: 96, flex: "none" }} />
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
-          <div className="pn-skel" data-brilho="true" style={{ height: 22, width: "60%" }} />
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
-            {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="pn-skel" data-brilho="true" style={{ height: 54 }} />
-            ))}
-          </div>
-        </div>
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        {Array.from({ length: 3 }, (_, i) => (
-          <div key={i} className="pn-skel" data-brilho="true" style={{ height: 26 }} />
-        ))}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-        {Array.from({ length: 9 }, (_, i) => (
-          <div key={i} className="pn-skel" data-brilho="true" style={{ height: 40 }} />
-        ))}
-      </div>
-      <span className="rv-sr-only" role="status">Carregando o Console do Personagem…</span>
-    </div>
-  );
+  importarCasca().catch(() => {});
+  importarFicha().catch(() => {});
 }
 
 /**
@@ -176,6 +150,16 @@ function abaValida(aba: string | null | undefined): string | undefined {
   return (ABAS_DA_FICHA as readonly string[]).includes(aba) ? aba : undefined;
 }
 
+/** O que foi clicado no topo enquanto a ficha carregava. */
+interface EscolhaNaCasca { characterId: string; abaPedida: string | null; aba?: AbaId; atalho: AtalhoDaFicha | null }
+
+/** A aba do Console que corresponde ao pedido — as duas antigas têm outro nome lá dentro. */
+function abaDoConsole(aba: string | null | undefined): AbaId {
+  const valida = abaValida(aba);
+  if (valida === "inventario") return "mochila";
+  return (["mochila", "equipamentos", "escalpos", "magias", "acoes", "ruptura", "caracteristicas", "classe"] as const).find((a) => a === valida) ?? "personagem";
+}
+
 export function ConsoleNoVtt({
   campaignId,
   characterId,
@@ -185,6 +169,7 @@ export function ConsoleNoVtt({
   comandoAberto,
   acaoToken,
   alvosNoMapa,
+  visibilidadeNoMapa,
   onFechar,
 }: {
   campaignId: string;
@@ -197,6 +182,7 @@ export function ConsoleNoVtt({
   comandoAberto?: { familia: "a" | "m"; id: string; sequencia: number } | null;
   acaoToken?: PedidoAcaoToken | null;
   alvosNoMapa?: AlvoAcaoToken[];
+  visibilidadeNoMapa?: VisibilidadeNoMapa[];
   onFechar: () => void;
 }) {
   const consoleDaMesa = useConsoleDaMesa();
@@ -211,16 +197,27 @@ export function ConsoleNoVtt({
   const carregar = useCallback(
     async (id: string) => {
       setErro(null);
-      const r = await abrirConsoleAction(campaignId, id);
+      const pedido = abrirConsoleAction(campaignId, id);
+      // Adianta o avatar: sem isto ele só começava depois da ficha montada.
+      void buscarAvatar(campaignId, id);
+      const r = await pedido;
       if (pedidoAtualRef.current !== id) return;
       if (!r.ok || !r.dados) {
         setErro(r.erro ?? "Falha ao abrir o Console.");
         return;
       }
       setAbertura(r.dados);
+      lembrarClasse(id, (r.dados.personagem.payload as { progressao?: { classe_id?: string } }).progressao?.classe_id ?? null);
       carregadoRef.current = id;
-      const cat = await buscarCatalogos(campaignId);
+      const [cat, bundle] = await Promise.all([
+        buscarCatalogos(campaignId),
+        importarFicha().then(() => true, () => false),
+      ]);
       if (pedidoAtualRef.current !== id) return;
+      if (!bundle) {
+        setErro("Falha ao carregar a ficha.");
+        return;
+      }
       if (!cat || cat.erroFatal) {
         cacheCatalogos.delete(campaignId);
         setErro(cat?.erroFatal ?? "Falha ao carregar os dados da ficha.");
@@ -239,82 +236,141 @@ export function ConsoleNoVtt({
     void carregar(characterId);
   }, [characterId, carregar, abertura]);
 
-  if (!characterId) return null;
+  // A janela fecha quando a aba abre: cada ficha grava o personagem
+  // inteiro, e duas abertas editando juntas passariam uma por cima da
+  // outra. O nome da aba faz o segundo clique reaproveitar a mesma.
+  const abrirEmAba = useCallback((aba: string) => {
+    const query = new URLSearchParams({ campaignId, characterId: characterId ?? "", tab: aba });
+    if (window.open(`/ficha?${query}`, `ficha-${characterId}`)) onFechar();
+  }, [campaignId, characterId, onFechar]);
 
   const pronto = abertura && abertura.personagem.id === characterId && catalogos && !catalogos.erroFatal;
 
+  /**
+   * Personagem cuja janela de carregamento está na tela. Ela só sai
+   * quando a ficha avisa que já foi desenhada por cima: trocar uma pela
+   * outra no mesmo render deixava um quadro sem janela nenhuma.
+   */
+  // Escolhido no mapa, o item é usado sem janela: a falha volta para quem pediu.
+  const direto = acaoToken?.direto;
+  useEffect(() => { if (direto && erro) { direto.aoTerminar(erro); onFechar(); } }, [direto, erro, onFechar]);
+  const [cascaDe, setCascaDe] = useState<string | null>(null);
+  useEffect(() => {
+    if (!characterId || acaoToken) setCascaDe(null);
+    else if (!pronto && !pedidoAbertura?.minimizado) setCascaDe(characterId);
+  }, [characterId, pronto, acaoToken, pedidoAbertura]);
+  const tirarCasca = useCallback(() => setCascaDe(null), []);
+  const comCasca = !!characterId && cascaDe === characterId;
+
+  // Um pedido novo de aba (roda tática → Ações) passa por cima da escolha.
+  const [escolha, setEscolha] = useState<EscolhaNaCasca | null>(null);
+  const escolhida = escolha && escolha.characterId === characterId && escolha.abaPedida === (abaInicial ?? null) ? escolha : null;
+  useEffect(() => { if (!characterId) setEscolha(null); }, [characterId]);
+  const escolher = (campos: Partial<Pick<EscolhaNaCasca, "aba" | "atalho">>) => {
+    if (characterId) setEscolha({ characterId, abaPedida: abaInicial ?? null, aba: escolhida?.aba, atalho: escolhida?.atalho ?? null, ...campos });
+  };
+
+  // Minimizada durante o carregamento, a ficha chega minimizada também.
+  // Vale só para o pedido em que aconteceu: abrir de novo a traz de volta.
+  const [minimizadaEm, setMinimizadaEm] = useState<PedidoAberturaConsole | null>(null);
+  const aoMinimizar = useCallback((sim: boolean) => setMinimizadaEm(sim ? pedidoAbertura ?? null : null), [pedidoAbertura]);
+  const chegaMinimizada = !!pedidoAbertura && minimizadaEm === pedidoAbertura;
+  const pedidoDaFicha = useMemo(() => (chegaMinimizada ? { minimizado: true } : pedidoAbertura), [chegaMinimizada, pedidoAbertura]);
+
+  if (!characterId) return null;
+
   // Console pronto: ele monta a PRÓPRIA janela (`ConsoleWindow`). Só o
   // significado de "fechar" é redefinido.
-  if (pronto) {
+  const ficha = pronto ? (
+    <ConsoleCloseProvider onClose={onFechar} onAbrirEmAba={abrirEmAba} ancorado pedidoAbertura={pedidoDaFicha} destinoDock={destinoDock} aoSubstituirCarregamento={comCasca ? tirarCasca : undefined} atalhoInicial={abertura.podeEditar ? escolhida?.atalho : null}>
+      {/* A janela sai por portal; o que fica aqui é só a margem da página
+          `/ficha`, que somava 112px à altura da mesa e a fazia rolar. */}
+      <div
+        data-testid="painel-console"
+        data-character-id={characterId}
+        style={{ height: 0, overflow: "hidden" }}
+      >
+        <CharacterSheetClient
+          key={characterId}
+          acaoToken={acaoToken}
+          alvosNoMapa={alvosNoMapa}
+          visibilidadeNoMapa={visibilidadeNoMapa}
+          regras={catalogos.regras}
+          usandoFallback={catalogos.usandoFallback}
+          personagensIniciais={[abertura.personagem]}
+          mesasIniciais={[]}
+          condicoesDisponiveis={catalogos.condicoesDisponiveis}
+          condicoesParaAcoes={catalogos.condicoesParaAcoes}
+          conditionContents={catalogos.conditionContents}
+          combatActionsIniciais={catalogos.combatActions}
+          combatActionsError={catalogos.combatActionsError}
+          reactionRules={catalogos.reactionRules}
+          itemsIniciais={catalogos.items}
+          itemsError={catalogos.itemsError}
+          spellsIniciais={catalogos.spells}
+          spellsError={catalogos.spellsError}
+          propertiesIniciais={catalogos.properties}
+          propertiesError={catalogos.propertiesError}
+          runesIniciais={catalogos.runes}
+          runesError={catalogos.runesError}
+          escalposIniciais={catalogos.escalpos}
+          escalposError={catalogos.escalposError}
+          companionModelsIniciais={catalogos.companionModels}
+          companionModelsError={catalogos.companionModelsError}
+          initialTab={(escolhida?.aba ?? abaValida(abaInicial)) as never}
+          comandoAberto={comandoAberto}
+          initialCampaignId={campaignId}
+          initialCharacterId={characterId}
+          mode="product"
+        />
+      </div>
+    </ConsoleCloseProvider>
+  ) : null;
+
+  if (!pronto && pedidoAbertura?.minimizado && !erro) return <CarregandoNoCanto destino={destinoDock} />;
+
+  const mensagemDeErro = erro && (
+    <EstadoErro mensagem={erro} onTentarDeNovo={() => void carregar(characterId)} testId="painel-console-erro" />
+  );
+
+  if (acaoToken && !pronto) {
+    if (direto) return null;
     return (
-      <ConsoleCloseProvider onClose={onFechar} ancorado pedidoAbertura={pedidoAbertura} destinoDock={destinoDock}>
-        {/* `data-janela-turno` diz em que janela do combate da MESA a
-            ficha acredita estar — "fora" quando não há combate. Mesmo
-            papel do `data-character-id` ao lado: é estado real da
-            integração, exposto onde dá pra conferir. */}
-        <div
-          data-testid="painel-console"
-          data-character-id={characterId}
-          data-janela-turno={abertura.janelaDeTurno ?? "fora"}
-        >
-          <CharacterSheetClient
-            key={characterId}
-            acaoToken={acaoToken}
-            alvosNoMapa={alvosNoMapa}
-            regras={catalogos.regras}
-            usandoFallback={catalogos.usandoFallback}
-            personagensIniciais={[abertura.personagem]}
-            mesasIniciais={[]}
-            condicoesDisponiveis={catalogos.condicoesDisponiveis}
-            condicoesParaAcoes={catalogos.condicoesParaAcoes}
-            conditionContents={catalogos.conditionContents}
-            combatActionsIniciais={catalogos.combatActions}
-            combatActionsError={catalogos.combatActionsError}
-            reactionRules={catalogos.reactionRules}
-            itemsIniciais={catalogos.items}
-            itemsError={catalogos.itemsError}
-            spellsIniciais={catalogos.spells}
-            spellsError={catalogos.spellsError}
-            propertiesIniciais={catalogos.properties}
-            propertiesError={catalogos.propertiesError}
-            runesIniciais={catalogos.runes}
-            runesError={catalogos.runesError}
-            escalposIniciais={catalogos.escalpos}
-            escalposError={catalogos.escalposError}
-            companionModelsIniciais={catalogos.companionModels}
-            companionModelsError={catalogos.companionModelsError}
-            initialTab={abaValida(abaInicial) as never}
-            comandoAberto={comandoAberto}
-            initialCampaignId={campaignId}
-            initialCharacterId={characterId}
-            janelaDeTurno={abertura.janelaDeTurno}
-            mode="product"
-          />
-        </div>
-      </ConsoleCloseProvider>
+      <JanelaInterna aberta modal={false} titulo="Ações do token" largura={420} altura={460} onFechar={onFechar} testId="painel-console-shell">
+        {mensagemDeErro || <EstadoCarregando rotulo="Carregando ações…" />}
+      </JanelaInterna>
     );
   }
 
-  if (pedidoAbertura?.minimizado && !erro) return <CarregandoNoCanto destino={destinoDock} />;
+  const conhecida = abertura?.personagem.id === characterId ? abertura : null;
+  const payload = conhecida?.personagem.payload as { criacao_pendente?: boolean; ruptura_pendente?: boolean; progressao?: { ranking?: string } } | undefined;
+  const atalhos = !conhecida ? ATALHOS_DA_FICHA
+    : !conhecida.podeEditar || payload?.criacao_pendente ? []
+    : ATALHOS_DA_FICHA.filter((a) => a !== "ranking" || !!payload?.progressao?.ranking);
 
-  // Shell imediato: a janela existe no mesmo quadro do clique, com
-  // esqueleto de geometria próxima do conteúdo final.
+  // Shell imediato: a janela existe no mesmo quadro do clique, sem véu,
+  // no lugar em que a ficha vai nascer.
   return (
-    <JanelaInterna
-      aberta
-      modal={!acaoToken}
-      titulo={acaoToken ? "Ações do token" : "Console do Personagem"}
-      subtitulo={abertura?.personagem.name}
-      largura={acaoToken ? 420 : 980}
-      altura={acaoToken ? 460 : 720}
-      onFechar={onFechar}
-      testId="painel-console-shell"
-    >
-      {erro ? (
-        <EstadoErro mensagem={erro} onTentarDeNovo={() => characterId && carregar(characterId)} testId="painel-console-erro" />
-      ) : (
-        <EsqueletoConsole />
+    <>
+      {ficha}
+      {(!pronto || comCasca) && (
+        <CascaDaFicha
+          key={`casca-${characterId}`}
+          aba={escolhida?.aba ?? abaDoConsole(abaInicial)}
+          onAba={(aba) => escolher({ aba })}
+          atalho={escolhida?.atalho ?? null}
+          onAtalho={(atalho) => escolher({ atalho })}
+          atalhos={atalhos}
+          classe={classeLembrada(characterId)}
+          rupturaPendente={payload?.ruptura_pendente === true}
+          destinoDock={destinoDock}
+          pedidoAbertura={pedidoAbertura?.minimizado ? undefined : pedidoAbertura}
+          onMinimizada={aoMinimizar}
+          onAbrirEmAba={abrirEmAba}
+          onFechar={onFechar}
+          erro={mensagemDeErro || undefined}
+        />
       )}
-    </JanelaInterna>
+    </>
   );
 }

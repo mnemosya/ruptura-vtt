@@ -88,6 +88,11 @@ export function InventarioHudGaleria() {
         onUsar={(id) => { const it = itens.find((x) => x.id === id); if (it && it.quantidade > 1) ajustar(id, -1); else remover(id); }}
         onAjustar={ajustar}
         onMover={(id, destino) => setItens((xs) => xs.map((x) => x.id === id ? { ...x, local: destino as LocalHud, localRotulo: undefined } : x))}
+        onDefinirPreco={(id, preco) => setItens((xs) => xs.map((x) => {
+          if (x.id !== id) return x;
+          const precoDoLivro = x.precoDoLivro ?? x.preco;
+          return { ...x, precoDoLivro, preco: preco ?? precoDoLivro, precoEditado: preco != null };
+        }))}
         onDescartar={remover}
         onAbrirMercado={() => setMercado(true)}
         rodape={<button type="button" onClick={() => setItens(SEMENTE)} style={{ background: "none", border: 0, color: "#ff8a1fb3", fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: ".2em", textTransform: "uppercase", cursor: "pointer" }}>[prévia] restaurar itens</button>}

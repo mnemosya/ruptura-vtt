@@ -83,8 +83,8 @@ export function RegistrarSessao({ campaignId, onRegistrar, onCancelar }: {
           </div>
           {erro && <p className="og-reg-erro" role="alert">{erro}</p>}
           <div style={{ display: "flex", gap: 10, marginTop: 26 }}>
-            <button type="button" className="og-pri" disabled={enviando} onClick={() => void registrar()} data-testid="organizador-reg-confirmar">Registrar sessão</button>
-            <button type="button" className="og-sec" onClick={onCancelar}>Cancelar</button>
+            <button type="button" className="botao botao--laranja botao--tonal" disabled={enviando} onClick={() => void registrar()} data-testid="organizador-reg-confirmar">Registrar sessão</button>
+            <button type="button" className="botao botao--neutro botao--outline" onClick={onCancelar}>Cancelar</button>
           </div>
         </div>
       </div>

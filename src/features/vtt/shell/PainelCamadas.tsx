@@ -333,7 +333,7 @@ export function PainelCamadas({
     >
       <div className="jf-corpo jf-camadas">
         <div className="jf-hero jf-cam-hero">
-          <svg width="150" height="124" viewBox="0 0 140 116" aria-hidden="true">
+          <svg width="94" height="78" viewBox="0 0 140 116" aria-hidden="true">
             {placas.map((d, i) => (
               <path
                 key={d.id}
@@ -374,7 +374,7 @@ export function PainelCamadas({
         <div className="jf-atalhos">
           <button
             type="button"
-            className="jf-quieto rv-camadas-restaurar"
+            className="botao botao--neutro botao--ghost botao--p rv-camadas-restaurar"
             onClick={() => { onRestaurarPadrao(); onReordenar?.(ORDEM_CENA_PADRAO); }}
           >
             <RotateCcw size={13} /> Restaurar padrão

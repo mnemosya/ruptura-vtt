@@ -8,6 +8,10 @@ O [mapa do repositório](architecture/README.md) indica onde ficam as telas, reg
 - [Importação](development/README_importacao_conteudo.md) e [schema de conteúdo](architecture/SCHEMA_CANONICO_CONTEUDO_V1.md) descrevem a Biblioteca. Confira o comportamento atual em [contentSchema](../src/lib/contentSchema) e as mudanças de banco em [migrations](../supabase/migrations).
 - [Fontes](fontes/README.md) reúne textos de referência das regras.
 
+## Desenvolvimento
+
+- [Versões](development/VERSOES.md) explica de onde vêm os números do VTT e do livro, e como lançar uma versão com `npm run versao`.
+
 ## Produto e interface
 
 - [Requisitos e planos](product/) registram propostas de produto. Os [relatórios](relatorios/) retratam o estado encontrado na data de cada revisão.

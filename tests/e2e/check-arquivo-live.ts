@@ -14,6 +14,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
+import { expandirPainelDaSessao } from "../../scripts/dev/painelDaSessao";
 import { personagemV12 } from "../fixtures/personagemV12";
 
 loadDotenv({ path: ".env.local" });
@@ -90,6 +91,7 @@ async function limpar() {
 }
 
 async function abrirAba(page: Page) {
+  await expandirPainelDaSessao(page);
   await page.locator('[data-testid="painel-aba-arquivo"]').click();
   await page.waitForSelector('[data-testid="painel-tabpanel-arquivo"]:not([hidden]) [data-testid="arquivo-item"]', { timeout: 20000 });
 }
@@ -113,7 +115,7 @@ async function main() {
 
   const id = { porto: randomUUID(), armazem: randomUUID(), vesna: randomUUID(), rumores: randomUUID(), sessao: randomUUID(), carta: randomUUID() };
   const base = { campaign_id: campaignId };
-  const portoBlocos = doc(par(txt("Distrito de docas. O "), men(id.armazem, "Armazém 7"), txt(" tem luz à noite.")), par(txt("Quem manda é "), men(id.vesna, "Vesna Okafor"), txt(".")));
+  const portoBlocos = doc(par(txt("Distrito de docas. O "), men(id.armazem, "Armazém 7"), txt(" tem luz à noite.")), par(txt("Quem manda é "), men(id.vesna, "Vesna Okafor"), txt(".")), { type: "destaque", attrs: { icone: "segredo" }, content: [par(txt("Só chove de madrugada."))] });
   const r = await admin.from("campaign_narrative_entries").insert([
     { ...base, id: id.porto, tipo: "lugar", titulo: "Porto Cinza", publica: true, blocos: portoBlocos, corpo: "Distrito de docas." },
     { ...base, id: id.armazem, tipo: "lugar", titulo: "Armazém 7", publica: true, parent_id: id.porto, blocos: doc(par(txt("Galpão de três andares."))), corpo: "Galpão" },
@@ -136,7 +138,7 @@ async function main() {
       fechar.push(fn);
       await pn.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
       await pn.waitForSelector(".rv-ferramentas", { timeout: 30000 });
-      await pn.waitForSelector('[data-testid="painel-aba-chat"]', { timeout: 20000 });
+      await expandirPainelDaSessao(pn);
       await pn.waitForSelector('[data-testid="cortina-da-mesa"]', { state: "detached", timeout: 60000 }).catch(() => undefined);
       await abrirAba(pn);
       const nomes = (await pn.locator('[data-testid="arquivo-item"] .arq-nome').allTextContents()).map((n) => n.trim().toLowerCase());
@@ -156,6 +158,40 @@ async function main() {
       const abriu = await pn.waitForSelector('[data-testid="handout-na-tela"]', { timeout: 15000 }).then(() => true).catch(() => false);
       await cap(pn, "narrador");
       registrar("11 (narrador abre o handout no leitor da mesa)", abriu, `abriu=${abriu}`);
+
+      // 13 e 14. Botão direito: o menu do Organizador na linha da aba.
+      // A página da Maru nasceu sozinha quando o Organizador abriu, no passo 12.
+      const ctx = pn.locator('[data-testid="organizador-ctx"]');
+      const rotulos = async () => (await ctx.locator(".og-mi-t").allTextContents()).join(" | ");
+      await pn.reload({ waitUntil: "domcontentloaded" });
+      await pn.waitForSelector(".rv-ferramentas", { timeout: 60000 });
+      await pn.waitForSelector('[data-testid="cortina-da-mesa"]', { state: "detached", timeout: 60000 }).catch(() => undefined);
+      await abrirAba(pn);
+      await pn.locator('[data-testid="arquivo-item"] .arq-nome', { hasText: /^Maru$/ }).click({ button: "right" });
+      const menuFicha = await rotulos();
+      await cap(pn, "ctx-pagina");
+      await pn.keyboard.press("Escape");
+      const fechouCtx = (await ctx.count()) === 0;
+      await item(pn, "Porto Cinza").click({ button: "right" });
+      const menuLugar = await rotulos();
+      await pn.locator('[data-testid="arquivo-ctx-organizador"]').click();
+      const foiAoLugar = await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Porto Cinza", null, { timeout: 30000 }).then(() => true).catch(() => false);
+      registrar("13 (botão direito na página: Abrir, ficha e Organizador; Esc fecha)",
+        menuFicha === "Abrir | Abrir ficha | Abrir no Organizador" && menuLugar === "Abrir | Abrir no Organizador" && fechouCtx && foiAoLugar,
+        `ficha="${menuFicha}", lugar="${menuLugar}", Esc fechou=${fechouCtx}, abriu a página=${foiAoLugar}`);
+      await admin.from("campaign_narrative_entries").update({ publica: false }).eq("campaign_id", campaignId).eq("tipo", "npc");
+
+      await pn.reload({ waitUntil: "domcontentloaded" });
+      await pn.waitForSelector(".rv-ferramentas", { timeout: 60000 });
+      await pn.waitForSelector('[data-testid="cortina-da-mesa"]', { state: "detached", timeout: 60000 }).catch(() => undefined);
+      await abrirAba(pn);
+      await item(pn, "Carta para Kestrel").click({ button: "right" });
+      const menuHandout = await rotulos();
+      await cap(pn, "ctx-handout");
+      await pn.locator('[data-testid="arquivo-ctx-mostrar"]').click();
+      const mostrar = await pn.waitForSelector('[data-testid="organizador-mostrar-agora"]', { timeout: 30000 }).then(() => true).catch(() => false);
+      registrar("14 (botão direito no handout: entrega direto da aba)",
+        menuHandout === "Abrir | Abrir no Organizador | Mostrar ao grupo… | Entregar a personagens… | Colocar no mapa" && mostrar, `menu="${menuHandout}", mostrar=${mostrar}`);
     }
     const { page: pj, close } = await contextoDe(jogador.email, jogador.senha);
     fechar.push(close);
@@ -166,6 +202,7 @@ async function main() {
 
     // 1. Aba com selo de novos; a lista só tem o que ela lê, sem Sessões.
     {
+      await expandirPainelDaSessao(pj);
       const selo = await pj.waitForSelector('[data-testid="painel-aba-arquivo-novos"]', { timeout: 20000 }).then((e) => e.textContent()).catch(() => null);
       await abrirAba(pj);
       const nomes = await pj.locator('[data-testid="arquivo-item"] .arq-nome').allTextContents();
@@ -178,6 +215,10 @@ async function main() {
       const recuo = await item(pj, "Armazém 7").evaluate((e) => getComputedStyle(e).paddingLeft);
       registrar("2 (Armazém 7 aparece dentro de Porto Cinza, recuado)", recuo === "28px", `recuo=${recuo}`);
       await cap(pj, "lista");
+      await item(pj, "Porto Cinza").click({ button: "right" });
+      const menuJogador = (await pj.locator('[data-testid="organizador-ctx"] .og-mi-t').allTextContents()).join(" | ");
+      await pj.keyboard.press("Escape");
+      registrar("15 (a jogadora só tem Abrir no botão direito)", menuJogador === "Abrir", `menu="${menuJogador}"`);
     }
 
     // 3. Busca no texto, sem acento.
@@ -201,6 +242,8 @@ async function main() {
         JSON.stringify(links) === '["Armazém 7"]' && JSON.stringify(textos) === '["Vesna Okafor"]' && chips.length === 1,
         `links=${JSON.stringify(links)}, texto=${JSON.stringify(textos)}, dentro=${JSON.stringify(chips)}`);
       await cap(pj, "porto");
+      const icone = await pj.locator(`${leitura} .arq-destaque > svg`).getAttribute("aria-label");
+      registrar("16 (o Destaque mostra o ícone escolhido)", icone === "Segredo", `ícone=${icone}`);
 
       await pj.locator(`${leitura} [data-testid="arquivo-mencao"]`).first().click();
       await pj.waitForSelector(`${leitura}[data-id="${id.armazem}"]`, { timeout: 15000 });

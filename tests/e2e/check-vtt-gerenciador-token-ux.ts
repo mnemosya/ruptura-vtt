@@ -45,6 +45,7 @@ import { aceitarDialogos } from "../../scripts/dev/rascunhoDeEdicao";
 
 
 import { personagemV12 } from "../fixtures/personagemV12";
+import { abrirFerramentasNarrador } from "../fixtures/ferramentasNarrador";
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {
   const v = process.env[nome];
@@ -330,7 +331,7 @@ async function main() {
   await abrirCriarConfigurando(page);
   {
     const semPosicaoAtual = await page.locator(".rv-gerenciador-token .rv-posicao-atual").count();
-    const semEscolherPosicao = await page.locator(".rv-gerenciador-token .rv-btn", { hasText: "Escolher outra posição" }).count();
+    const semEscolherPosicao = await page.locator(".rv-gerenciador-token .botao", { hasText: "Escolher outra posição" }).count();
     registrar("1 (formulário abre sem posição)", semPosicaoAtual === 0 && semEscolherPosicao === 0, `posicaoAtual=${semPosicaoAtual}, escolherPosicao=${semEscolherPosicao}`);
   }
 
@@ -645,7 +646,7 @@ async function main() {
 
     // Preservação de verdade: volta pro formulário e confirma que nome/
     // sigla sobreviveram à falha (não foram limpos nem perdidos).
-    await page.locator(".rv-btn", { hasText: "Voltar para editar" }).click();
+    await page.locator(".botao", { hasText: "Voltar para editar" }).click();
     await page.waitForSelector(".rv-gerenciador-token", { timeout: 3000 });
     const nomePreservado = await page.locator(".rv-gerenciador-token input[type=text]").first().inputValue();
     registrar("19b (nome sobrevive à falha do servidor)", nomePreservado === "Sobrevive Falha Servidor", `nome="${nomePreservado}"`);
@@ -939,6 +940,7 @@ async function main() {
     await page.keyboard.press("Escape");
     await page.waitForSelector(".rv-gerenciador-token", { state: "detached", timeout: 3000 }).catch(() => {});
 
+    await abrirFerramentasNarrador(page);
     const botaoAbrir = page.locator('.rv-ferr-btn[aria-label^="Adicionar token"]');
     await botaoAbrir.focus();
     await botaoAbrir.click();

@@ -29,22 +29,27 @@ import { cabecalhoDe } from "./CabecalhoPersonagem";
 /* ── colapso ─────────────────────────────────────────────────────── */
 
 const ROTULO_FASE: Record<FaseColapso, string> = {
-  iniciado: "Colapso iniciado",
-  avancado: "Colapso avançando",
-  estabilizado: "Colapso estabilizado",
-  retomado: "Colapso retomado",
-  encerrado: "Colapso encerrado",
-  desfecho: "Desfecho do colapso",
+  iniciado: "Colapso",
+  avancado: "Colapso",
+  resistiu: "Teste de Colapso",
+  estabilizado: "Colapso",
+  retomado: "Colapso",
+  encerrado: "Colapso",
+  desfecho: "Último teste",
 };
 
 const ESTADO_FASE: Record<FaseColapso, string> = {
-  iniciado: "Em queda",
-  avancado: "Em queda",
+  iniciado: "Entrou em Colapso",
+  avancado: "O marcador avançou",
+  resistiu: "Resistiu",
   estabilizado: "Estabilizado",
-  retomado: "Em queda",
-  encerrado: "Encerrado",
+  retomado: "O marcador voltou a correr",
+  encerrado: "Saiu do Colapso",
   desfecho: "Desfecho",
 };
+
+/** Como o último teste terminou; registros antigos trazem a frase pronta. */
+const DESFECHO: Record<string, string> = { morte: "Morte", coma: "Coma profundo" };
 
 export function CollapseCard({
   cartao,
@@ -63,18 +68,21 @@ export function CollapseCard({
   const parou = cartao.fase === "estabilizado" || cartao.fase === "encerrado";
   const temMotivo = !!cartao.motivo;
   const segmento = cartao.segmento;
+  const mental = cartao.recurso === "PE", colapso = mental ? "Colapso mental" : cartao.recurso === "PV" ? "Colapso físico" : "Colapso";
+  const caiu = segmento != null && segmento >= cartao.segmentoMax ? "Inconsciente" : mental ? "Delirando" : "Morrendo";
+  const estado = cartao.fase === "iniciado" && cartao.recurso ? caiu : cartao.fase === "desfecho" && cartao.desfecho ? DESFECHO[cartao.desfecho] ?? cartao.desfecho : ESTADO_FASE[cartao.fase];
   return (
     <CartaoBase
       tipo={ROTULO_FASE[cartao.fase]}
-      nome={ESTADO_FASE[cartao.fase]}
+      nome={estado}
       icone={parou ? <ShieldCheck /> : <HeartCrack />}
       acento={acento}
-      autor={`${cartao.alvo ?? cartao.autoria.nome} · colapso${cartao.recurso ? ` de ${cartao.recurso}` : ""}`}
+      autor={`${cartao.alvo ?? cartao.autoria.nome} · ${colapso}`}
       hora={hora}
       cabecalho={cabecalhoDe(cartao.autoria, hora, cartao.criadoEm)}
       horaISO={cartao.criadoEm}
       visibilidade={visibilidade}
-      estado={<Chip acento={acento}>{ESTADO_FASE[cartao.fase]}</Chip>}
+      estado={<Chip acento={acento}>{estado}</Chip>}
       expandido={expandido}
       onAlternarExpandido={temMotivo ? onAlternar : undefined}
       rotuloDetalhes="Motivo"
@@ -90,7 +98,7 @@ export function CollapseCard({
       )}
       {cartao.desfecho && (
         <FaixaResultado
-          rotulo={cartao.desfecho}
+          rotulo={DESFECHO[cartao.desfecho] ?? cartao.desfecho}
           acento={acento}
           icone={parou ? <ShieldCheck /> : <HeartCrack />}
           testId="painel-feed-colapso-desfecho"

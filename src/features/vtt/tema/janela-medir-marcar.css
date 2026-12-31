@@ -70,9 +70,6 @@
 
 /* ── Linha "N na cena · Limpar" (Medir e Marcar) ───────────────────── */
 .jmm-limpar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -10px 0 -6px; }
-.jmm-limpar .jf-quieto { margin: 0 -10px 0 0; }
-.jmm-limpar .jf-quieto:disabled { opacity: .4; cursor: default; }
-.jmm-limpar .jf-quieto:disabled:hover { background: transparent; color: #4f7086; }
 
 /* Teclas com ícone (Backspace/Enter) — o glifo herda a cor da tecla. */
 .jf-atalhos .jf-kbd svg { display: block; }

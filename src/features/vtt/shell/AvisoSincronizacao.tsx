@@ -58,13 +58,13 @@ export function AvisoSincronizacao() {
           : "Sincronização interrompida: a mesa parou de receber eventos."}
       </span>
       {precisaLogin ? (
-        <a className="rv-aviso-sync-acao" href="/login" data-testid="vtt-aviso-sync-login">
+        <a className="botao botao--tonal botao--p rv-aviso-sync-acao" href="/login" data-testid="vtt-aviso-sync-login">
           Entrar
         </a>
       ) : (
         <button
           type="button"
-          className="rv-aviso-sync-acao"
+          className="botao botao--tonal botao--p rv-aviso-sync-acao"
           onClick={() => renovarRealtimeAuth()}
           data-testid="vtt-aviso-sync-retry"
         >

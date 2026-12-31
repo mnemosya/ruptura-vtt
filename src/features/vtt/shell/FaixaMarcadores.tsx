@@ -4,7 +4,7 @@
  * Faixa de marcadores sobre o mapa — os relógios de segmentos da
  * campanha, soltos no topo do palco (sem caixa por baixo).
  *
- * Com o HUD de rodadas na tela (`.rv-rodadas`, topo central), a faixa
+ * Com o combate na tela (a linha da rodada, topo central), a faixa
  * desce para a base: os dois disputariam o mesmo lugar.
  *
  * PURAMENTE APRESENTACIONAL: recebe os marcadores e devolve intenção
@@ -86,7 +86,7 @@ export function FaixaMarcadores({ marcadores, ehNarrador, emCombate, onAjustar, 
       {removido && ehNarrador && (
         <div className="rv-mk-aviso" role="status">
           <span>Marcador removido</span>
-          <button type="button" className="rv-mk-aviso-desfazer" onClick={onDesfazerRemocao}>Desfazer</button>
+          <button type="button" className="botao botao--neutro botao--p" onClick={onDesfazerRemocao}>Desfazer</button>
         </div>
       )}
     </div>

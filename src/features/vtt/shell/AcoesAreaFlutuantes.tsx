@@ -129,7 +129,7 @@ export function AcoesAreaFlutuantes({ ancoraTela, onManter, onDescartar, persist
       <div className="rv-area-acoes-botoes">
         <button
           type="button"
-          className="rv-area-acao-flutuante rv-area-acao-flutuante--confirmar"
+          className="botao botao--p botao--icone botao--tonal rv-area-manter"
           data-testid="area-flutuante-manter"
           aria-label={editando ? "Salvar alterações" : "Manter área na mesa"}
           disabled={persistindo}
@@ -140,7 +140,7 @@ export function AcoesAreaFlutuantes({ ancoraTela, onManter, onDescartar, persist
         </button>
         <button
           type="button"
-          className="rv-area-acao-flutuante rv-area-acao-flutuante--descartar"
+          className="botao botao--p botao--icone botao--neutro botao--ghost"
           data-testid="area-flutuante-descartar"
           aria-label={editando ? "Cancelar edição" : "Descartar área"}
           disabled={persistindo}
@@ -153,7 +153,7 @@ export function AcoesAreaFlutuantes({ ancoraTela, onManter, onDescartar, persist
         {editando && onExcluir && (
           <button
             type="button"
-            className="rv-area-acao-flutuante rv-area-acao-flutuante--excluir"
+            className="botao botao--p botao--icone botao--vermelho botao--ghost"
             data-testid="area-flutuante-excluir"
             aria-label="Excluir área"
             disabled={persistindo}
@@ -249,7 +249,7 @@ export function resolverPosicaoEdicaoRapida(
 
 /** Seletores dos elementos reais que o lápis nunca pode cobrir — lidos ao vivo do DOM a cada reposicionamento. Os OUTROS botões de edição rápida entram à parte (ver `resolverPosicoesEdicaoRapidas`): cada um é obstáculo dos demais, nunca de si mesmo. */
 const SELETORES_OBSTACULO_PRIORITARIO = [".rv-area-acoes-flutuantes"];
-const SELETORES_OBSTACULO_SECUNDARIO = [".rv-painel", ".rv-flutuante", ".rv-rodadas", ".rv-faccao", ".rv-ferramentas", ".rv-area-compacta", ".rv-area-compacta__config"];
+const SELETORES_OBSTACULO_SECUNDARIO = [".rv-painel", ".rv-flutuante", ".cbt .lnv", ".cbt .tr", ".rv-ferramentas", ".rv-area-compacta", ".rv-area-compacta__config"];
 
 function coletarObstaculosDoAmbiente(): RetanguloObstaculo[] {
   const obstaculos: RetanguloObstaculo[] = [];

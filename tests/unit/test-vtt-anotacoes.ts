@@ -22,6 +22,6 @@ assert.equal(anotacaoDeLinha({ id: "a", scene_id: "s", autor_id: "u", tipo: "tex
 assert.equal(corAnotacaoValida("#3a9Bef"), true);
 assert.equal(corAnotacaoValida("#3a9B"), false);
 assert.equal(corAnotacaoValida("red"), false);
-assert.equal(hexDaAnotacao("ciano"), "#00d4ff");
+assert.equal(hexDaAnotacao("ciano"), "#35c7d8");
 assert.equal(hexDaAnotacao("#3a9bef"), "#3a9bef");
 console.log("Anotações: simplificação, limite e validação OK.");

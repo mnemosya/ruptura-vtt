@@ -14,10 +14,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
-import { listarCapitulosAction } from "@/features/compendio/acoes";
+import { lerLinhas } from "@/features/compendio/livroEmMemoria";
 import { indiceDeReferencias, resolverReferencia, type DestinoLivro, type IndiceReferencias } from "@/features/compendio/modelo";
 import type { TermoDeRegra } from "./types";
 import { useCamada } from "@/hooks/camadas";
+import { aquecer, dicaQuente, esfriar, ESPERA_DICA_MS } from "@/components/ui/dicaQuente";
 
 const LivroCodex = dynamic(() => import("@/features/compendio/LivroCodex").then((m) => m.LivroCodex), { ssr: false });
 
@@ -25,7 +26,7 @@ let indiceDoCodex: Promise<IndiceReferencias> | null = null;
 
 function carregarIndiceDoCodex() {
   if (!indiceDoCodex) {
-    indiceDoCodex = listarCapitulosAction(null).then((r) => {
+    indiceDoCodex = lerLinhas(null).then((r) => {
       if (!r.ok || !r.dados) throw new Error(r.erro ?? "Não foi possível carregar o Códex.");
       return indiceDeReferencias(r.dados);
     }).catch((erro) => {
@@ -52,6 +53,15 @@ export function TermoComDica({
     vertenteCor: string;
   } | null>(null);
   const timerRef = useRef<number | null>(null);
+  // A mesma espera das outras dicas (`dica.css`): só abre com o mouse parado em cima.
+  const esperaRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(esperaRef.current), []);
+  const aberta = em !== null;
+  useEffect(() => {
+    if (!aberta) return;
+    aquecer();
+    return esfriar;
+  }, [aberta]);
   const [destino, setDestino] = useState<DestinoLivro | null>(null);
   const [buscaCodex, setBuscaCodex] = useState("");
   const [codexAberto, setCodexAberto] = useState(false);
@@ -74,6 +84,7 @@ export function TermoComDica({
   }, [em]);
 
   const fecharDica = () => {
+    window.clearTimeout(esperaRef.current);
     if (timerRef.current) window.clearTimeout(timerRef.current);
     setEm(null);
   };
@@ -82,6 +93,7 @@ export function TermoComDica({
      termo até a dica, que fica aberta enquanto o mouse estiver em cima
      dela (WCAG 1.4.13). */
   const agendarFechamento = () => {
+    window.clearTimeout(esperaRef.current);
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => setEm(null), 120);
   };
@@ -95,7 +107,7 @@ export function TermoComDica({
   }, [codexAberto]);
 
   const abrirNoCodex = async () => {
-    setEm(null);
+    fecharDica();
     setErro(null);
     try {
       const indice = await carregarIndiceDoCodex();
@@ -140,7 +152,12 @@ export function TermoComDica({
           e.stopPropagation();
           void abrirNoCodex();
         }}
-        onMouseEnter={(e) => abrir(e.currentTarget)}
+        onMouseEnter={(e) => {
+          const el = e.currentTarget;
+          window.clearTimeout(esperaRef.current);
+          if (aberta || dicaQuente()) abrir(el);
+          else esperaRef.current = window.setTimeout(() => abrir(el), ESPERA_DICA_MS);
+        }}
         onMouseLeave={agendarFechamento}
         onFocus={(e) => abrir(e.currentTarget)}
         onBlur={fecharDica}

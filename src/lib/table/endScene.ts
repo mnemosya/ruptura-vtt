@@ -125,7 +125,9 @@ export async function resolveCampaignEndSceneForCharacters(params: {
       // Talentos na migração v1.2; só os efeitos temporários expiram aqui.)
       const possuiGestaoClasse = !!nextCharacter.metadados?.classe_v12;
       if (possuiGestaoClasse) nextCharacter = { ...nextCharacter, current_scene: scene + 1 };
-      const outroEstadoMudou = sceneExpiry.expired.length > 0 || possuiGestaoClasse;
+      const voltaValvula = nextCharacter.valvula_de_escape_usada === true;
+      if (voltaValvula) nextCharacter = { ...nextCharacter, valvula_de_escape_usada: false };
+      const outroEstadoMudou = sceneExpiry.expired.length > 0 || possuiGestaoClasse || voltaValvula;
       if (outroEstadoMudou && !result.resolved) {
         await updateCharacter(record.id, nextCharacter);
       }

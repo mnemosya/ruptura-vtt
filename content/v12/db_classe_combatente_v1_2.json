@@ -81,21 +81,20 @@
           }
         ],
         "pericias_valor_3": [
-          "balistica",
           "luta",
           "mobilidade",
-          "precisao",
+          "pontaria",
           "reflexos"
         ],
         "pericias_valor_2": [
           "arcanismo",
-          "balistica",
           "engenharia",
+          "finesse",
           "intimidacao",
           "luta",
           "mobilidade",
           "percepcao",
-          "precisao",
+          "pontaria",
           "reflexos",
           "vigor",
           "vontade"
@@ -415,7 +414,7 @@
           {
             "slug": "tecnica_analitica",
             "nome": "Técnica Analítica",
-            "descricao": "Ao realizar as ações ==Atacar==, ==Desarmar== ou ==Derrubar==, você pode utilizar `Mente` no lugar de `Corpo` no teste.\n\nEssa substituição afeta apenas o teste. `Corpo` continua sendo somado normalmente ao dano dos ataques, conforme as regras de combate.\n\nAlém disso, você pode realizar a ação ==Desarmar== utilizando armas à distância, disparando diretamente contra a arma empunhada pelo alvo. Nesse caso, utilize `Mente` + `Precisão` ou `Balística`, conforme a arma, respeitando seu alcance e as regras de linha de visão e linha de efeito. O disparo não causa dano à criatura."
+            "descricao": "Ao realizar as ações ==Atacar==, ==Desarmar== ou ==Derrubar==, você pode utilizar `Mente` no lugar de `Corpo` no teste.\n\nEssa substituição afeta apenas o teste. `Corpo` continua sendo somado normalmente ao dano dos ataques, conforme as regras de combate.\n\nAlém disso, você pode realizar a ação ==Desarmar== utilizando armas à distância, disparando diretamente contra a arma empunhada pelo alvo. Nesse caso, utilize `Mente` + `Pontaria`, respeitando seu alcance e as regras de linha de visão e linha de efeito. O disparo não causa dano à criatura."
           },
           {
             "slug": "ponto_fraco",

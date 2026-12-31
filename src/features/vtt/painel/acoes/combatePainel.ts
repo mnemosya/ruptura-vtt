@@ -28,19 +28,28 @@
 
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { getCharacter } from "@/lib/character/storage";
-import { reduzirPerdaPvDaClasse } from "@/lib/character/classDamage";
-import {
-  applyGmDamage,
-  armaduraDaRegiao,
-  getEquippedDefenseProfile,
-  normalizeCharacter,
-  normalizeItemContent,
-  resolveLayeredDefense,
-  type BodyRegion,
-} from "@/lib/character";
-import { listItems } from "@/lib/content";
+import { mudancasDaFicha, reverterMudancas, type MudancaFicha } from "@/lib/character/desfazerDano";
+import { applyGmDamage, normalizeCharacter } from "@/lib/character";
+import { progression } from "@/lib/character/classManagement";
+import { ehMassivo, ferimentosPossiveis, golpeEmQuemCaiu } from "../../combate/estado";
 import type { TableLogEntry } from "@/lib/table";
+import { addLog } from "@/lib/table/storage";
 import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
+import { comCondicao, condicao, mudarFichaDoToken, nomeDaCondicao } from "../../acoes/corpoServidor";
+import { concluirCritico, resumoDosTestes, testesDoCritico, voltarCondicoes } from "../../acoes/criticoServidor";
+import { voltarDoTiro, voltarTestesDoCritico } from "../../acoes/conjuracaoActions";
+import { depoisDaHabilidade } from "../../acoes/habilidadeServidor";
+import { depoisDoTiro } from "../../acoes/tiroServidor";
+import { gravar, gravarNaCena, trilhaOuLivre } from "../../acoes/combateServidor";
+import { trilhaDaCena } from "../../acoes/trocaServidor";
+import { condicoesDe, propriedadesDoCritico, type Critico } from "../../combate/criticos";
+import { causarNaFicha } from "../../combate/criticoNaFicha";
+import type { Conjuracao } from "../../combate/conjuracao";
+import type { Efeito } from "../../combate/efeitos";
+import { aplicarComando } from "../../combate/modelo";
+import { blindar } from "../../combate/noAtaque";
+import { calcularDano } from "./calculoDano";
+import { decisaoPendente } from "./decisaoDano";
 import { exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
 const TABELA_PASSOS = "campaign_workflow_steps";
@@ -54,8 +63,6 @@ export interface ResultadoAplicacaoDano {
   /** Quanto a armadura da região absorveu (0 sem região ou sem armadura que case). */
   mitigado?: number;
 }
-
-const REGIOES: readonly BodyRegion[] = ["cabeca", "tronco", "bracos", "pernas"];
 
 /** Lê a entrada de log do ataque, pelo id, já filtrada por visibilidade no servidor. */
 async function lerEntrada(campaignId: string, logId: string): Promise<TableLogEntry | null> {
@@ -77,60 +84,6 @@ async function lerEntrada(campaignId: string, logId: string): Promise<TableLogEn
  * dano nem o alvo. Os dois são relidos do payload gravado, então um
  * browser adulterado não consegue aplicar 999 de dano em quem quiser.
  */
-/**
- * O dano que chega ao PV: região escolhida pelo ATACANTE (gravada no
- * ataque) → armadura dessa região, ou PD do escudo se a defesa foi
- * Bloquear → `resolveDamageWithMitPd` (só absorve se a proteção casar
- * com o tipo de dano). Devolve o personagem com o desgaste de MIT/PD já
- * aplicado — quem chama decide se grava (aplicar) ou só mostra (prévia).
- */
-async function calcularDano(personagemInicial: ReturnType<typeof normalizeCharacter>, p: Record<string, unknown>, dano: number, escopo: { cena: number; rodada: number }) {
-  let personagem = personagemInicial;
-  const regiaoBruta = typeof p.regiao === "string" ? p.regiao : null;
-  const regiao = regiaoBruta && (REGIOES as readonly string[]).includes(regiaoBruta) ? (regiaoBruta as BodyRegion) : null;
-  const bloqueou = p.bloqueou === true;
-  let danoFinal = dano, mitigado = 0;
-  let resumoDefesa: string | null = null, armaduraNome: string | null = null;
-  let protecao: { tipo: "mit" | "pd"; antes: number; depois: number; max: number } | null = null;
-  const camadas: { nome: string; antes: number; depois: number }[] = [];
-  if (regiao || bloqueou) {
-    const itens = (await listItems()).map((d) => normalizeItemContent(d.payload as Record<string, unknown>));
-    const perfil = getEquippedDefenseProfile(personagem, itens);
-    const txt = (...k: string[]) => { for (const c of k) if (typeof p[c] === "string" && p[c]) return p[c] as string; return undefined; };
-    const armadura = !bloqueou && regiao ? armaduraDaRegiao(perfil, regiao) : undefined;
-    const escudo = bloqueou ? perfil.escudo : undefined;
-    if (armadura || escudo || regiao) {
-      const r = resolveLayeredDefense({
-        character: personagem,
-        damageAmount: dano,
-        damageType: txt("tipoDano", "danoTipo", "damageType"),
-        damageSubtype: txt("subtipoDano", "danoSubtipo", "damageSubtype"),
-        wasBlocked: bloqueou,
-        defense: perfil,
-        region: regiao ?? undefined,
-      });
-      personagem = r.character;
-      danoFinal = r.finalDamage;
-      mitigado = r.externa.mitigatedByMit + r.externa.mitigatedByPd + r.mitigatedByArs;
-      resumoDefesa = r.summary;
-      armaduraNome = [(armadura ?? escudo)?.instance.itemNome, r.ars ? "ARS" : null].filter(Boolean).join(" → ") || null;
-      if (armadura) protecao = { tipo: "mit", antes: armadura.mitAtual, depois: r.externa.mitAfter ?? armadura.mitAtual, max: armadura.mitMax };
-      if (escudo) protecao = { tipo: "pd", antes: escudo.pdAtual, depois: r.externa.pdAfter ?? escudo.pdAtual, max: escudo.pdMax };
-      if (!armadura && r.ars) protecao = { tipo: "mit", antes: r.ars.before, depois: r.ars.after, max: r.ars.max };
-      if (armadura) camadas.push({ nome: armadura.instance.itemNome, antes: armadura.mitAtual, depois: r.externa.mitAfter ?? armadura.mitAtual });
-      if (escudo) camadas.push({ nome: escudo.instance.itemNome, antes: escudo.pdAtual, depois: r.externa.pdAfter ?? escudo.pdAtual });
-      if (r.ars) camadas.push({ nome: "ARS", antes: r.ars.before, depois: r.ars.after });
-    }
-  }
-  const reducao = reduzirPerdaPvDaClasse(personagem, danoFinal, p.reducaoClasse, escopo);
-  if (reducao.efeito) {
-    mitigado += danoFinal - reducao.perda;
-    resumoDefesa = [resumoDefesa, reducao.efeito.nome, reducao.efeito.detalhe].filter(Boolean).join(" · ");
-  }
-  return { personagem: reducao.personagem, danoFinal: reducao.perda, mitigado, resumoDefesa, armaduraNome, regiao,
-    bloqueou, protecao, camadas, efeitoClasse: reducao.efeito };
-}
-
 export interface PreviaDano {
   dano: number;
   danoRolado: number | null;
@@ -214,12 +167,27 @@ export async function aplicarDanoDoAtaqueAction(params: {
         return { ok: false, erro: "O personagem alvo está indisponível nesta campanha." };
       }
       const agoraIso = new Date().toISOString();
-      const calc = await calcularDano(normalizeCharacter(alvo.payload), p, dano, {
+      // A Blindagem gasta os próprios PD antes da armadura.
+      const cena = typeof p.sceneId === "string" ? p.sceneId : null, efeitosDaCena = cena && p.bloqueou !== true ? (await trilhaOuLivre(cena, []).catch(() => null))?.efeitos ?? [] : [];
+      const blindagem = blindar(efeitosDaCena, typeof p.alvoTokenId === "string" ? p.alvoTokenId : "", typeof p.tipoDano === "string" ? p.tipoDano : null, dano);
+      const calc = await calcularDano(normalizeCharacter(alvo.payload), p, blindagem?.resto ?? dano, {
         cena: v.acesso.campaign.current_scene,
         rodada: (trilha as { rodada?: number } | null)?.rodada ?? Math.max(v.acesso.campaign.current_round, alvo.payload.current_round ?? 1),
       });
-      const { danoFinal, mitigado, resumoDefesa, armaduraNome, regiao, efeitoClasse } = calc;
-      const resultado = applyGmDamage(calc.personagem, "pv", danoFinal, agoraIso);
+      const { danoFinal, armaduraNome, regiao, efeitoClasse } = calc, mitigado = calc.mitigado + (blindagem?.segurou ?? 0);
+      const resumoDefesa = [blindagem && `Blindagem ${blindagem.efeito.pd} → ${blindagem.efeito.pd! - blindagem.segurou} PD`, calc.resumoDefesa].filter(Boolean).join(" · ") || null;
+      const golpe = applyGmDamage(calc.personagem, "pv", danoFinal, agoraIso), pvTemporario = calc.personagem.recursos_atuais?.pv_temporario ?? 0;
+      // A Rajada Elemental gélida prende no chão. O Desfazer do dano leva a condição junto.
+      const presa = p.bloqueou !== true && (p.rajadaElemental as { escolha?: number } | undefined)?.escolha === 1;
+      const aposGolpe = golpeEmQuemCaiu(calc.personagem, golpe.character, "pv", danoFinal), caiu = golpe.before > 0 && golpe.after <= 0;
+      // O sucesso crítico: as condições entram na mesma gravação do dano.
+      const propriedades = propriedadesDoCritico(p), causou = causarNaFicha(presa ? comCondicao(aposGolpe, "agarrado", null) : aposGolpe, condicoesDe(propriedades), nomeDaCondicao, agoraIso);
+      const testes = await testesDoCritico(params.campaignId, p, propriedades, golpe.after <= 0), critico: Critico | null = propriedades.length ? { propriedades, condicoes: causou.condicoes, testes: resumoDosTestes(testes) } : null;
+      const resultado = { ...golpe, character: causou.character };
+      const massivo = p.bloqueou === true || !ehMassivo({ margem: typeof p.margem === "number" ? p.margem : null, final: danoFinal, pvAntes: golpe.before + pvTemporario }) ? null
+        : ferimentosPossiveis(regiao, typeof p.subtipoDano === "string" ? p.subtipoDano : null);
+      // Contundido 2 de novo: um dos membros atingidos fratura.
+      const possiveis = massivo ?? fraturaEm(causou.fratura, regiao);
       const ehPn = alvo.payload.metadados?.tipo_personagem === "pn";
       const efeitos = Array.isArray(p.efeitosClasse) ? p.efeitosClasse.filter(
         (efeito) => efeito?.id !== p.reducaoClasse,
@@ -234,17 +202,31 @@ export async function aplicarDanoDoAtaqueAction(params: {
         p_expected: alvo.updated_at, p_character: resultado.character,
         p_result: {
           characterNome: alvo.name, alvoNome: alvo.name, alvoCharacterId: alvoId, dano: danoFinal, danoBruto: dano,
-          regiao, armadura: armaduraNome, mitigado, resumoDefesa, efeitosClasse: efeitos,
-          ...(ehPn ? {} : { pvAntes: resultado.before, pvDepois: resultado.after }),
+          regiao, armadura: armaduraNome, mitigado, resumoDefesa, efeitosClasse: efeitos, ...(possiveis ? { massivo: possiveis } : {}), ...(critico ? { critico } : {}),
+          caiu,
+          ...(ehPn ? {} : { pvAntes: resultado.before, pvDepois: resultado.after, protecao: calc.protecao }),
           source: "vtt_painel_combate",
         },
       });
-      if (error?.code === "40001" && tentativa === 0) continue;
+      // Pela mensagem: o banco nunca devolve 40001, e 23514 também é de outras recusas.
+      if (error?.message.includes("O alvo mudou") && tentativa === 0) continue;
       if (error) return { ok: false, erro: error.message };
       if (data !== true) {
         const pv = normalizeCharacter(alvo.payload).recursos_atuais?.pv ?? 0;
         return { ok: true, dados: { aplicadoAgora: false, pvAntes: pv, pvDepois: pv, alvoNome: alvo.name } };
       }
+      if (blindagem && cena) await gastarBlindagem(cena, blindagem.efeito, blindagem.efeito.pd! - blindagem.segurou);
+      // O que mudou na ficha fica guardado só para o narrador (log "gm"), para o Desfazer.
+      await addLog({
+        campaignId: params.campaignId, characterId: alvoId, type: "attack_damage_snapshot", visibility: "gm",
+        payload: { workflowId: typeof p.workflowId === "string" ? p.workflowId : entrada.id, alvoCharacterId: alvoId,
+          pvAntes: resultado.before, pvDepois: resultado.after, protecao: calc.protecao,
+          mudancas: mudancasDaFicha(normalizeCharacter(alvo.payload), resultado.character),
+          ...(blindagem ? { blindagem: { cena, efeito: blindagem.efeito, depois: blindagem.efeito.pd! - blindagem.segurou } } : {}) },
+      }).catch(() => null);
+      if (critico) await concluirCritico(params.campaignId, p, critico, testes, entrada.visibility);
+      await depoisDoTiro(params.campaignId, p, danoFinal, entrada.visibility);
+      await depoisDaHabilidade(params.campaignId, p, { dano: danoFinal, caiu });
       return { ok: true, dados: {
         aplicadoAgora: true, pvAntes: resultado.before, pvDepois: resultado.after, alvoNome: alvo.name, mitigado,
       } };
@@ -252,6 +234,146 @@ export async function aplicarDanoDoAtaqueAction(params: {
     return { ok: false, erro: "O alvo mudou antes de aplicar dano." };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao aplicar o dano.") };
+  }
+}
+
+/**
+ * O dano rolado anda sozinho. A mesa do NARRADOR chama isto para cada ataque
+ * recém-rolado (só a conta dele escreve o PV alheio):
+ *   · alguém ainda pode usar uma habilidade → registra de quem é a vez;
+ *   · ninguém pode → aplica o dano;
+ *   · alvo sem ficha, ou dano zero → fecha o cartão no dano rolado.
+ * Chamar de novo é seguro: cada desfecho tem a própria trava no banco.
+ */
+export async function avancarDanoAction(params: { campaignId: string; logId: string }): Promise<ResultadoPainel> {
+  const v = await exigirNarradorPainel(params.campaignId);
+  if (!v.ok) return { ok: false, erro: v.erro };
+  try {
+    const entrada = await lerEntrada(params.campaignId, params.logId);
+    const p = (entrada?.payload ?? {}) as Record<string, unknown>;
+    if (!entrada || entrada.type !== "attack_resolved" || p.danoDireto !== true) return { ok: false, erro: "Este ataque não está mais disponível." };
+    const workflowId = typeof p.workflowId === "string" ? p.workflowId : entrada.id;
+    const client = await getScopedTableClient();
+    const travar = async (step: string) => {
+      const { error } = await client.from(TABELA_PASSOS).insert({
+        campaign_id: params.campaignId, workflow_id: workflowId, step, log_id: entrada.id, applied_by: v.acesso.campaign.owner_id,
+      });
+      if (error && error.code !== "23505") throw new Error(error.message);
+      return !error;
+    };
+    const characterId = typeof p.atacanteCharacterId === "string" ? p.atacanteCharacterId : undefined;
+
+    const vez = await decisaoPendente(params.campaignId, entrada, v.acesso.campaign);
+    if (vez) {
+      if (await travar(`vez:${vez.papel === "atacante" ? "a" : "d"}:${entrada.id.replace(/-/g, "")}`)) {
+        await addLog({ campaignId: params.campaignId, characterId, type: "attack_damage_waiting", visibility: entrada.visibility,
+          payload: { workflowId, ataqueLogId: entrada.id, vez } });
+      }
+      return { ok: true };
+    }
+    if (typeof p.alvoCharacterId === "string" && Number(p.dano) > 0) {
+      const r = await aplicarDanoDoAtaqueAction(params);
+      if (r.ok) await lembrarQuemFeriu(params.campaignId, p);
+      return r.ok ? { ok: true } : { ok: false, erro: r.erro };
+    }
+    if (await travar("aplicar_dano")) {
+      const golpe = await criticoSemDano(params.campaignId, p);
+      await addLog({ campaignId: params.campaignId, characterId, type: "attack_damage_applied", visibility: entrada.visibility,
+        payload: { ...p, workflowId, ataqueLogId: entrada.id, danoAplicado: true, ...(golpe ? { critico: golpe.critico, ...(golpe.massivo ? { massivo: golpe.massivo } : {}) } : {}) } });
+      if (golpe) await concluirCritico(params.campaignId, p, golpe.critico, golpe.testes, entrada.visibility);
+      await depoisDoTiro(params.campaignId, p, Number(p.dano) || 0, entrada.visibility);
+      // Sem ficha, só a mesa sabe quantos PV a pessoa tinha.
+      await depoisDaHabilidade(params.campaignId, p, { dano: Number(p.dano) || 0, caiu: false });
+      if (Number(p.dano) > 0) await lembrarQuemFeriu(params.campaignId, p);
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Falha ao aplicar o dano.") };
+  }
+}
+
+const fraturaEm = (fratura: boolean, regiao: unknown): ReturnType<typeof ferimentosPossiveis> =>
+  (fratura && (regiao === "bracos" || regiao === "pernas") ? { parte: regiao === "bracos" ? "braco" : "perna", tipos: ["ferido"] } : null);
+
+/** Alvo sem ficha, ou golpe que a proteção segurou inteiro: o crítico vale do mesmo jeito. */
+async function criticoSemDano(campaignId: string, p: Record<string, unknown>): Promise<{ critico: Critico; testes: Conjuracao[]; massivo: ReturnType<typeof ferimentosPossiveis> } | null> {
+  const propriedades = propriedadesDoCritico(p), quem = (p.alvoOriginal as { tokenId?: string } | null | undefined)?.tokenId;
+  if (!propriedades.length || !quem) return null;
+  const slugs = condicoesDe(propriedades);
+  let causou: Omit<ReturnType<typeof causarNaFicha>, "character"> = { condicoes: [], fratura: false };
+  if (slugs.length) {
+    const naFicha = await mudarFichaDoToken(campaignId, quem, (c) => { const x = causarNaFicha(c, slugs, nomeDaCondicao, new Date().toISOString()); causou = x; return x.character; });
+    // Sem ficha, a condição fica no próprio token, sem nível.
+    if (!naFicha) for (const slug of slugs) causou.condicoes.push({ slug, antes: await condicao(campaignId, quem, slug, true) ? 0 : 1, depois: 1 });
+  }
+  const testes = await testesDoCritico(campaignId, p, propriedades, false);
+  return { critico: { propriedades, condicoes: causou.condicoes, testes: resumoDosTestes(testes) }, testes, massivo: fraturaEm(causou.fratura, p.regiao) };
+}
+
+/**
+ * Caça Persistente: o Sangrando que vier deste golpe é de quem golpeou. Só
+ * grava quando isso importa: quem atacou é Assassino, ou outro acabou de
+ * passar na frente de um.
+ */
+async function lembrarQuemFeriu(campaignId: string, p: Record<string, unknown>): Promise<void> {
+  const cena = typeof p.sceneId === "string" ? p.sceneId : null, por = typeof p.actorTokenId === "string" ? p.actorTokenId : null;
+  const quem = ((p.bloqueadoPor ?? p.alvoOriginal) as { tokenId?: string } | null | undefined)?.tokenId;
+  if (!cena || !por || !quem) return;
+  try {
+    const [atacante, trilha] = await Promise.all([typeof p.atacanteCharacterId === "string" ? getCharacter(p.atacanteCharacterId) : null, trilhaDaCena(cena)]);
+    const alvo = trilha?.participantes.find((x) => x.id === quem);
+    if (!alvo || (alvo.estado.ferido?.por === por && alvo.estado.ferido.rodada === trilha!.rodada)) return;
+    const assassino = atacante?.campaign_id === campaignId && progression(normalizeCharacter(atacante.payload))?.subclasse_id === "assassino";
+    if (assassino || alvo.estado.ferido) await gravar(cena, (e) => aplicarComando(e, { t: "ferir", id: quem, por }));
+  } catch { /* O dano já valeu; sem isto só falta a marca. */ }
+}
+
+/** Sem PD, a Blindagem se desfaz. */
+async function gastarBlindagem(cena: string, efeito: Efeito, pd: number): Promise<void> {
+  await gravarNaCena(cena, [], (e) => aplicarComando(e, pd > 0 ? { t: "porEfeito", efeito: { ...efeito, pd } } : { t: "tirarEfeito", efeitoId: efeito.id })).catch(() => null);
+}
+
+/** Devolve o que o dano tirou (PV, proteção, Ímpeto) ou aplica de novo. Só o narrador. */
+export async function desfazerDanoAction(params: { campaignId: string; workflowId: string; sentido: "desfazer" | "refazer" }): Promise<ResultadoPainel> {
+  const v = await exigirNarradorPainel(params.campaignId);
+  if (!v.ok) return { ok: false, erro: v.erro };
+  try {
+    const client = await getScopedTableClient();
+    const { data, error } = await client.from("table_logs").select()
+      .eq("campaign_id", params.campaignId).eq("payload->>workflowId", params.workflowId)
+      .in("type", ["attack_damage_applied", "attack_damage_snapshot", "attack_damage_undone"]).is("deleted_at", null)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    const logs = (data ?? []) as TableLogEntry[];
+    const aplicado = logs.find((l) => l.type === "attack_damage_applied");
+    const guardado = logs.find((l) => l.type === "attack_damage_snapshot" && l.visibility === "gm")?.payload as { alvoCharacterId?: string; mudancas?: MudancaFicha[]; blindagem?: { cena: string; efeito: Efeito; depois: number } } | undefined;
+    if (!aplicado || !guardado?.alvoCharacterId || !guardado.mudancas) return { ok: false, erro: "Este dano não pode ser desfeito." };
+    const desfeito = logs.find((l) => l.type === "attack_damage_undone")?.payload.desfeito === true;
+    if (desfeito === (params.sentido === "desfazer")) return { ok: true };
+
+    // O que veio depois do dano volta primeiro: os testes do sucesso crítico.
+    const doGolpe = aplicado.payload as Record<string, unknown>;
+    if (params.sentido === "desfazer") {
+      if (typeof doGolpe.sceneId === "string") await voltarDoTiro(params.campaignId, doGolpe.sceneId, params.workflowId, null);
+      await voltarTestesDoCritico(params.campaignId, doGolpe.critico);
+    }
+    const alvo = await getCharacter(guardado.alvoCharacterId);
+    if (!alvo || alvo.campaign_id !== params.campaignId) return { ok: false, erro: "O personagem alvo está indisponível nesta campanha." };
+    const { data: gravado, error: erroGravar } = await client.from("characters")
+      .update({ payload: reverterMudancas(alvo.payload, guardado.mudancas, params.sentido) })
+      .eq("id", alvo.id).eq("updated_at", alvo.updated_at).select("id");
+    if (erroGravar) throw new Error(erroGravar.message);
+    if (!gravado?.length) return { ok: false, erro: "A ficha do alvo mudou agora. Tente de novo." };
+    await voltarCondicoes(params.campaignId, doGolpe, params.sentido);
+    const b = guardado.blindagem;
+    if (b) await gastarBlindagem(b.cena, b.efeito, params.sentido === "desfazer" ? b.efeito.pd! : b.depois);
+    await addLog({
+      campaignId: params.campaignId, characterId: aplicado.character_id ?? undefined, type: "attack_damage_undone", visibility: aplicado.visibility,
+      payload: { workflowId: params.workflowId, desfeito: params.sentido === "desfazer" },
+    });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Falha ao desfazer o dano.") };
   }
 }
 

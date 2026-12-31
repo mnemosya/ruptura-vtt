@@ -4,7 +4,7 @@
  * Ver docs/product/PLANO_COMPENDIO_NOTION.md, Fase 2.
  */
 
-import { filhosDoBloco, localizarAncora, trechosDoBloco } from "@/lib/compendio/referencias";
+import { ancoraDoBloco, filhosDoBloco, localizarAncora, trechosDoBloco } from "@/lib/compendio/referencias";
 import { nomeDaCondicaoPorAlias, separarCustos } from "@/lib/compendio/semantica";
 import { ancoraDe } from "@/lib/compendio/converter";
 import type { BlocoCompendio, CapituloCompendio, CategoriaReferencia, CorrespondenciaCompendio, ReferenciaCompendio, TrechoCompendio } from "@/lib/compendio/tipos";
@@ -131,45 +131,58 @@ export function textoDe(trechos: TrechoCompendio[]): string {
   return trechos.map((t) => t.texto).join("");
 }
 
-/** Texto corrido de um capítulo, para a busca no conteúdo. */
-export function textoPlanoDosBlocos(blocos: BlocoCompendio[]): string {
-  const partes: string[] = [];
-  const andar = (lista: BlocoCompendio[]) => {
+export interface TrechoBuscaLivro {
+  texto: string;
+  ancora?: string;
+}
+
+export function trechosBuscaDosBlocos(blocos: BlocoCompendio[]): TrechoBuscaLivro[] {
+  const partes: TrechoBuscaLivro[] = [];
+  const incluir = (texto: string, ancora?: string) => {
+    if (texto) partes.push({ texto, ancora });
+  };
+  const andar = (lista: BlocoCompendio[], ancoraPai?: string) => {
     for (const b of lista) {
+      const ancora = ancoraDoBloco(b) ?? ancoraPai;
       switch (b.tipo) {
         case "titulo":
         case "paragrafo":
         case "citacao":
         case "destaque":
-          partes.push(textoDe(b.texto));
+          incluir(textoDe(b.texto), ancora);
           break;
         case "verbete":
-          partes.push(textoDe(b.titulo));
+          incluir(textoDe(b.titulo), ancora);
           break;
         case "lista":
           for (const i of b.itens) {
-            partes.push(textoDe(i.texto));
-            andar(i.filhos);
+            const ancoraItem = i.origem ?? ancora;
+            incluir(textoDe(i.texto), ancoraItem);
+            andar(i.filhos, ancoraItem);
           }
-          break;
+          continue;
         case "tabela":
-          for (const linha of b.linhas) partes.push(linha.map(textoDe).join(" · "));
+          b.linhas.forEach((linha, i) => incluir(linha.map(textoDe).join(" · "), b.origensLinhas?.[i] ?? ancora));
           break;
         case "imagem":
-          partes.push(textoDe(b.legenda));
+          incluir(textoDe(b.legenda), ancora);
           break;
       }
-      if (b.tipo !== "lista") andar(filhosDoBloco(b));
+      andar(filhosDoBloco(b), ancora);
     }
   };
   andar(blocos);
-  return partes.filter(Boolean).join("\n");
+  return partes;
+}
+
+export function textoPlanoDosBlocos(blocos: BlocoCompendio[]): string {
+  return trechosBuscaDosBlocos(blocos).map(({ texto }) => texto).join("\n");
 }
 
 export type ResultadoBusca =
   | { tipo: "capitulo"; capitulo: LinhaCapitulo }
   | { tipo: "verbete"; capitulo: LinhaCapitulo; titulo: string; ancora: string; contexto?: string }
-  | { tipo: "texto"; capitulo: LinhaCapitulo; trecho: string };
+  | { tipo: "texto"; capitulo: LinhaCapitulo; trecho: string; ancora?: string };
 
 const MAX_TEXTO_POR_CAPITULO = 3;
 const MAX_RESULTADOS_TEXTO = 30;
@@ -178,7 +191,7 @@ const MAX_RESULTADOS_TEXTO = 30;
  * Busca no livro: títulos de capítulo, verbetes e, se o texto corrido já
  * foi carregado, o conteúdo. Ordem: capítulos, verbetes, trechos.
  */
-export function buscarNoLivro(linhas: LinhaCapitulo[], consulta: string, textos?: Map<string, string>): ResultadoBusca[] {
+export function buscarNoLivro(linhas: LinhaCapitulo[], consulta: string, textos?: Map<string, TrechoBuscaLivro[]>): ResultadoBusca[] {
   const q = normalizar(consulta);
   if (q.length < 2) return [];
   const ordenadas = [...linhas].sort((a, b) => a.ordem - b.ordem);
@@ -200,15 +213,18 @@ export function buscarNoLivro(linhas: LinhaCapitulo[], consulta: string, textos?
   const trechos: ResultadoBusca[] = [];
   if (textos) {
     for (const capitulo of ordenadas) {
-      const texto = textos.get(capitulo.pageId);
-      if (!texto) continue;
+      const partes = textos.get(capitulo.pageId);
+      if (!partes) continue;
       let achados = 0;
-      for (const linha of texto.split("\n")) {
+      for (const { texto, ancora } of partes) {
         if (achados >= MAX_TEXTO_POR_CAPITULO || trechos.length >= MAX_RESULTADOS_TEXTO) break;
-        const pos = normalizar(linha).indexOf(q);
-        if (pos < 0) continue;
-        trechos.push({ tipo: "texto", capitulo, trecho: recortar(linha, pos, q.length) });
-        achados++;
+        for (const linha of texto.split("\n")) {
+          if (achados >= MAX_TEXTO_POR_CAPITULO || trechos.length >= MAX_RESULTADOS_TEXTO) break;
+          const pos = normalizar(linha).indexOf(q);
+          if (pos < 0) continue;
+          trechos.push({ tipo: "texto", capitulo, trecho: recortar(linha, pos, q.length), ancora });
+          achados++;
+        }
       }
     }
   }

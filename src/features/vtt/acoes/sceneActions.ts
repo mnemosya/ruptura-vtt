@@ -25,12 +25,11 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
 import { listCharactersForNarratorCampaign } from "@/lib/character/storage";
 import { addLog } from "@/lib/table/storage";
-import { renovarRecursosDaRodadaVtt } from "@/lib/table/renovarRodadaVtt";
+import { setSelectedTokenHudVisibility } from "@/lib/vtt/hudStorage";
+import { lerVisibilidade, type MarcaVisibilidade } from "@/lib/vtt/visibilidade";
 import { diffTrilha, paraComparavel, payloadDoEvento } from "../painel/feed/eventosCombate";
+import { abrirCena, abrirMinhaCena, type CenaAberta } from "./cargaCena";
 import {
-  carregarCenaAtiva,
-  carregarCena,
-  carregarCenaApresentada,
   lerPalco,
   listarCenas,
   criarCena,
@@ -55,8 +54,6 @@ import {
   moverCenaParaPasta,
   carregarObjetosDaCena,
   carregarTrilha,
-  iniciarTrilha,
-  atualizarTrilha,
   encerrarTrilha,
   criarObjeto,
   removerObjeto,
@@ -68,17 +65,19 @@ import {
   criarMedicao,
   apagarMedicao,
   limparMedicoesDaCena,
+  lerTokensDaCena,
   moverToken,
   moverTokens,
   pintarTerrenoLote,
   apontarToken,
   rotacionarToken,
   definirFlagsToken,
+  definirVisibilidadeTokens,
   criarToken,
   atualizarToken,
   editarToken,
   redimensionarToken,
-  duplicarToken,
+  ligarRetrato,
   removerToken,
   enviarPing,
   criarArea,
@@ -93,7 +92,6 @@ import {
   type PresetObjeto,
   type GrauCoberturaObjeto,
   type CategoriaObjeto,
-  type EstadoCena,
   type CartaoCena,
   type Palco,
   type ModoDuplicacao,
@@ -105,7 +103,6 @@ import {
   type TipoMarca,
   type TipoTerreno,
   type TokenVtt,
-  lerTrilhaDaMesa,
   definirCamadasDaCena,
   definirConfigDaCena,
   type CenaVtt,
@@ -127,11 +124,11 @@ const ALTURA_CENA_PADRAO = 20;
  * Idempotente: se já existe cena ativa pra campanha, só devolve o
  * estado dela — nunca resemeia por cima de progresso real.
  */
-export async function garantirCenaSemente(campaignId: string): Promise<ResultadoAcao<EstadoCena>> {
+export async function garantirCenaSemente(campaignId: string): Promise<ResultadoAcao<CenaAberta>> {
   const v = await exigirAcesso(campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
 
-  const existente = await carregarCenaAtiva(campaignId).catch(() => null);
+  const existente = await abrirMinhaCena(campaignId).catch(() => null);
   if (existente) return { ok: true, dados: existente };
 
   // RPC `SECURITY DEFINER` (migration 0068), não `INSERT` direto: a
@@ -154,7 +151,7 @@ export async function garantirCenaSemente(campaignId: string): Promise<Resultado
     .single();
   if (erroCena || !cena) return { ok: false, erro: erroCena?.message ?? "Falha ao criar a cena inicial." };
 
-  const final = await carregarCenaAtiva(campaignId);
+  const final = await abrirMinhaCena(campaignId);
   if (!final) return { ok: false, erro: "Cena criada mas não foi possível relê-la." };
   return { ok: true, dados: final };
 }
@@ -186,14 +183,26 @@ async function exigirAcesso(campaignId: string) {
   return { acesso };
 }
 
-export async function lerCenaAtiva(campaignId: string): Promise<ResultadoAcao<EstadoCena | null>> {
+export async function lerCenaAtiva(campaignId: string): Promise<ResultadoAcao<CenaAberta | null>> {
   const v = await exigirAcesso(campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
   try {
-    const estado = await carregarCenaAtiva(campaignId);
+    const estado = await abrirMinhaCena(campaignId);
     return { ok: true, dados: estado };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao carregar a cena." };
+  }
+}
+
+/**
+ * A releitura que cada aviso de token pede. Continua sendo action, e não rota:
+ * a fila do Next é o que garante que ela veja a escrita feita antes dela aqui.
+ */
+export async function lerTokensDaCenaAction(sceneId: string): Promise<ResultadoAcao<{ tokens: TokenVtt[] }>> {
+  try {
+    return { ok: true, dados: { tokens: await lerTokensDaCena(sceneId) } };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "Falha ao ler os tokens." };
   }
 }
 
@@ -228,11 +237,11 @@ export async function listarCenasAction(
 export async function lerCenaAction(params: {
   campaignId: string;
   sceneId: string;
-}): Promise<ResultadoAcao<EstadoCena | null>> {
+}): Promise<ResultadoAcao<CenaAberta | null>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
   try {
-    return { ok: true, dados: await carregarCena(params.sceneId) };
+    return { ok: true, dados: await abrirCena(params.campaignId, params.sceneId) };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao carregar a cena." };
   }
@@ -257,11 +266,11 @@ export async function lerPalcoAction(campaignId: string): Promise<ResultadoAcao<
 }
 
 /** A cena em que a MESA está. Ponto de entrada de quem não escolhe cena. */
-export async function lerCenaApresentadaAction(campaignId: string): Promise<ResultadoAcao<EstadoCena | null>> {
+export async function lerCenaApresentadaAction(campaignId: string): Promise<ResultadoAcao<CenaAberta | null>> {
   const v = await exigirAcesso(campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
   try {
-    return { ok: true, dados: await carregarCenaApresentada(campaignId) };
+    return { ok: true, dados: await abrirMinhaCena(campaignId) };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao carregar a cena." };
   }
@@ -717,7 +726,9 @@ export async function moverTokenAction(params: {
   revisionEsperada: number;
   /** Onde dentro da célula final o token pousa — só desenho, e só com a grade escondida. */
   offset?: { q: number; r: number };
-}): Promise<ResultadoAcao<{ revision: number }>> {
+  /** Para onde o token fica olhando ao chegar. */
+  direcao?: number;
+}): Promise<ResultadoAcao<{ revision: number; direcao?: number }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
 
@@ -726,19 +737,26 @@ export async function moverTokenAction(params: {
     revisionEsperada: params.revisionEsperada, offset: params.offset,
   });
   if (!r.ok) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { revision: r.revision! } };
+  // O movimento já valeu: se o giro for recusado, o token só não vira.
+  const giro = params.direcao === undefined ? null : await apontarToken({ tokenId: params.tokenId, direcao: params.direcao, revisionEsperada: r.revision! });
+  return { ok: true, dados: giro?.ok ? { revision: giro.revision!, direcao: giro.token!.direcao } : { revision: r.revision! } };
 }
 
 export async function moverTokensAction(params: {
   campaignId: string;
-  movimentos: { tokenId: string; rota: { q: number; r: number }[]; revisionEsperada: number }[];
-}): Promise<ResultadoAcao<{ revisoes: { id: string; revision: number }[] }>> {
+  movimentos: { tokenId: string; rota: { q: number; r: number }[]; revisionEsperada: number; offset?: { q: number; r: number }; direcao?: number }[];
+}): Promise<ResultadoAcao<{ revisoes: { id: string; revision: number; direcao?: number }[] }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
 
   const r = await moverTokens({ movimentos: params.movimentos });
   if (!r.ok) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { revisoes: r.revisoes! } };
+  const viram = new Map(params.movimentos.flatMap((m) => (m.direcao === undefined ? [] : [[m.tokenId, m.direcao] as const])));
+  const revisoes = await Promise.all(r.revisoes!.map(async (x) => {
+    const giro = viram.has(x.id) ? await apontarToken({ tokenId: x.id, direcao: viram.get(x.id)!, revisionEsperada: x.revision }) : null;
+    return giro?.ok ? { id: x.id, revision: giro.revision!, direcao: giro.token!.direcao } : x;
+  }));
+  return { ok: true, dados: { revisoes } };
 }
 
 /** VIRAR o token — só o olhar, sem colisão (0135). */
@@ -747,13 +765,13 @@ export async function apontarTokenAction(params: {
   tokenId: string;
   direcao: number;
   revisionEsperada: number;
-}): Promise<ResultadoAcao<{ revision: number }>> {
+}): Promise<ResultadoAcao<{ revision: number; direcao: number }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
 
   const r = await apontarToken({ tokenId: params.tokenId, direcao: params.direcao, revisionEsperada: params.revisionEsperada });
   if (!r.ok) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { revision: r.revision! } };
+  return { ok: true, dados: { revision: r.revision!, direcao: r.token!.direcao } };
 }
 
 export async function rotacionarTokenAction(params: {
@@ -902,7 +920,7 @@ export async function obterControleAction(campaignId: string): Promise<Resultado
  * cara do personagem: sem o campo, o token só ganhava rosto depois de
  * criado, e escolher a célula era feito olhando uma sigla.
  */
-export async function listarPersonagensAction(campaignId: string): Promise<ResultadoAcao<{ id: string; nome: string; avatarImageId: string | null }[]>> {
+export async function listarPersonagensAction(campaignId: string): Promise<ResultadoAcao<{ id: string; nome: string; avatarImageId: string | null; pn: boolean }[]>> {
   const v = await exigirAcesso(campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
   if (v.acesso!.role !== "narrator") return { ok: false, erro: "Só o narrador vincula personagens a tokens." };
@@ -912,14 +930,18 @@ export async function listarPersonagensAction(campaignId: string): Promise<Resul
       ok: true,
       dados: personagens
         .filter((p) => !p.archived_at)
-        .map((p) => ({ id: p.id, nome: p.name, avatarImageId: p.avatar_image_id ?? null })),
+        .map((p) => ({ id: p.id, nome: p.name, avatarImageId: p.avatar_image_id ?? null, pn: p.payload?.metadados?.tipo_personagem === "pn" })),
     };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao listar personagens." };
   }
 }
 
+/** Onde o token fica de verdade na cena sem grade, e a rota que o banco exige para chegar lá. */
+export interface PousoExato { rota: { q: number; r: number }[]; offset: { q: number; r: number } }
+
 export interface CriarTokenParams {
+  pouso?: PousoExato;
   campaignId: string;
   sceneId: string;
   nome: string;
@@ -945,6 +967,17 @@ export interface CriarTokenParams {
   condicoes: string[];
 }
 
+/**
+ * Cena sem grade: o token nasce na célula (é o que `create_vtt_token`
+ * aceita) e vai na mesma ação para o ponto escolhido. Se o ajuste for
+ * recusado o token fica no centro da célula, e é isso que volta.
+ */
+async function noPontoExato(token: TokenVtt, pouso: PousoExato | undefined): Promise<TokenVtt> {
+  if (!pouso) return token;
+  const m = await moverToken({ tokenId: token.id, rota: pouso.rota, offset: pouso.offset, revisionEsperada: token.revision });
+  return m.ok ? { ...token, offsetQ: pouso.offset.q, offsetR: pouso.offset.r, revision: m.revision! } : token;
+}
+
 export async function criarTokenAction(params: CriarTokenParams): Promise<ResultadoAcao<{ token: TokenVtt }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
@@ -958,7 +991,7 @@ export async function criarTokenAction(params: CriarTokenParams): Promise<Result
 
   const r = await criarToken(params);
   if (!r.ok || !r.token) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { token: r.token } };
+  return { ok: true, dados: { token: await noPontoExato(r.token, params.pouso) } };
 }
 
 export interface AtualizarTokenParams {
@@ -1038,19 +1071,44 @@ export async function redimensionarTokenAction(params: {
   return { ok: true, dados: { token: r.token } };
 }
 
-export async function duplicarTokenAction(params: {
-  campaignId: string;
-  tokenId: string;
-  q: number;
-  r: number;
-}): Promise<ResultadoAcao<{ token: TokenVtt }>> {
-  const v = await exigirAcesso(params.campaignId);
-  if (v.erro) return { ok: false, erro: v.erro };
-  if (v.acesso!.role !== "narrator") return { ok: false, erro: "Só o narrador duplica tokens." };
+export interface TokenParaColar extends Omit<CriarTokenParams, "campaignId" | "sceneId"> {
+  /** `direcao` só tem os seis lados; esta é para onde ele olha de verdade. */
+  olhar: number;
+  retratoImageId: string | null;
+  visibilidade: MarcaVisibilidade[] | null;
+  pvPublico: boolean;
+}
+const MAX_COLADOS = 60;
 
-  const r = await duplicarToken(params);
-  if (!r.ok || !r.token) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { token: r.token } };
+/**
+ * Põe cópias de tokens com tudo que os originais tinham. Uma ida só, seja um
+ * ou um grupo. `tokens` volta na ordem pedida, `null` em quem não entrou.
+ */
+export async function colarTokensAction(params: { campaignId: string; sceneId: string; tokens: TokenParaColar[] }): Promise<ResultadoAcao<{ tokens: (TokenVtt | null)[]; recusas: string[] }>> {
+  const { campaignId, sceneId } = params;
+  const v = await exigirAcesso(campaignId);
+  if (v.erro) return { ok: false, erro: v.erro };
+  if (v.acesso!.role !== "narrator") return { ok: false, erro: "Só o narrador cola tokens." };
+  if (!Array.isArray(params.tokens) || !params.tokens.length || params.tokens.length > MAX_COLADOS) return { ok: false, erro: `Cole de 1 a ${MAX_COLADOS} tokens por vez.` };
+
+  const recusas: string[] = [];
+  const feitos = await Promise.all(params.tokens.map(async (p): Promise<TokenVtt | null> => {
+    const r = await criarToken({ ...p, campaignId, sceneId });
+    if (!r.ok || !r.token) { recusas.push(`${p.nome}: ${r.erro ?? "criação recusada pelo servidor."}`); return null; }
+    let t = await noPontoExato(r.token, p.pouso);
+    const falta = async (o_que: string, f: () => Promise<TokenVtt>) => { try { t = await f(); } catch { recusas.push(`${p.nome} foi colado sem ${o_que}.`); } };
+    const { retratoImageId } = p;
+    if (retratoImageId) await falta("o retrato", async () => ({ ...t, ...(await ligarRetrato(t.id, retratoImageId, t.revision)) }));
+    if (Math.abs(p.olhar - t.direcao) > 0.001) await falta("a direção", async () => { const a = await apontarToken({ tokenId: t.id, direcao: p.olhar, revisionEsperada: t.revision }); if (!a.ok) throw new Error(a.erro); return { ...t, direcao: p.olhar, revision: a.revision! }; });
+    if (p.pvPublico) await falta("o PV à vista", async () => { await setSelectedTokenHudVisibility({ tokenId: t.id, resource: "pv", public: true }); return { ...t, pvPublico: true }; });
+    return t;
+  }));
+  const marcas = Object.fromEntries(feitos.flatMap((t, i) => { const m = lerVisibilidade(params.tokens[i].visibilidade); return t && m ? [[t.id, m]] : []; }));
+  if (Object.keys(marcas).length) { const r = await definirVisibilidadeTokens(sceneId, marcas); if (!r.ok) recusas.push(r.erro); }
+
+  // Relidos no fim: a revisão e o retrato que valem são os do banco.
+  const lidos = new Map((await lerTokensDaCena(sceneId).catch(() => [])).map((t) => [t.id, t]));
+  return { ok: true, dados: { tokens: feitos.map((t) => t && (lidos.get(t.id) ?? t)), recusas } };
 }
 
 export async function removerTokenAction(params: { campaignId: string; tokenId: string }): Promise<ResultadoAcao> {
@@ -1091,6 +1149,21 @@ export async function definirFlagsTokenAction(params: {
   const r = await definirFlagsToken({ tokenId: params.tokenId, bloqueado: params.bloqueado, visivel: params.visivel });
   if (!r.ok) return { ok: false, erro: r.erro };
   return { ok: true, dados: { revision: r.revision! } };
+}
+
+/** Marca a visibilidade de um ou vários tokens de uma vez (só o narrador). Recebe o conjunto final de cada um. */
+export async function definirVisibilidadeTokensAction(params: {
+  campaignId: string;
+  sceneId: string;
+  marcas: Record<string, MarcaVisibilidade[]>;
+}): Promise<ResultadoAcao<null>> {
+  const v = await exigirAcesso(params.campaignId);
+  if (v.erro) return { ok: false, erro: v.erro };
+  if (v.acesso!.role !== "narrator") return { ok: false, erro: "Só o narrador marca a visibilidade." };
+  const marcas = Object.fromEntries(Object.entries(params.marcas).map(([id, m]) => [id, lerVisibilidade(m) ?? []]));
+  if (!Object.keys(marcas).length) return { ok: false, erro: "Nenhum token escolhido." };
+  const r = await definirVisibilidadeTokens(params.sceneId, marcas);
+  return r.ok ? { ok: true, dados: null } : r;
 }
 
 /**
@@ -1175,45 +1248,8 @@ export async function removerAreaAction(params: { campaignId: string; areaId: st
 }
 
 // ─────────────────────────────────────────────────────────────────
-// Rodadas (trilha de turnos) — migration 0088
-//
-// Estas quatro actions transportam o estado sem interpretá-lo: o
-// `estado` é `unknown` de ponta a ponta, validado por
-// `_turnos/serializacao.ts` no cliente e autorizado pelas RPCs no
-// servidor. Nenhuma regra de combate atravessa esta fronteira.
+// Combate — ler e encerrar. As jogadas gravam em `combateActions.ts`.
 // ─────────────────────────────────────────────────────────────────
-
-/**
- * A trilha da mesa para quem está FORA do VTT.
- *
- * O dock da casca vive em toda rota da campanha e não tem cena, nem
- * tokens, nem `sceneId` — só o `campaignId`. Esta ação resolve a cena
- * ativa, devolve a trilha e, junto, quais tokens do elenco são DESTA
- * pessoa (`pode_controlar`, decidido pelo servidor na projeção). É o
- * que permite o dock dizer "sua vez" sem reimplementar autorização no
- * cliente.
- *
- * Uma ação só porque as três coisas são inúteis separadas: trilha sem
- * cena não abre, e trilha sem controle não sabe de quem é a vez.
- */
-export async function lerTrilhaDaMesaAction(campaignId: string): Promise<
-  ResultadoAcao<{
-    sceneId: string;
-    estado: unknown;
-    revision: number;
-    tokensQueControlo: string[];
-    personagemDoToken: Record<string, string>;
-  } | null>
-> {
-  const v = await exigirAcesso(campaignId);
-  if (v.erro) return { ok: false, erro: v.erro };
-  try {
-    const dados = await lerTrilhaDaMesa(campaignId);
-    return { ok: true, dados };
-  } catch (e) {
-    return { ok: false, erro: e instanceof Error ? e.message : "Falha ao ler as rodadas." };
-  }
-}
 
 export async function lerTrilhaAction(
   campaignId: string,
@@ -1247,110 +1283,6 @@ async function registrarEventosDaTrilha(campaignId: string, antes: unknown, depo
     for (const evento of eventos) {
       await addLog({ campaignId, type: "combate_vtt", visibility: "public", payload: payloadDoEvento(evento) });
     }
-  } catch {
-    // Ver a nota acima.
-  }
-}
-
-export async function iniciarTrilhaAction(params: {
-  campaignId: string;
-  sceneId: string;
-  estado: unknown;
-}): Promise<ResultadoAcao<TrilhaPersistida | null>> {
-  const v = await exigirAcesso(params.campaignId);
-  if (v.erro) return { ok: false, erro: v.erro };
-  const anterior = await carregarTrilha(params.sceneId).catch(() => null);
-  const r = await iniciarTrilha({ sceneId: params.sceneId, estado: params.estado });
-  if (r.ok) {
-    await registrarEventosDaTrilha(params.campaignId, anterior?.estado ?? null, params.estado);
-    // A primeira rodada do combate começa com PA e Reações cheios na ficha.
-    await renovarFichasDaTrilha(params.campaignId, params.sceneId, params.estado);
-  }
-  return r.ok ? { ok: true, dados: r.trilha ?? null } : { ok: false, erro: r.erro };
-}
-
-export async function atualizarTrilhaAction(params: {
-  campaignId: string;
-  sceneId: string;
-  estado: unknown;
-  revisionEsperada: number;
-}): Promise<ResultadoAcao<TrilhaPersistida | null>> {
-  const v = await exigirAcesso(params.campaignId);
-  if (v.erro) return { ok: false, erro: v.erro };
-  // Lê o estado ANTERIOR antes de gravar — é a única forma de saber o
-  // que MUDOU e emitir evento semântico em vez de despejar a trilha.
-  const anterior = await carregarTrilha(params.sceneId).catch(() => null);
-  // CONDUZIR a rodada (trocar de janela, avançar de rodada) é do
-  // narrador. O jogador grava a trilha também — agir e declarar pelos
-  // próprios personagens são escritas dele —, então a recusa não pode
-  // ser "jogador não escreve": é "jogador não mexe no relógio".
-  if (v.acesso?.role !== "narrator" && anterior?.estado) {
-    const antes = anterior.estado as { rodada?: unknown; janela?: unknown };
-    const depois = (params.estado ?? {}) as { rodada?: unknown; janela?: unknown };
-    if (antes.rodada !== depois.rodada || antes.janela !== depois.janela) {
-      return { ok: false, erro: "Só o narrador pode avançar a janela ou a rodada." };
-    }
-    // ATIVAÇÃO: abrir (Agir) ou fechar (Concluir/Passar/Cancelar) o turno
-    // de alguém só vale pra token de personagem que ele EDITA. Sem isto,
-    // o jogador cancelava o Agir de qualquer um — inclusive do narrador.
-    const agindoAntes = (anterior.estado as { agindoId?: string | null }).agindoId ?? null;
-    const agindoDepois = (params.estado as { agindoId?: string | null } | null)?.agindoId ?? null;
-    if (agindoAntes !== agindoDepois) {
-      const tocados = [agindoAntes, agindoDepois].filter((id): id is string => !!id);
-      const meus = await tokensQueControlo(params.campaignId, params.sceneId);
-      if (tocados.some((id) => !meus.has(id))) {
-        return { ok: false, erro: "Você só pode agir pelos personagens que controla." };
-      }
-    }
-  }
-  const r = await atualizarTrilha({
-    sceneId: params.sceneId, estado: params.estado, revisionEsperada: params.revisionEsperada,
-  });
-  if (r.ok) {
-    await registrarEventosDaTrilha(params.campaignId, anterior?.estado ?? null, params.estado);
-    // Marcações com prazo vencem AQUI, no servidor, junto da transição
-    // que as vence — assim somem no mesmo instante pra mesa inteira.
-    // Best-effort: a trilha já foi persistida, e falhar a limpeza não
-    // pode desfazer o avanço da rodada.
-    const rodada = rodadaDaTrilha(params.estado);
-    if (rodada !== null && rodada !== rodadaDaTrilha(anterior?.estado ?? null)) {
-      await expirarMarcasDaCena({ sceneId: params.sceneId, rodadaAtual: rodada, combateEncerrado: false }).catch(() => 0);
-    }
-    // Rodada nova: o PA da ficha renova junto. Só pra frente — voltar
-    // a rodada (correção do narrador) não devolve PA a ninguém.
-    const rodadaAnterior = rodadaDaTrilha(anterior?.estado ?? null);
-    if (rodada !== null && rodadaAnterior !== null && rodada > rodadaAnterior) {
-      await renovarFichasDaTrilha(params.campaignId, params.sceneId, params.estado);
-    }
-  }
-  return r.ok ? { ok: true, dados: r.trilha ?? null } : { ok: false, erro: r.erro };
-}
-
-/** Ids dos tokens da cena ligados a personagens que a conta logada EDITA (o id do participante da trilha é o do token). */
-async function tokensQueControlo(campaignId: string, sceneId: string): Promise<Set<string>> {
-  const personagens = await fetchControlledCharacterIdsStrict(campaignId);
-  if (personagens.length === 0) return new Set();
-  const client = await getScopedTableClient();
-  const { data } = await client.from("vtt_tokens").select("id").eq("scene_id", sceneId).in("character_id", personagens);
-  return new Set(((data as { id: string }[] | null) ?? []).map((t) => t.id));
-}
-
-/**
- * Renova PA/Reações nas fichas dos personagens da trilha (os ids dos
- * participantes são ids de token). Best-effort: a trilha já foi gravada.
- */
-async function renovarFichasDaTrilha(campaignId: string, sceneId: string, estado: unknown): Promise<void> {
-  try {
-    const rodada = rodadaDaTrilha(estado);
-    const participantes = (estado as { participantes?: { id?: unknown }[] } | null)?.participantes ?? [];
-    const tokenIds = participantes.map((p) => p.id).filter((id): id is string => typeof id === "string");
-    if (rodada === null || tokenIds.length === 0) return;
-    const client = await getScopedTableClient();
-    const { data } = await client.from("vtt_tokens").select("character_id").eq("scene_id", sceneId).in("id", tokenIds);
-    const characterIds = ((data as { character_id: string | null }[] | null) ?? [])
-      .map((t) => t.character_id)
-      .filter((id): id is string => !!id);
-    await renovarRecursosDaRodadaVtt({ campaignId, characterIds, rodada });
   } catch {
     // Ver a nota acima.
   }

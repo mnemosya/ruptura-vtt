@@ -446,7 +446,7 @@ export function Composer({
       {erro && (
         <p className="rv-pn-estado rv-pn-estado--erro" role="alert" style={{ margin: 0 }} data-testid="painel-composer-erro">
           <span className="rv-pn-estado-texto">{erro}</span>
-          <button type="button" className="rv-pn-retry" onClick={onEnviar}>
+          <button type="button" className="botao botao--neutro botao--ghost botao--p rv-pn-retry" onClick={onEnviar}>
             Tentar de novo
           </button>
         </p>

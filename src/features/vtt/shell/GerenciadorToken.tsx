@@ -40,14 +40,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Eye, ImageUp, Lock, X } from "lucide-react";
 import { type Hex, TAMANHOS, type TamanhoCriatura, hexParaPixel, hexPath } from "@/lib/vtt/hex";
-import { type CondicaoSlug, CONDICOES } from "../dados/cenaDemo";
+import { type CondicaoSlug, CONDICOES, CONDICOES_A_MAO } from "../dados/cenaDemo";
 import { type MapaTerreno, dentroDoMapa, pegadaBloqueada } from "../dominio/movimento";
 import { pegadaEfetiva, projetarPegada, pegadasSobrepoem } from "../dominio/pegada";
 import { type LadoToken, type VertenteToken } from "../dominio/tokenApresentacao";
 import { GAP_LATERAL } from "../ferramentas/janelasPreferencias";
-import { prepararRecorteQuadrado, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
+import { prepararRetrato, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
 import { EnvioImagem } from "@/features/ficha/console/EnvioImagem";
 import { ehEnter } from "@/components/ui/teclado";
+import { centroDoMapa } from "../ferramentas/janelasPreferencias";
 
 export interface ValoresFormularioToken {
   nome: string;
@@ -143,7 +144,7 @@ function PegadaMini({ tamanho }: { tamanho: TamanhoCriatura }) {
   );
 }
 
-const CONDICOES_LISTA = Object.keys(CONDICOES) as CondicaoSlug[];
+const CONDICOES_LISTA = CONDICOES_A_MAO;
 /**
  * Responde SÓ "a pegada muda de FORMA ao girar" (grande/colossal — as
  * outras três são simétricas: 1 célula ou anel completo, rotacionar não
@@ -272,6 +273,7 @@ function limitarPosicaoJanela(
  */
 function usePosicaoJanelaFlutuante(aberto: boolean) {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const arrastouRef = useRef(false);
   const painelRef = useRef<HTMLDivElement>(null);
 
   // Posição inicial: colada na barra de ferramentas, MESMA folga
@@ -295,17 +297,11 @@ function usePosicaoJanelaFlutuante(aberto: boolean) {
   // montada (resize, ou o próprio conteúdo crescendo).
   useEffect(() => {
     if (!aberto || pos) return;
-    // CENTRO DA TELA. Esta janela não é uma ferramenta de gesto (as
-    // outras nascem coladas na barra porque a mão fica no mapa): é um
-    // formulário longo que se preenche do começo ao fim, e o lugar
-    // dele é o meio. Encostada na barra ela ficava alta demais, com o
-    // rodapé (Continuar/Cancelar) caindo fora da vista.
-    const largura = Math.min(LARGURA_JANELA_PADRAO, window.innerWidth - 32);
-    const altura = Math.min(window.innerHeight - 32, 680);
-    setPos({
-      x: Math.max(GAP_LATERAL, Math.round((window.innerWidth - largura) / 2)),
-      y: Math.max(GAP_LATERAL, Math.round((window.innerHeight - altura) / 2)),
-    });
+    // No MEIO DO MAPA: é um formulário longo que se preenche do começo
+    // ao fim. A altura aqui é estimada; o observer abaixo recentraliza
+    // com a real enquanto ninguém arrastar a janela.
+    arrastouRef.current = false;
+    setPos(centroDoMapa(Math.min(LARGURA_JANELA_PADRAO, window.innerWidth - 32), Math.min(window.innerHeight - 32, 680)));
   }, [aberto, pos]);
 
   // Fechou — libera a posição, pra próxima abertura recalcular do zero.
@@ -320,7 +316,7 @@ function usePosicaoJanelaFlutuante(aberto: boolean) {
       const el = painelRef.current;
       setPos((atual) => {
         if (!atual || !el) return atual;
-        return limitarPosicaoJanela(atual, { w: el.offsetWidth, h: el.offsetHeight }, { w: window.innerWidth, h: window.innerHeight });
+        return limitarPosicaoJanela(arrastouRef.current ? atual : centroDoMapa(el.offsetWidth, el.offsetHeight), { w: el.offsetWidth, h: el.offsetHeight }, { w: window.innerWidth, h: window.innerHeight });
       });
     }
     window.addEventListener("resize", aoRedimensionar);
@@ -344,7 +340,7 @@ function usePosicaoJanelaFlutuante(aberto: boolean) {
     const obs = new ResizeObserver(() => {
       setPos((atual) => {
         if (!atual) return atual;
-        return limitarPosicaoJanela(atual, { w: el.offsetWidth, h: el.offsetHeight }, { w: window.innerWidth, h: window.innerHeight });
+        return limitarPosicaoJanela(arrastouRef.current ? atual : centroDoMapa(el.offsetWidth, el.offsetHeight), { w: el.offsetWidth, h: el.offsetHeight }, { w: window.innerWidth, h: window.innerHeight });
       });
     });
     obs.observe(el);
@@ -373,6 +369,7 @@ function usePosicaoJanelaFlutuante(aberto: boolean) {
     const offsetY = e.clientY - pos.y;
 
     function mover(ev: PointerEvent) {
+      arrastouRef.current = true;
       const tamanho = { w: el!.offsetWidth, h: el!.offsetHeight };
       setPos(limitarPosicaoJanela({ x: ev.clientX - offsetX, y: ev.clientY - offsetY }, tamanho, { w: window.innerWidth, h: window.innerHeight }));
     }
@@ -395,7 +392,7 @@ function usePosicaoJanelaFlutuante(aberto: boolean) {
 
 export function GerenciadorToken({
   aberto, modo, valoresIniciais, personagens, largura, altura, terrenoReal, ocupadosPorOutros,
-  onConfirmarEdicao, onContinuarParaPosicionar, onFechar, onCriarFicha,
+  retratoAtual = null, onConfirmarEdicao, onContinuarParaPosicionar, onFechar, onCriarFicha,
 }: {
   aberto: boolean;
   modo: "criar" | "editar";
@@ -406,6 +403,8 @@ export function GerenciadorToken({
   terrenoReal: MapaTerreno;
   /** Células (hexKey) ocupadas por OUTROS tokens — nunca inclui o próprio, no modo editar. Só usado pela revalidação de redimensionar (modo editar). */
   ocupadosPorOutros: ReadonlySet<string>;
+  /** Retrato que o token já mostra quando vem de arquivo ou da ficha — só para exibir, nunca gravado como endereço. */
+  retratoAtual?: string | null;
   /** Só chamado no modo EDITAR — mesma RPC de sempre, sem posição/orientação envolvidas. */
   onConfirmarEdicao: (valores: ValoresFormularioToken) => Promise<{ ok: boolean; erro?: string }>;
   /** Só chamado no modo CRIAR — NUNCA toca a rede; só entrega o rascunho validado pra `VttClient.tsx` iniciar o posicionamento. */
@@ -451,7 +450,7 @@ export function GerenciadorToken({
       // "Mais opções" começa aberta em edição só se algum campo dela já estiver preenchido — economiza um clique sem esconder dado existente.
       setMaisOpcoesAberto(
         modo === "editar" && (
-          valoresIniciais.vertente !== "nenhuma" || !!valoresIniciais.retratoUrl
+          valoresIniciais.vertente !== "nenhuma" || !!valoresIniciais.retratoUrl || !!retratoAtual
           || valoresIniciais.pvAtual !== null || valoresIniciais.pvMax !== null || valoresIniciais.condicoes.length > 0
         ),
       );
@@ -561,7 +560,7 @@ export function GerenciadorToken({
     setPreparandoArquivo(true);
     setErroArquivo(null);
     try {
-      const preparada = await prepararRecorteQuadrado(arquivo, origem);
+      const preparada = await prepararRetrato(arquivo, origem);
       setValores((v) => {
         if (v.retratoArquivo) URL.revokeObjectURL(v.retratoArquivo.previewUrl);
         // Arquivo e endereço são exclusivos — escolher um limpa o outro.
@@ -683,7 +682,7 @@ export function GerenciadorToken({
         arquivoInicial={envioRetrato.arquivo}
         erro={erroArquivo}
         enviando={preparandoArquivo}
-        aviso="A imagem sobe quando o token for criado."
+        aviso={modo === "criar" ? "A imagem sobe quando o token for criado." : "A imagem sobe quando você salvar o token."}
         rotuloUsar="USAR NO TOKEN"
         onUsar={(arquivo, recorte) => recorte ? prepararArquivo(arquivo, recorte) : false}
         onRemover={() => { setValores((v) => { if (v.retratoArquivo) URL.revokeObjectURL(v.retratoArquivo.previewUrl); return { ...v, retratoArquivo: null }; }); return true; }}
@@ -733,7 +732,10 @@ export function GerenciadorToken({
               : valores.retratoUrl && validacaoImagem.ok && !imagemFalhou
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={valores.retratoUrl} alt="" onError={() => setImagemFalhou(true)} />
-                : null}
+                : !valores.retratoUrl && retratoAtual
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={retratoAtual} alt="" />
+                  : null}
             <input
               type="text" maxLength={3} value={valores.sigla} placeholder={sugerirSigla(valores.nome) || "?"}
               aria-label="Sigla"
@@ -816,7 +818,7 @@ export function GerenciadorToken({
                   <ChevronDown size={14} aria-hidden="true" />
                 </label>
                 {modo === "editar" && onCriarFicha && !valoresIniciais.characterId && !valores.characterId && (
-                  <button type="button" className="jf-quieto rv-tok-criar-ficha" data-testid="token-criar-ficha" disabled={criandoFicha}
+                  <button type="button" className="botao botao--neutro botao--ghost botao--p rv-tok-criar-ficha" data-testid="token-criar-ficha" disabled={criandoFicha}
                     onClick={async () => {
                       setCriandoFicha(true);
                       setErro(null);
@@ -854,7 +856,7 @@ export function GerenciadorToken({
             <button type="button" className="jf-sec-cab" aria-expanded={maisOpcoesAberto} onClick={() => setMaisOpcoesAberto((v) => !v)}>
               <span className="jf-l">Retrato e vida</span>
               <span className="jf-sec-res">
-                {valores.retratoArquivo || valores.retratoUrl ? "Com retrato" : "Sem retrato"}
+                {valores.retratoArquivo || valores.retratoUrl || retratoAtual ? "Com retrato" : "Sem retrato"}
                 {" · "}{temFicha ? "vida da ficha" : valores.pvMax !== null ? `PV ${valores.pvMax}` : "sem PV"}
                 {valores.condicoes.length > 0 ? ` · ${valores.condicoes.length} cond.` : ""}
               </span>
@@ -878,7 +880,7 @@ export function GerenciadorToken({
                       : <ImageUp size={18} aria-hidden />}
                     <span>{valores.retratoArquivo ? "Trocar retrato" : "Escolher retrato"}</span>
                     <small>
-                      {valores.retratoArquivo ? "Enviada quando o token for criado" : "PNG, JPEG ou WebP · até 2 MB"}
+                      {valores.retratoArquivo ? (modo === "criar" ? "Enviada quando o token for criado" : "Enviada ao salvar") : "PNG, JPEG ou WebP · até 2 MB"}
                     </small>
                   </button>
                   {valores.retratoArquivo && (
@@ -954,7 +956,7 @@ export function GerenciadorToken({
                   <span className="jf-rot">
                     Condições{valores.condicoes.length > 0 ? ` · ${valores.condicoes.length}` : ""}
                     {valores.condicoes.length > 0 && (
-                      <button type="button" className="jf-quieto rv-limpar-condicoes" onClick={() => setValores((v) => ({ ...v, condicoes: [] }))}>Limpar</button>
+                      <button type="button" className="botao botao--neutro botao--ghost botao--p rv-limpar-condicoes" onClick={() => setValores((v) => ({ ...v, condicoes: [] }))}>Limpar</button>
                     )}
                   </span>
                   {/* ORDEM FIXA: uma lista de marcar tem que ficar parada. */}
@@ -979,10 +981,9 @@ export function GerenciadorToken({
         {erro && <p className="rv-form-aviso" role="alert">{erro}</p>}
 
         <div className="jf-acao rv-tok-acao">
-          <button type="button" className="jf-cancelar" data-testid="token-cancelar" onClick={pedirFechar} disabled={enviando}>Cancelar</button>
-          <button type="button" className="jf-prim" data-testid="token-confirmar" onClick={confirmar} disabled={!podeConfirmar || enviando}>
+          <button type="button" className="botao botao--neutro botao--ghost" data-testid="token-cancelar" onClick={pedirFechar} disabled={enviando}>Cancelar</button>
+          <button type="button" className="botao botao--solid" data-testid="token-confirmar" onClick={confirmar} disabled={!podeConfirmar || enviando}>
             <span>{enviando ? "Salvando…" : modo === "criar" ? "Posicionar no mapa" : "Salvar alterações"}</span>
-            {modo === "criar" && !enviando && <kbd className="jf-kbd">↵</kbd>}
           </button>
         </div>
         {podeGirar && <p className="jf-nota">A orientação da pegada é escolhida no mapa</p>}

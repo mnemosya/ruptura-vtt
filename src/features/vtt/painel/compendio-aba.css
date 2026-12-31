@@ -9,7 +9,7 @@
 .cp-capa-titulo { position: absolute; z-index: 2; left: 0; right: 0; top: 40px; text-align: center; font: 800 46px/1 var(--font-oxanium), sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #f1fbff; text-shadow: 0 2px 18px rgba(0,0,0,.6); }
 .cp-capa-pe { position: absolute; z-index: 2; left: 14px; right: 14px; bottom: 12px; display: flex; justify-content: space-between; font: 600 9px var(--font-oxanium), sans-serif; letter-spacing: .2em; text-transform: uppercase; }
 .cp-capa-pe span:first-child { color: #e6f6fa; } .cp-capa-pe span:last-child { color: #f07a1f; }
-.cp-ler { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 4px; padding: 12px 16px; background: rgba(0,212,255,.06); box-shadow: inset 2px 0 0 #f07a1f, inset 0 0 0 1px rgba(0,212,255,.12); transition: background .18s; }
+.cp-ler { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; padding: 12px 16px; background: rgba(0,212,255,.06); box-shadow: inset 2px 0 0 #f07a1f, inset 0 0 0 1px rgba(0,212,255,.12); transition: background .18s; }
 .cp-ler b { display: block; font: 700 12px var(--font-oxanium), sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #e6f6fa; }
 .cp-ler small { display: block; margin-top: 4px; font: 400 12px var(--font-corpo), sans-serif; color: #7f95b3; }
 .cp-ler svg { color: #00d4ff; transition: transform .18s; }
@@ -49,7 +49,7 @@
 .cp-inicio button:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 
 /* Mesmo recuo lateral da aba Personagens. */
-.rv-pn-scroll.rv-pn-scroll--comp { padding-inline: 14px; }
+.rv-pn-scroll.rv-pn-scroll--comp { padding-inline: 14px 4px; }
 .rv-pn-aba[data-testid="painel-compendio"] > .rv-pn-rodape { padding: 10px 14px 14px; }
 
 /* Partes ilustradas compartilhadas pela aba e pelo índice do livro. */

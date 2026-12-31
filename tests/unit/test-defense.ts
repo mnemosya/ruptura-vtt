@@ -7,7 +7,8 @@
  */
 
 import assert from "node:assert/strict";
-import { resolveDamageWithMitPd, type DefenseSourceInput } from "../../src/lib/character";
+import { resolveDamageWithMitPd, resolveLayeredDefense, type Character, type DefenseSourceInput } from "../../src/lib/character";
+import { resolveMixedDamage } from "../../src/lib/character/defense";
 
 console.log("=== test-defense ===\n");
 
@@ -23,7 +24,7 @@ function shield(overrides: Partial<DefenseSourceInput> = {}): DefenseSourceInput
 // -------------------------------------------------------------
 const comMit = resolveDamageWithMitPd({ damageAmount: 5, damageType: "fisico", wasBlocked: false, armor: armor() });
 assert.equal(comMit.mitigatedByMit, 3, "MIT (3) deve absorver até seu valor total quando o dano é maior.");
-assert.equal(comMit.mitAfter, 0, "MIT absorvido reduz o MIT atual.");
+assert.equal(comMit.mitAfter, 2, "Cada impacto gasta 1 de MIT, não o quanto ela segurou.");
 assert.equal(comMit.finalDamage, 2, "Excesso (5-3) deve passar ao defensor.");
 console.log("1. MIT reduz dano do tipo correspondente; excesso passa ao defensor — OK");
 
@@ -72,16 +73,20 @@ assert.equal(semEscudoBloqueio.finalDamage, 5, "Bloqueio sem escudo equipado tam
 console.log("6. Ausência de escudo/armadura preserva o comportamento antigo (dano integral) — OK");
 
 // -------------------------------------------------------------
-// 7. Ordem bate com a fonte canônica: perfuração ignora 1 MIT; ácido corrói 2 MIT extras.
+// 7. A propriedade Perfuração da arma ignora 1 MIT; ácido gasta 2 de MIT.
 // -------------------------------------------------------------
-const perfurante = resolveDamageWithMitPd({ damageAmount: 3, damageType: "fisico", damageSubtype: "perfurante", wasBlocked: false, armor: armor({ atual: 3 }) });
+const perfurante = resolveDamageWithMitPd({ damageAmount: 3, damageType: "fisico", damageSubtype: "perfurante", perfuracao: true, wasBlocked: false, armor: armor({ atual: 3 }) });
 assert.equal(perfurante.mitigatedByMit, 2, "Perfuração ignora 1 MIT — só 2 de 3 MIT disponíveis absorvem neste golpe.");
 assert.equal(perfurante.finalDamage, 1);
-assert.equal(perfurante.mitAfter, 1, "MIT atual só reduz pelo absorvido (2), não pelo ignorado.");
+assert.equal(perfurante.mitAfter, 2, "Exemplo do livro: a MIT vai de 3 para 2.");
+const semPropriedade = resolveDamageWithMitPd({ damageAmount: 7, damageType: "fisico", damageSubtype: "perfurante", wasBlocked: false, armor: armor({ atual: 3 }) });
+assert.deepEqual([semPropriedade.finalDamage, semPropriedade.mitAfter], [4, 2], "Perfurante sem Perfuração: a MIT inteira vale.");
+const alabarda = resolveDamageWithMitPd({ damageAmount: 7, damageType: "fisico", damageSubtype: "cortante", perfuracao: true, wasBlocked: false, armor: armor({ atual: 3 }) });
+assert.equal(alabarda.finalDamage, 5, "Perfuração é da arma: vale também no cortante.");
 
 const acido = resolveDamageWithMitPd({ damageAmount: 1, damageType: "fisico", damageSubtype: "acido", wasBlocked: false, armor: armor({ atual: 3 }) });
 assert.equal(acido.mitigatedByMit, 1, "Ácido ainda absorve normalmente o dano deste golpe.");
-assert.equal(acido.mitAfter, 1, "Ácido dobra a redução de MIT (3 - 1*2 = 1).");
+assert.equal(acido.mitAfter, 1, "Ácido gasta 2 de MIT.");
 console.log("7. Perfuração ignora 1 MIT; ácido dobra a redução de MIT (regra canônica PRD 13.5) — OK");
 
 // -------------------------------------------------------------
@@ -102,6 +107,37 @@ const hibrida = resolveDamageWithMitPd({ damageAmount: 2, damageType: "energetic
 assert.equal(hibrida.mitigatedByMit, 2, "Proteção híbrida deve cobrir dano energético.");
 const energeticaContraFisico = resolveDamageWithMitPd({ damageAmount: 2, damageType: "fisico", wasBlocked: false, armor: armor({ tipoProtecao: "energetica" }) });
 assert.equal(energeticaContraFisico.mitigatedByMit, 0, "Proteção só energética não deve cobrir dano físico.");
+assert.equal(energeticaContraFisico.mitAfter, 2, "O impacto que ela não cobre ainda gasta 1 de MIT.");
 console.log("9. Proteção híbrida cobre físico+energético; tipo específico não cobre o tipo errado — OK");
+
+// -------------------------------------------------------------
+// 10. Bloquear, cap. 14: escudo Físico contra energia, e ácido nos PD.
+// -------------------------------------------------------------
+const bloqueio = (damageAmount: number, damageType: string, atual: number, damageSubtype?: string) =>
+  resolveDamageWithMitPd({ damageAmount, damageType, damageSubtype, wasBlocked: true, shield: shield({ atual }) });
+assert.deepEqual([bloqueio(8, "energetico", 9).finalDamage, bloqueio(8, "energetico", 9).pdAfter], [4, 1], "Metade passa, e o escudo perde PD.");
+assert.equal(bloqueio(8, "energetico", 2).finalDamage, 6, "Vale o maior entre a metade e o excedente.");
+assert.deepEqual([bloqueio(2, "fisico", 5, "acido").finalDamage, bloqueio(2, "fisico", 5, "acido").pdAfter], [0, 1], "Ácido dobra o dano aos PD.");
+assert.equal(bloqueio(5, "toxico", 5).finalDamage, 5, "Escudo não absorve tóxico.");
+console.log("10. Escudo Físico contra energia, ácido e tóxico — OK");
+
+// -------------------------------------------------------------
+// 11. Um impacto com dois tipos, cap. 14: a MIT entra e se desgasta uma vez só.
+// -------------------------------------------------------------
+const facao = [{ valor: 6, tipo: "fisico", subtipo: "cortante" }, { valor: 4, tipo: "energetico", subtipo: "igneo" }];
+const misto = (tipoProtecao: DefenseSourceInput["tipoProtecao"], componentes = facao) => { const r = resolveMixedDamage({ componentes, wasBlocked: false, armor: armor({ atual: 3, tipoProtecao }) }); return [r.finalDamage, r.mitAfter]; };
+assert.deepEqual(misto("fisica"), [7, 2], "Física: 6 – 3 cortante, e os 4 de ígneo passam.");
+assert.deepEqual(misto("hibrida"), [7, 2], "Híbrida: 3 no total, não 3 em cada tipo.");
+assert.deepEqual(misto("energetica"), [7, 2], "Energética: só reduz o ígneo.");
+assert.deepEqual(misto("fisica", [{ ...facao[0], valor: 1 }, facao[1]]), [4, 2], "A MIT que sobra não reduz o ígneo.");
+assert.deepEqual(misto("hibrida", [{ ...facao[0], valor: 1 }, facao[1]]), [2, 2], "Na híbrida, o que sobra reduz o ígneo.");
+assert.deepEqual(misto("fisica", [facao[0]]), [3, 2], "Um tipo só segue a conta de sempre.");
+const mistoComPerfuracao = resolveMixedDamage({ componentes: facao, perfuracao: true, wasBlocked: false, armor: armor({ atual: 3, tipoProtecao: "hibrida" }) });
+assert.deepEqual([mistoComPerfuracao.finalDamage, mistoComPerfuracao.mitAfter], [8, 2], "Dois tipos com Perfuração: ignora 1 uma vez só.");
+const escudoMisto = resolveMixedDamage({ componentes: facao, wasBlocked: true, shield: shield({ atual: 20, tipoProtecao: "fisica" }) });
+assert.deepEqual([escudoMisto.finalDamage, escudoMisto.pdAfter], [2, 10], "Escudo Físico: metade do ígneo atravessa.");
+const comArs = resolveLayeredDefense({ character: { inventario: [], escalpos_instalados: [] } as unknown as Character, damageAmount: 10, componentes: facao, wasBlocked: false, region: "tronco" });
+assert.deepEqual([comArs.finalDamage, comArs.restantes.map((x) => x.valor)], [10, [6, 4]], "Sem proteção, passa tudo.");
+console.log("11. Dois tipos de dano no mesmo impacto — OK");
 
 console.log("\ntest-defense — todos os cenários passaram.");

@@ -39,7 +39,7 @@ export function descreverAlvo(el: HTMLElement, texto: ReactNode, id: string): ((
   };
 }
 
-export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abaixo" | "direita" } = {}): {
+export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abaixo" | "direita"; /** Uma frase, e não uma etiqueta em caixa alta. */ frase?: boolean; /** Acima ou abaixo, começa onde o alvo começa, em vez de centrada. */ noInicio?: boolean } = {}): {
   alvo: {
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) => void;
     onMouseLeave: () => void;
@@ -47,7 +47,7 @@ export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abai
   };
   dica: ReactNode;
 } {
-  const lado = opcoes.lado ?? "acima";
+  const lado = opcoes.lado ?? "acima", noInicio = opcoes.noInicio === true;
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   // Desvio para a dica não sair da tela (o painel encosta na borda direita).
   const [desvio, setDesvio] = useState(0);
@@ -72,8 +72,8 @@ export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abai
     const r = el.getBoundingClientRect();
     setPos(lado === "direita"
       ? { x: r.right, y: r.top + r.height / 2 }
-      : { x: r.left + r.width / 2, y: lado === "acima" ? r.top : r.bottom });
-  }, [lado, texto, id]);
+      : { x: noInicio ? r.left : r.left + r.width / 2, y: lado === "acima" ? r.top : r.bottom });
+  }, [lado, noInicio, texto, id]);
   const fechar = useCallback(() => {
     soltar.current?.();
     soltar.current = null;
@@ -93,8 +93,9 @@ export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abai
       ? createPortal(
           <span className="rv-dica-portal">
             <span
-              className="rv-dica rv-dica--portal"
+              className={opcoes.frase ? "rv-dica-frase" : "rv-dica rv-dica--portal"}
               data-lado={lado}
+              data-no-inicio={noInicio || undefined}
               role="tooltip"
               id={id}
               ref={balao}

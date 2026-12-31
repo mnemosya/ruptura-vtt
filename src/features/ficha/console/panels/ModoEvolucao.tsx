@@ -75,7 +75,7 @@ export function CompletarCriacaoChip({ onAbrir }: { onAbrir: () => void }) {
       type="button"
       className="rc-modo-chip"
       onClick={onAbrir}
-      title="Completar a criação deste personagem pelo assistente RUPTURA v1.2"
+      title="Completar a criação deste personagem pelo assistente de criação"
       data-testid="console-completar-criacao"
     >
       <span className="rc-modo-chip-ico" aria-hidden="true">
@@ -410,7 +410,7 @@ export function DescansoChip({
           )}
           <button
             type="button"
-            className="rc-descanso__cta"
+            className="botao botao--neutro"
             onClick={() => { setAberto(false); onDescansar(tipo); }}
             data-testid="console-descanso-aplicar"
           >

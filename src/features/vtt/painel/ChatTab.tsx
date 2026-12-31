@@ -19,6 +19,7 @@
  * nunca aparece e um ataque evolui dentro do mesmo card.
  */
 
+import { damageDice } from "@/lib/character/attack";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronsDown, ImagePlus, Pin } from "lucide-react";
 import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
@@ -33,12 +34,14 @@ import {
 } from "./chatModelo";
 import { projetarFeed, type CartaoFeed } from "./feed/contratos";
 import { EntradaFeed, type AcoesFeed } from "./feed/EntradaFeed";
-import { ClassEffectPicker } from "./feed/ClassEffects";
-import { lerHabilidadesDosCardsAction, type OpcaoHabilidadeClasse } from "./acoes/habilidadesClasse";
+import { ClassEffectPicker, DecisaoNoAtaque } from "./feed/ClassEffects";
+import { lerHabilidadesDosCardsAction } from "./acoes/habilidadesClasse";
+import type { OpcaoHabilidadeClasse } from "./acoes/decisaoDano";
 import { RetratosFeedProvider } from "./feed/retratos";
 import { Composer } from "./feed/Composer";
 import { BandejaDados } from "../dados3d/RoladorDados";
-import { enviarMensagemChatAction, excluirCardAction, fixarCardAction, lerContextoChatAction, lerOpcoesComandoChatV2Action, type ContextoChatPainel, type OpcoesComandoChat } from "./acoes/chatPainel";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
+import { enviarMensagemChatAction, excluirCardAction, fixarCardAction, lerOpcoesComandoChatV2Action, type ContextoChatPainel, type OpcoesComandoChat } from "./acoes/chatPainel";
 import { ItemFeedComMenu, cardTemMenu, resumoDoCartao, type AcoesMenuCard } from "./feed/MenuCard";
 import { DialogoConfirmar } from "./ui/Dialogo";
 import { cancelarUploadAction, finalizarUploadChatAction, reservarUploadAction } from "@/lib/vtt/imageActions";
@@ -49,10 +52,11 @@ import { lerComandoPericia, type ComandoPericia } from "./feed/comandoPericia";
 import { lerComandoConteudo } from "./feed/comandoConteudo";
 import { lerComandoSobrecarga } from "./feed/comandoSobrecarga";
 import { lerComandoFicha } from "./feed/comandoFicha";
+import { COR_DOS_DADOS_DA_MAGIA } from "../dados3d/coresDosDados";
 import { executarAcaoChatAction, conjurarMagiaChatAction, usarSobrecargaChatAction } from "./acoes/comandosChat";
 import { useRolarNaMesa } from "../dados3d/ContextoMesaDados";
 import type { PhysicsDieSpec } from "../dados3d/ArenaDados";
-import { aplicarDanoDoAtaqueAction, preverDanoAction } from "./acoes/combatePainel";
+import { aplicarDanoDoAtaqueAction, avancarDanoAction, desfazerDanoAction, preverDanoAction } from "./acoes/combatePainel";
 import { registrarDefesaAction, resolverDanoAction } from "./acoes/ataquePainel";
 import { desfazerSobrecargaRolagemAction, usarSobrecargaRolagemAction } from "./acoes/sobrecargaTroca";
 import { DEFESAS_CARTAO, type EscolhaDefesa } from "./feed/AttackWorkflowCard";
@@ -81,7 +85,6 @@ type AnexoChat = { arquivo?: File; nome: string; previewUrl: string; existente?:
 function ChatTabImpl({
   visivel,
   personagemDoTokenSelecionado,
-  onFocarToken,
   onAbrirFicha,
   imagemParaAnexar,
   fixtureVisual,
@@ -95,8 +98,6 @@ function ChatTabImpl({
   imagemParaAnexar?: AnexoExistente | null;
   /** Personagem do token selecionado no mapa, só quando a conta pode controlá-lo. Nunca autoriza nada sozinho. */
   personagemDoTokenSelecionado: { id: string; nome: string } | null;
-  /** Ação EXPLÍCITA de centralizar a câmera — a única exceção ao invariante de não mexer na cena. */
-  onFocarToken?: (tokenId: string) => void;
   /** "Abrir ficha" do menu do card — abre o Console do personagem que agiu. */
   onAbrirFicha?: (characterId: string, aba?: string) => void;
   /**
@@ -222,6 +223,8 @@ function ChatTabImpl({
 
   const cronologicos = useMemo(() => ordenarCronologicamente(logs), [logs]);
   const cartoes = useMemo(() => projetarFeed(cronologicos), [cronologicos]);
+  const cartoesRef = useRef(cartoes);
+  cartoesRef.current = cartoes;
   const pendentesVisiveis = useMemo(() => pendentesAindaVisiveis(cronologicos, pendentes), [cronologicos, pendentes]);
 
   useEffect(() => {
@@ -234,14 +237,14 @@ function ChatTabImpl({
   // ── Contexto de autoria ────────────────────────────────────────
   const carregarContexto = useCallback(() => {
     if (fixtureVisual) { setContexto(fixtureVisual); setErroContexto(null); return; }
-    lerContextoChatAction(campaignId).then((r) => {
+    lerDaMesa(campaignId, "chat").then((r) => {
       if (r.ok && r.dados) {
         setContexto(r.dados);
         setErroContexto(null);
       } else {
         setErroContexto(r.erro ?? "Falha ao carregar o contexto do Chat.");
       }
-    });
+    }).catch(() => setErroContexto("Falha ao carregar o contexto do Chat."));
   }, [campaignId, fixtureVisual]);
 
   useEffect(() => {
@@ -414,11 +417,11 @@ function ChatTabImpl({
   const rolarNaMesa = useRolarNaMesa();
   /* Acima do limite, os d4 de Integridade rolam na tela: a ação diz quantos,
      os dados caem e ela é chamada de novo com as faces. */
-  const comD4DeIntegridade = useCallback(async <R extends { ok: boolean; precisaD4?: number }>(chamar: (d4?: number[]) => Promise<R>): Promise<R> => {
+  const comD4DeIntegridade = useCallback(async <R extends { ok: boolean; precisaD4?: number }>(chamar: (d4?: number[]) => Promise<R>, quemVe: TableLogVisibility): Promise<R> => {
     const r = await chamar();
     if (r.ok || !r.precisaD4) return r;
     const corpos = Array.from({ length: r.precisaD4 }, (_, i) => ({ id: `integridade-${i}`, sides: 4, corpo: "brasa" as const }));
-    const caidos = rolarNaMesa ? await rolarNaMesa(corpos, "#ff8a1f") : [];
+    const caidos = rolarNaMesa ? await rolarNaMesa(corpos, "#ff8a1f", undefined, quemVe) : [];
     return chamar(corpos.flatMap((c) => caidos.find((d) => d.id === c.id)?.value ?? []));
   }, [rolarNaMesa]);
 
@@ -442,7 +445,7 @@ function ChatTabImpl({
         corpos.push({ id: `cmd-${i}`, sides: faces });
       }
     });
-    const caidos = await rolarNaMesa(corpos, ACENTO_ROLAGEM_CHAT);
+    const caidos = await rolarNaMesa(corpos, ACENTO_ROLAGEM_CHAT, undefined, visibilidade);
     const dados = pedidos.map((faces, i) => ({
       faces,
       valor: mapa[i].reduce((t, j) => t + (caidos[j]?.value ?? 0), 0),
@@ -480,7 +483,7 @@ function ChatTabImpl({
     const pericia = ficha.pericias.find((p) => p.id === comando.periciaId);
     const atributo = ficha.atributos.find((a) => a.id === (comando.atributoId ?? pericia?.atributoPrimario));
     if (!pericia || !atributo) { setErroEnvio("Perícia ou atributo indisponível nesta ficha."); return; }
-    const caidos = await rolarNaMesa(pedidoDoTeste("chat-pericia", !!ficha.magista), ACENTO_ROLAGEM_CHAT);
+    const caidos = await rolarNaMesa(pedidoDoTeste("chat-pericia", !!ficha.magista), ACENTO_ROLAGEM_CHAT, undefined, visibilidade);
     const r = await registrarRolagemPericiaAction({
       campaignId, characterId, periciaId: pericia.id, atributoId: atributo.id,
       modificador: comando.modificador, cd: comando.cd,
@@ -628,7 +631,14 @@ function ChatTabImpl({
       setErroEnvio(null);
       try {
         const characterId = identidade.characterId;
-        const r = await comD4DeIntegridade((d4Integridade) => usarSobrecargaChatAction({ campaignId, characterId, nome: sobrecarga.nome, pontos: sobrecarga.pontos, visibilidade, d4Integridade }));
+        const pedir = (faces?: number[], d4Integridade?: number[]) => usarSobrecargaChatAction({ campaignId, characterId, nome: sobrecarga.nome, pontos: sobrecarga.pontos, visibilidade, faces, d4Integridade });
+        let r = await pedir();
+        if (!r.ok && r.precisaDados) {
+          if (!rolarNaMesa) { setErroEnvio("A mesa de dados não está aberta nesta tela."); return; }
+          const corpos = r.precisaDados.map((sides, i) => ({ id: `surto-${i}`, sides })), precisaD4 = r.precisaD4;
+          const caidos = await rolarNaMesa(corpos, "#8d62e8", undefined, visibilidade), faces = corpos.map((c) => caidos.find((d) => d.id === c.id)!.value);
+          r = precisaD4 ? await comD4DeIntegridade((d4) => (d4 ? pedir(faces, d4) : Promise.resolve({ ok: false, erro: "", precisaD4 })), visibilidade) : await pedir(faces);
+        }
         if (!r.ok) { setErroEnvio(r.erro ?? "Falha ao usar Sobrecarga."); return; }
         ultimaEnviadaRef.current = conteudo;
         setTexto("");
@@ -663,7 +673,13 @@ function ChatTabImpl({
       try {
         const pedido = { campaignId, characterId: identidade.characterId, id: conteudoComando.id, argumento: conteudoComando.argumento, visibilidade };
         if (conteudoComando.familia === "m") {
-          const r = await conjurarMagiaChatAction(pedido);
+          let r = await conjurarMagiaChatAction(pedido);
+          if (!r.ok && r.precisaDados) {
+            if (!rolarNaMesa) { setErroEnvio("A mesa de dados não está aberta nesta tela."); return; }
+            const corpos = r.precisaDados.map((d, i) => ({ id: `magia-${i}`, sides: d.lados, accent: COR_DOS_DADOS_DA_MAGIA[d.tipo] }));
+            const caidos = await rolarNaMesa(corpos, corpos[0].accent, undefined, visibilidade);
+            r = await conjurarMagiaChatAction({ ...pedido, faces: corpos.map((c) => caidos.find((d) => d.id === c.id)!.value) });
+          }
           if (!r.ok) { setErroEnvio(r.erro ?? "Falha ao conjurar."); return; }
         } else {
           const previa = await prepararAcaoChatAction(pedido);
@@ -672,7 +688,7 @@ function ChatTabImpl({
           let dadoSobrecarga: number | null = null;
           if (previa.dados) {
             if (!rolarNaMesa) { setErroEnvio("A mesa de dados não está aberta nesta tela."); return; }
-            const caidos = await rolarNaMesa(pedidoDoTeste("chat-acao", previa.dados.magista), ACENTO_ROLAGEM_CHAT);
+            const caidos = await rolarNaMesa(pedidoDoTeste("chat-acao", previa.dados.magista), ACENTO_ROLAGEM_CHAT, undefined, visibilidade);
             ({ dados, dadoSobrecarga } = lerDadosDoTeste(caidos));
           }
           const r = await executarAcaoChatAction({ ...pedido, dados, dadoSobrecarga });
@@ -746,6 +762,28 @@ function ChatTabImpl({
     [aplicandoId, campaignId, reloadLogs],
   );
 
+  /* O dano rolado entra pela mesa do narrador, sem clique: uma tentativa
+     por versão do ataque. Se falhar, o cartão mostra o erro e o botão. */
+  const avancados = useRef(new Set<string>());
+  const [avancandoIds, setAvancandoIds] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (role !== "narrator" || fixtureVisual) return;
+    for (const c of cartoes) {
+      if (c.kind !== "ataque" || !c.danoDireto || c.estado !== "aguardando_aplicacao" || c.vez) continue;
+      const chave = `${c.id}:${c.dispensas}`;
+      if (avancados.current.has(chave)) continue;
+      avancados.current.add(chave);
+      setAvancandoIds((s) => new Set(s).add(c.id));
+      void avancarDanoAction({ campaignId, logId: c.id })
+        .catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Falha de rede." }))
+        .then(async (r) => {
+          if (!r.ok) setErrosPorCartao((er) => ({ ...er, [c.id]: r.erro ?? "Falha ao aplicar o dano." }));
+          else await reloadLogs();
+        })
+        .finally(() => setAvancandoIds((s) => { const p = new Set(s); p.delete(c.id); return p; }));
+    }
+  }, [role, fixtureVisual, cartoes, campaignId, reloadLogs]);
+
   const alternarExpandido = useCallback((id: string) => {
     setExpandidos((s) => {
       const p = new Set(s);
@@ -785,7 +823,7 @@ function ChatTabImpl({
         // Alvo sem ficha rola o mesmo d10; com ficha, só depois de ela ser lida.
         const ctx = cartao.alvoCharacterId ? await lerContextoRolagemAction(campaignId, cartao.alvoCharacterId) : null;
         if (!ctx || ctx.dados?.ficha?.atributos.some((a) => a.id === def.atributo)) {
-          const fisicos = await rolarNaMesa([{ id: "defesa-0", sides: FACES_DO_TESTE }], "#9fb4c7", forca);
+          const fisicos = await rolarNaMesa([{ id: "defesa-0", sides: FACES_DO_TESTE }], "#9fb4c7", forca, cartao.visibilidade);
           dados = fisicos.map((d) => d.value);
         }
       }
@@ -797,11 +835,10 @@ function ChatTabImpl({
      extra do crítico vai por último). */
   const escolherRegiao = useCallback(
     (cartao: CartaoAtaque, regiao: string, forca: number) => passoDoAtaque(cartao.id, async () => {
-      const m = cartao.danoFormula ? /^(\d+)d(\d+)/.exec(cartao.danoFormula.replace(/\s+/g, "")) : null;
+      const pedido = damageDice(cartao.danoFormula, cartao.faixaMargem === "critical");
       let dados: number[] | undefined;
-      if (rolarNaMesa && m) {
-        const n = Number(m[1]) + (cartao.faixaMargem === "critical" ? 1 : 0), lados = Number(m[2]);
-        const fisicos = await rolarNaMesa(Array.from({ length: n }, (_, i) => ({ id: `dano-${i}`, sides: lados })), "#ff5f74", forca);
+      if (rolarNaMesa && pedido) {
+        const fisicos = await rolarNaMesa(Array.from({ length: pedido.quantidade }, (_, i) => ({ id: `dano-${i}`, sides: pedido.lados })), "#ff5f74", forca, cartao.visibilidade);
         dados = fisicos.map((d) => d.value);
       }
       return resolverDanoAction({ campaignId, logId: cartao.id, regiao: regiao as "cabeca" | "tronco" | "bracos" | "pernas", dados });
@@ -836,7 +873,8 @@ function ChatTabImpl({
     });
   }, [reloadLogs]);
   const usarSobrecarga = useCallback(
-    (cartaoId: string) => enfileirarSobrecarga(cartaoId, () => comD4DeIntegridade((d4Integridade) => usarSobrecargaRolagemAction({ campaignId, logId: cartaoId, d4Integridade }))),
+    (cartaoId: string) => enfileirarSobrecarga(cartaoId, () => comD4DeIntegridade((d4Integridade) => usarSobrecargaRolagemAction({ campaignId, logId: cartaoId, d4Integridade }),
+      cartoesRef.current.find((c) => c.id === cartaoId)?.visibilidade ?? "private")),
     [enfileirarSobrecarga, comD4DeIntegridade, campaignId],
   );
   const desfazerSobrecarga = useCallback(
@@ -844,34 +882,66 @@ function ChatTabImpl({
     [enfileirarSobrecarga, campaignId],
   );
 
+  const desfazerDano = useCallback(
+    (cartao: CartaoAtaque) => void passoDoAtaque(cartao.id, () =>
+      desfazerDanoAction({ campaignId, workflowId: cartao.workflowId, sentido: cartao.desfeito ? "refazer" : "desfazer" })),
+    [passoDoAtaque, campaignId],
+  );
+
   const personagemHabilidades = identidade.characterId;
+  /** De quem são os botões de classe neste ataque: da vez aberta, ou do atacante que ainda pode marcar a região. */
+  const quemDecide = useCallback((cartao: CartaoAtaque): string | null => {
+    if (!cartao.danoDireto) return null;
+    const id = cartao.vez?.characterId ?? (cartao.estado === "resolvido" && cartao.alvoCharacterId ? cartao.atacanteCharacterId : null);
+    if (!id) return null;
+    const meu = role === "narrator" ? cartao.vez?.ehPn ?? cartao.atacanteEhPn : viewer.controlledCharacterIds.includes(id);
+    return meu ? id : null;
+  }, [role, viewer.controlledCharacterIds]);
+  /** Pares "ficha:cartão" cujas habilidades esta tela precisa conhecer. */
   const chaveCardsDeClasse = useMemo(() => {
-    if (!visivel || fixtureVisual || !personagemHabilidades) return "";
-    return cartoes.slice(-limiteVisivel).filter((cartao) => {
-      if (cartao.kind === "rolagem") return cartao.teste?.faces === 10 && cartao.autoria.characterId && !cartao.teste.troca;
-      return cartao.kind === "ataque" && cartao.contestado && cartao.estado === "aguardando_aplicacao" &&
-        (cartao.atacanteCharacterId === personagemHabilidades || cartao.alvoCharacterId === personagemHabilidades);
-    }).map((cartao) => cartao.id).join(",");
-  }, [visivel, fixtureVisual, personagemHabilidades, cartoes, limiteVisivel]);
-  const chaveHabilidades = `${campaignId}:${personagemHabilidades}:${chaveCardsDeClasse}`;
+    if (!visivel || fixtureVisual) return "";
+    return cartoes.slice(-limiteVisivel).flatMap((cartao) => {
+      if (cartao.kind === "ataque" && cartao.danoDireto) {
+        const id = quemDecide(cartao);
+        return id ? [`${id}:${cartao.id}`] : [];
+      }
+      const serve = !!personagemHabilidades && (cartao.kind === "rolagem"
+        ? cartao.teste?.faces === 10 && !!cartao.autoria.characterId && !cartao.teste.troca
+        : cartao.kind === "ataque" && cartao.contestado && cartao.estado === "aguardando_aplicacao" &&
+          (cartao.atacanteCharacterId === personagemHabilidades || cartao.alvoCharacterId === personagemHabilidades));
+      return serve ? [`${personagemHabilidades}:${cartao.id}`] : [];
+    }).join(",");
+  }, [visivel, fixtureVisual, personagemHabilidades, cartoes, limiteVisivel, quemDecide]);
+  const chaveHabilidades = `${campaignId}:${chaveCardsDeClasse}`;
   const [habilidades, setHabilidades] = useState<{ chave: string; porCard: Record<string, OpcaoHabilidadeClasse[]> }>();
   useEffect(() => {
-    if (!personagemHabilidades || !chaveCardsDeClasse) return;
+    if (!chaveCardsDeClasse) return;
     let vigente = true;
-    void lerHabilidadesDosCardsAction({ campaignId, characterId: personagemHabilidades, logIds: chaveCardsDeClasse.split(",") })
-      .then((resultado) => {
-        if (vigente) setHabilidades({ chave: chaveHabilidades, porCard: resultado.ok ? resultado.dados ?? {} : {} });
-      })
-      .catch(() => { if (vigente) setHabilidades({ chave: chaveHabilidades, porCard: {} }); });
+    const porFicha = new Map<string, string[]>();
+    for (const par of chaveCardsDeClasse.split(",")) {
+      const [characterId, logId] = par.split(":");
+      porFicha.set(characterId, [...(porFicha.get(characterId) ?? []), logId]);
+    }
+    void Promise.all([...porFicha].map(([characterId, logIds]) =>
+      lerHabilidadesDosCardsAction({ campaignId, characterId, logIds }).then((r) => (r.ok ? r.dados ?? {} : {})).catch(() => ({}))))
+      .then((partes) => { if (vigente) setHabilidades({ chave: chaveHabilidades, porCard: Object.assign({}, ...partes) }); });
     return () => { vigente = false; };
-  }, [campaignId, personagemHabilidades, chaveCardsDeClasse, chaveHabilidades, logs]);
+  }, [campaignId, chaveCardsDeClasse, chaveHabilidades, logs]);
+
+  // O último cartão pode CRESCER depois de chegar (os botões da habilidade
+  // vêm numa segunda leitura). Quem estava no fim continua no fim, senão os
+  // botões ficam atrás da bandeja de dados.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (visivel && el && noFimRef.current) el.scrollTop = el.scrollHeight;
+  }, [visivel, cartoes, habilidades]);
 
   const acoes: AcoesFeed = useMemo(
     () => ({
       onAplicarDano: aplicarDano,
       aplicandoId,
+      avancandoIds,
       errosPorCartao,
-      onFocarToken,
       podeAplicarDano: role === "narrator",
       onAbrirBandeja: () => setAbrirBandejaSinal((n) => n + 1),
       onDefender: defender,
@@ -879,7 +949,18 @@ function ChatTabImpl({
       onPreverDano: role === "narrator" ? preverDano : undefined,
       meusPersonagens: viewer.controlledCharacterIds,
       ehNarrador: role === "narrator",
+      onDesfazerDano: role === "narrator" ? desfazerDano : undefined,
+      montarDecisao: (cartao) => {
+        const characterId = quemDecide(cartao);
+        if (!characterId || habilidades?.chave !== chaveHabilidades) return null;
+        const opcoes = habilidades.porCard[cartao.id] ?? [];
+        // Fora da vez, só há o que mostrar se a marca ainda estiver disponível.
+        if (!cartao.vez && !opcoes.length) return null;
+        return <DecisaoNoAtaque key={`${cartao.id}:${characterId}`} campaignId={campaignId} characterId={characterId} logId={cartao.id}
+          opcoes={opcoes} dispensavel={!!cartao.vez} onFeito={reloadLogs} />;
+      },
       montarHabilidades: (cartao) => {
+        if (cartao.kind === "ataque" && cartao.danoDireto) return null;
         const opcoes = habilidades?.chave === chaveHabilidades ? habilidades.porCard[cartao.id] : undefined;
         return personagemHabilidades && opcoes?.length ? <ClassEffectPicker key={`${cartao.id}:${personagemHabilidades}`} campaignId={campaignId}
           characterId={personagemHabilidades} logId={cartao.id} opcoes={opcoes} onAplicada={reloadLogs} /> : null;
@@ -887,8 +968,8 @@ function ChatTabImpl({
       onUsarSobrecarga: usarSobrecarga,
       onDesfazerSobrecarga: desfazerSobrecarga,
     }),
-    [aplicarDano, aplicandoId, errosPorCartao, onFocarToken, role, defender, escolherRegiao, preverDano, viewer.controlledCharacterIds, usarSobrecarga, desfazerSobrecarga,
-      campaignId, personagemHabilidades, chaveHabilidades, habilidades, reloadLogs],
+    [aplicarDano, aplicandoId, errosPorCartao, role, defender, escolherRegiao, preverDano, viewer.controlledCharacterIds, usarSobrecarga, desfazerSobrecarga,
+      campaignId, personagemHabilidades, chaveHabilidades, habilidades, reloadLogs, desfazerDano, quemDecide, avancandoIds],
   );
 
   /** Bolhas otimistas viram cartões de mensagem com o mesmo contrato — sem um caminho de render paralelo. */
@@ -1053,7 +1134,7 @@ function ChatTabImpl({
       {canalDegradado && (
         <p className="rv-pn-estado rv-pn-estado--indisponivel" role="status">
           <span className="rv-pn-estado-texto">Sincronização interrompida — eventos novos podem demorar.</span>
-          <button type="button" className="rv-pn-retry" onClick={() => reloadLogs()}>
+          <button type="button" className="botao botao--neutro botao--ghost botao--p rv-pn-retry" onClick={() => reloadLogs()}>
             Atualizar
           </button>
         </p>
@@ -1066,7 +1147,7 @@ function ChatTabImpl({
       {erroMenu && (
         <p className="rv-pn-estado rv-pn-estado--indisponivel" role="alert">
           <span className="rv-pn-estado-texto">{erroMenu}</span>
-          <button type="button" className="rv-pn-retry" onClick={() => setErroMenu(null)}>Fechar</button>
+          <button type="button" className="botao botao--neutro botao--ghost botao--p rv-pn-retry" onClick={() => setErroMenu(null)}>Fechar</button>
         </p>
       )}
       {fixados.length > 0 && (
@@ -1109,7 +1190,7 @@ function ChatTabImpl({
         ) : (
           <>
           {inicioVisivel > 0 && (
-            <button type="button" className="rv-pn-chat-carregar" onClick={carregarAnteriores}
+            <button type="button" className="botao botao--neutro botao--p rv-pn-chat-carregar" onClick={carregarAnteriores}
               data-testid="painel-chat-carregar-anteriores">
               Carregar mensagens anteriores ({inicioVisivel})
             </button>
@@ -1147,7 +1228,7 @@ function ChatTabImpl({
           bloquearia o cartão que estivesse embaixo. */}
       <div className="rv-pn-chat-sobreposto">
         {temNovas ? (
-          <button type="button" className="rv-pn-chat-novas" onClick={irParaOFim} data-testid="painel-chat-novas">
+          <button type="button" className="botao botao--tonal botao--m botao--sobre rv-pn-chat-novas" onClick={irParaOFim} data-testid="painel-chat-novas">
             <ChevronDown size={12} aria-hidden="true" /> Novas mensagens
           </button>
         ) : rolagem.longe && (
@@ -1156,7 +1237,7 @@ function ChatTabImpl({
              mensagens" quando chegou algo, "ir para o fim" quando só se
              subiu muito —, que é a única diferença real entre os casos. */
           <button
-            type="button" className="rv-pn-chat-novas"
+            type="button" className="botao botao--tonal botao--m botao--sobre rv-pn-chat-novas"
             onClick={irParaOFim} data-testid="painel-chat-voltar-fim"
           >
             <ChevronsDown size={15} aria-hidden="true" /> Ir para o fim

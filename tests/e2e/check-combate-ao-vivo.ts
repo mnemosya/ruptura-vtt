@@ -4,10 +4,8 @@
  * Quinto da família iniciada por `check-mesa-ao-vivo.ts`.
  *
  * ── A lacuna, e por que ela é a mais cara do VTT ────────────────────
- * `check-vtt-rodadas` tem 40 critérios e é dos melhores da suíte, mas
- * as únicas coisas que ele confere na SEGUNDA sessão são o início (9a)
- * e o encerramento (9b) do combate. O que acontece no meio — avançar a
- * janela, virar a rodada — é conferido só na tela de quem clica.
+ * O que acontece no meio de um combate — avançar a janela, virar a
+ * rodada — precisa ser conferido também na tela de quem NÃO clicou.
  *
  * E é justamente o meio que acontece o tempo todo: um combate tem um
  * início, um fim e dezenas de avanços. Se o avanço não chegar, a mesa
@@ -85,7 +83,7 @@ async function esperarAte(cond: () => Promise<boolean>, tetoMs = 10000): Promise
   return null;
 }
 
-interface Sessao { page: Page; errosDeCanal: string[]; fechar: () => Promise<void> }
+interface Sessao { page: Page; errosDeCanal: string[]; /** Joga fora o que o servidor conta do combate, como numa rede ruim. */ surda: (sim: boolean) => void; perdidos: () => number; fechar: () => Promise<void> }
 
 async function abrirSessao(browser: Browser, email: string, campaignId: string): Promise<Sessao> {
   const { data, error } = await anon.auth.signInWithPassword({ email, password: SENHA });
@@ -100,6 +98,14 @@ async function abrirSessao(browser: Browser, email: string, campaignId: string):
   const page = await contexto.newPage();
 
   const errosDeCanal: string[] = [];
+  let surda = false, perdidos = 0;
+  await page.routeWebSocket(/supabase/, (ws) => {
+    const servidor = ws.connectToServer();
+    servidor.onMessage((m) => {
+      if (surda && texto(m).includes("vtt_turn_tracks")) { perdidos++; return; }
+      ws.send(m);
+    });
+  });
   const texto = (p: string | Buffer) => (typeof p === "string" ? p : Buffer.from(p).toString("utf8"));
   page.on("websocket", (ws) => {
     if (!ws.url().includes("supabase")) return;
@@ -111,23 +117,19 @@ async function abrirSessao(browser: Browser, email: string, campaignId: string):
 
   await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
   await page.waitForSelector(".rv-ferramentas", { timeout: 30000 });
-  return { page, errosDeCanal, fechar: () => contexto.close() };
+  return { page, errosDeCanal, surda: (sim) => { surda = sim; }, perdidos: () => perdidos, fechar: () => contexto.close() };
 }
 
 /** O que a rodada diz, do jeito que a pessoa lê. */
 async function leituraDaRodada(page: Page): Promise<{ rodada: string; janela: string }> {
-  const nucleo = page.locator(".rv-rodadas").first();
-  return {
-    rodada: ((await nucleo.locator(".rv-rodadas-rodada").textContent().catch(() => "")) ?? "").trim(),
-    janela: ((await nucleo.locator(".rv-rodadas-janela").getAttribute("data-janela").catch(() => null)) ?? ""),
-  };
+  const janela = (await page.locator('[data-testid="combate-janela"]').first().textContent().catch(() => "")) ?? "";
+  const rodada = (await page.locator('[data-testid="combate-rodada"] .rn').first().textContent().catch(() => "")) ?? "";
+  return { rodada: rodada.trim(), janela: janela.trim() };
 }
 
-async function abrirPainelRodadas(page: Page): Promise<void> {
-  if ((await page.locator('[data-testid="painel-rodadas"]').count()) === 0) {
-    await page.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Rodadas"]').click();
-  }
-  await page.waitForSelector('[data-testid="painel-rodadas"]', { timeout: 10000 });
+async function abrirJanelaDoCombate(page: Page): Promise<void> {
+  if ((await page.locator('[data-testid="combate-janela-narrador"]').count()) === 0) await page.keyboard.press("l");
+  await page.waitForSelector('[data-testid="combate-janela-narrador"]', { timeout: 10000 });
 }
 
 async function limpar(): Promise<void> {
@@ -182,20 +184,17 @@ async function main(): Promise<void> {
     // Pré-condição dos critérios seguintes, e critério por direito:
     // sem ele, um avanço que não chega seria indistinguível de um
     // combate que nunca começou.
-    await abrirPainelRodadas(sessaoN.page);
-    await sessaoN.page.locator('[data-testid="rodadas-iniciar"]').click();
-    const msInicio = await esperarAte(async () => (await sessaoJ!.page.locator(".rv-rodadas").count()) > 0);
+    await abrirJanelaDoCombate(sessaoN.page);
+    await sessaoN.page.locator('[data-testid="combate-comecar"]').click();
+    const msInicio = await esperarAte(async () => (await sessaoJ!.page.locator('[data-testid="combate-mesa"]').count()) > 0);
     registrar("2 (combate iniciado pelo narrador aparece para o jogador, sem reload)",
       msInicio !== null, msInicio !== null ? `${msInicio}ms` : "não chegou em 10s");
 
     // ── 3. AVANÇAR A JANELA — o que ninguém checava dos dois lados ─
-    // Sem ninguém declarado, a janela dos rápidos já nasce concluída e
-    // a trilha permite resolver os lentos. É o avanço mais comum de uma
-    // luta.
     {
       const antes = await leituraDaRodada(sessaoJ.page);
-      await sessaoN.page.locator('.rv-rodadas-etapa[data-destino="lentos"]').click();
-      const ms = await esperarAte(async () => (await leituraDaRodada(sessaoJ!.page)).janela === "lentos");
+      await sessaoN.page.locator('[data-testid="combate-avancar"]').click();
+      const ms = await esperarAte(async () => (await leituraDaRodada(sessaoJ!.page)).janela.includes("Lentos"));
       const depois = await leituraDaRodada(sessaoJ.page);
       registrar(
         "3 (avançar a janela chega ao jogador, sem reload)",
@@ -212,8 +211,8 @@ async function main(): Promise<void> {
     // decide se as duas pessoas estão na mesma rodada.
     {
       const antes = await leituraDaRodada(sessaoJ.page);
-      await sessaoN.page.locator('.rv-rodadas-etapa[data-destino="rapidos"]').click();
-      const ms = await esperarAte(async () => (await leituraDaRodada(sessaoJ!.page)).rodada.includes("Rodada 2"));
+      await sessaoN.page.locator('[data-testid="combate-avancar"]').click();
+      const ms = await esperarAte(async () => (await leituraDaRodada(sessaoJ!.page)).rodada.includes("2"));
       const depois = await leituraDaRodada(sessaoJ.page);
       registrar(
         "4 (virar a rodada chega ao jogador, sem reload)",
@@ -222,6 +221,15 @@ async function main(): Promise<void> {
           ? `${ms}ms — jogador via "${antes.rodada}", agora vê "${depois.rodada}"`
           : `não chegou em 10s — jogador continua em "${depois.rodada}"`,
       );
+    }
+
+    // ── 4b. O aviso do servidor se perde ─────────────────────────
+    {
+      sessaoJ.surda(true);
+      await sessaoN.page.locator('[data-testid="combate-avancar"]').click();
+      const ms = await esperarAte(async () => (await leituraDaRodada(sessaoJ!.page)).janela.includes("Lentos"));
+      registrar("4b (sem o aviso do servidor, o jogador ainda alcança a mesa)", ms !== null && sessaoJ.perdidos() > 0, `${ms}ms, ${sessaoJ.perdidos()} aviso(s) perdido(s)`);
+      sessaoJ.surda(false);
     }
 
     // ── 5. Os dois leem a MESMA coisa ────────────────────────────
@@ -286,8 +294,8 @@ async function main(): Promise<void> {
     // luta continua.
     {
       await admin.from("vtt_turn_tracks").delete().eq("scene_id", sceneId);
-      const ms = await esperarAte(async () => (await sessaoJ!.page.locator(".rv-rodadas").count()) === 0);
-      const sumiuNoNarrador = (await sessaoN.page.locator(".rv-rodadas").count()) === 0;
+      const ms = await esperarAte(async () => (await sessaoJ!.page.locator('[data-testid="combate-mesa"]').count()) === 0);
+      const sumiuNoNarrador = (await sessaoN.page.locator('[data-testid="combate-mesa"]').count()) === 0;
       registrar(
         "7 (encerrado o combate, a trilha some dos dois sem reload)",
         ms !== null && sumiuNoNarrador,

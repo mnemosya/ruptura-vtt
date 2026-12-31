@@ -45,6 +45,9 @@ export function Scrollbar({ targetRef, orientacao }: { targetRef: React.RefObjec
     if (!el) return;
     atualizar();
     el.addEventListener("scroll", atualizar, { passive: true });
+    // Animação de entrada que desliza conteúdo cria sobra passageira: mede de
+    // novo quando ela acaba, senão a barra fica na tela sem ter o que rolar.
+    el.addEventListener("animationend", atualizar);
     // O elemento em si pode não mudar de tamanho, mas o CONTEÚDO dele
     // (ex.: `.rc-grid`, com dimensão própria) sim — observa os dois.
     const ro = new ResizeObserver(atualizar);
@@ -64,6 +67,7 @@ export function Scrollbar({ targetRef, orientacao }: { targetRef: React.RefObjec
     mo.observe(el, { childList: true, subtree: true });
     return () => {
       el.removeEventListener("scroll", atualizar);
+      el.removeEventListener("animationend", atualizar);
       ro.disconnect();
       mo.disconnect();
     };

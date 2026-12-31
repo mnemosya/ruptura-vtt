@@ -10,12 +10,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Coins, Hand, Minus, NotebookPen, Package, Plus, Undo2, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import { ChevronRight, Coins, Eye, Hand, Minus, NotebookPen, Package, Plus, Trash2, Undo2, X } from "lucide-react";
 import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 import { estiloCategoria } from "@/styles/itemCategoryColors";
 import { FichaItemModal } from "@/features/ficha/console/panels/hud/EquipamentoHud";
 import { RodapeItem, type DestinoHud } from "@/features/inventario/InventarioHud";
-import { MenuContextoHud, type AncoraMenuHud } from "@/features/ficha/console/panels/hud/MenuContextoHud";
+import { LinhaMenuHud, MenuContextoHud, type AncoraMenuHud } from "@/features/ficha/console/panels/hud/MenuContextoHud";
+import { Caixa } from "../combate/Cartao";
 import { subscribeToBandoRealtime } from "@/lib/realtime/tableRealtime";
 import type { DadosConsole } from "@/lib/console/dadosConsole";
 import { buscarCatalogos } from "./janelas/ConsoleNoVtt";
@@ -27,8 +29,13 @@ import {
   type Bando, type BandoFaixa, type ItemDoBando,
 } from "./acoes/bandoPainel";
 import { ALERTAS, OPERACOES, apiDeCatalogo, fichaDoItem, hudDoItem, primeiroNome, rankDe, saldoDoTexto, sigla } from "./bandoModelo";
-import { BandoCaderno } from "./BandoCaderno";
 import "./bando.css";
+
+/** Traz o editor de texto inteiro: só desce quando alguém abre o caderno. */
+const BandoCaderno = dynamic(() => import("./BandoCaderno").then((m) => m.BandoCaderno), {
+  ssr: false,
+  loading: () => <div className="bd" aria-busy="true" />,
+});
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 
@@ -132,7 +139,13 @@ export function BandoTab({ campaignId, visivel }: { campaignId: string; visivel:
 
   if (!dados) {
     if (erro) return <EstadoErro mensagem={erro} onTentarDeNovo={() => void recarregar()} testId="painel-bando-erro" />;
-    return <EsqueletoLista forma="linha" rotulo="Carregando o bando" testId="painel-bando-carregando" />;
+    return (
+      <div className="bd">
+        <div className="bd-corpo">
+          <EsqueletoLista forma="linha" rotulo="Carregando o bando" testId="painel-bando-carregando" />
+        </div>
+      </div>
+    );
   }
 
   const { faixa, itens, integrantes, souNarrador } = dados;
@@ -305,13 +318,12 @@ export function BandoTab({ campaignId, visivel }: { campaignId: string; visivel:
                     )}
                   </div>
                   {entrega === it.id && (
-                    <div className="ih-modal-acoes-menu bd-entrega" role="menu">
+                    <div className="cbt ih-modal-acoes-menu bd-entrega" role="menu"><Caixa className="mnu solto"><div className="ls">
                       {pd.entregarA.map((d) => (
-                        <button key={d.id} type="button" role="menuitem" className="ih-modal-acoes-item" onClick={() => { setEntrega(null); void pegar(it, d.id); }}>
-                          <span className="bd-av2">{sigla(d.nome)}</span><span>{souNarrador ? `Entregar a ${d.nome}` : `Pegar para ${d.nome}`}</span>
-                        </button>
+                        <LinhaMenuHud key={d.id} icone={<span className="bd-av2">{sigla(d.nome)}</span>} nome={souNarrador ? `Entregar a ${d.nome}` : `Pegar para ${d.nome}`}
+                          onClick={() => { setEntrega(null); void pegar(it, d.id); }} />
                       ))}
-                    </div>
+                    </div></Caixa></div>
                   )}
                 </div>
               );
@@ -356,21 +368,18 @@ export function BandoTab({ campaignId, visivel }: { campaignId: string; visivel:
       {itemCtx && ctx && (() => {
         const pd = poderes(itemCtx);
         const hud = api ? hudDoItem(api, itemCtx.instancia) : null;
-        const ver = () => setModal(itemCtx.id);
-        const principal = pd.pegar && meus.length === 1 ? { rotulo: "Pegar", agir: () => void pegar(itemCtx, meus[0].id) }
-          : pd.meu ? { rotulo: "Devolver", agir: () => void devolver(itemCtx) }
-            : { rotulo: "Ver item", agir: ver };
         return (
           <MenuContextoHud ancora={ctx.ancora} titulo={hud?.nome ?? itemCtx.instancia.itemNome}
-            cor={(estiloCategoria(hud?.temaCategoria ?? hud?.categoria ?? itemCtx.instancia.categoria, hud?.vertente) as Record<string, string> | undefined)?.["--k"] ?? "#00d4ff"}
-            icone={<ItemCategoryIcon category={hud?.categoria ?? itemCtx.instancia.categoria} weaponName={hud?.weaponName} itemType={hud?.tipo} armorRegions={hud?.regioes} size={18} strokeWidth={1.6} />}
-            detalhes={<><span>{hud?.categoriaRotulo ?? itemCtx.instancia.categoria}</span>{itemCtx.instancia.quantidade > 1 && <span>×{itemCtx.instancia.quantidade}</span>}{itemCtx.comNome && <span>com {primeiroNome(itemCtx.comNome)}</span>}</>}
-            principal={principal}
+            dano={hud?.destaque?.rotulo === "Dano" ? { valor: hud.destaque.valor, tipo: hud.destaque.sufixo?.replace(/\n/g, " ") } : null}
+            icone={<ItemCategoryIcon category={hud?.categoria ?? itemCtx.instancia.categoria} weaponName={hud?.weaponName} itemType={hud?.tipo} armorRegions={hud?.regioes} size={22} strokeWidth={1.6} />}
+            detalhes={[hud?.categoriaRotulo ?? itemCtx.instancia.categoria, itemCtx.instancia.quantidade > 1 && `×${itemCtx.instancia.quantidade}`, itemCtx.comNome && `com ${primeiroNome(itemCtx.comNome)}`].filter(Boolean).join(" · ")}
             itens={[
-              ...(principal.rotulo !== "Ver item" ? [{ rotulo: "Ver item", icone: <Package aria-hidden="true" />, agir: ver }] : []),
+              ...(pd.pegar && meus.length === 1 ? [{ rotulo: "Pegar", icone: <Hand aria-hidden="true" />, agir: () => void pegar(itemCtx, meus[0].id) }]
+                : pd.meu ? [{ rotulo: "Devolver", icone: <Undo2 aria-hidden="true" />, agir: () => void devolver(itemCtx) }] : []),
+              { rotulo: "Ver item", icone: <Eye aria-hidden="true" />, agir: () => setModal(itemCtx.id) },
               ...pd.entregarA.map((d) => ({ rotulo: souNarrador ? `Entregar a ${d.nome}` : `Pegar para ${d.nome}`, icone: <Hand aria-hidden="true" />, agir: () => void pegar(itemCtx, d.id) })),
               ...(pd.devolver && !pd.meu ? [{ rotulo: "Devolver ao bando", icone: <Undo2 aria-hidden="true" />, agir: () => void devolver(itemCtx) }] : []),
-              { rotulo: "Descartar", icone: <X aria-hidden="true" />, perigo: true, agir: () => setDescartar(itemCtx.id) },
+              { rotulo: "Descartar", icone: <Trash2 aria-hidden="true" />, perigo: true, agir: () => setDescartar(itemCtx.id) },
             ]}
             onFechar={() => setCtx(null)} />
         );
@@ -393,9 +402,8 @@ function CaixaDoBando({ faixa, cxTexto, cxAviso, onAbrir, onDigitar, onConfirmar
   faixa: BandoFaixa; cxTexto: string | null; cxAviso: boolean;
   onAbrir: () => void; onDigitar: (v: string) => void; onConfirmar: () => void; onCancelar: () => void;
 }) {
-  const { alvo, dica } = useDicaPortal("Editar · aceita +250, −150, 3000−555");
   return (
-    <div className="bd-cx" onClick={onAbrir} {...(cxTexto == null ? alvo : {})}>
+    <div className="bd-cx" onClick={onAbrir}>
       <Coins size={15} color="#4fae82" aria-hidden="true" />
       <span className="bd-cx-rot">Caixa</span>
       <span className="bd-cx-val">
@@ -409,7 +417,6 @@ function CaixaDoBando({ faixa, cxTexto, cxAviso, onAbrir, onDigitar, onConfirmar
             onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); onConfirmar(); } if (e.key === "Escape") { e.preventDefault(); onCancelar(); } }} />
         )}
       </span>
-      {cxTexto == null && dica}
       {cxAviso && <span className="bd-cxav" role="alert">Use um número ou uma conta: +250, -150, 3000-555</span>}
     </div>
   );

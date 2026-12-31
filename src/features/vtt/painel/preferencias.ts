@@ -3,7 +3,7 @@
  * está aberto ou recolhido, e a largura escolhida.
  *
  * Mesmo padrão (e mesmas garantias) de
- * `_ferramentas/areasPreferencias.ts` e `_turnos/rodadasPreferencias.ts`:
+ * `ferramentas/areasPreferencias.ts`:
  * `localStorage`, chave versionada por USUÁRIO e CAMPANHA, leitura
  * tolerante campo a campo, escrita que nunca derruba a mesa se o
  * storage estiver cheio ou desabilitado (aba anônima).
@@ -18,7 +18,7 @@ import { LARGURA_PADRAO, ehAbaId, limitarLarguraPainel, type AbaId } from "./tip
 export interface PreferenciasPainel {
   /** Última aba escolhida. Vale mesmo com o painel recolhido — reabrir volta pra ela. */
   aba: AbaId;
-  /** `false` = faixa de ícones só. */
+  /** `false` = só o botão de expandir. Na mesa não vale na entrada: ela sempre abre recolhida (`abertoRef` em `PainelVtt`). */
   aberto: boolean;
   /** Largura do painel aberto, já dentro dos limites de `limitarLarguraPainel`. */
   largura: number;

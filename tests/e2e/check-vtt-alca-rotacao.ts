@@ -809,19 +809,19 @@ async function main() {
   // `pointer-events: none`, NUNCA dispara requisição nem aplica
   // vantagem sozinha. ---
   {
-    // Lê o ângulo de rotação (graus) do halo a partir do atributo
-    // `transform="rotate(N)"` do SEU PRÓPRIO circle — nunca inferido
+    // Lê o ângulo de rotação (graus) do halo: o `rotate(N)` do grupo que
+    // vira com o olhar mais o do SEU PRÓPRIO circle — nunca inferido
     // por captura de tela, sempre o dado real que o SVG desenhou.
     async function anguloDoHalo(pagina: Page, tokenId: string): Promise<number | null> {
       return pagina.evaluate((tid) => {
         const c = document.querySelector(`.rv-token[data-token-id="${tid}"] .rv-token-halo-frontal circle`);
-        const t = c?.getAttribute("transform");
+        const t = c?.getAttribute("transform"), grupo = c?.closest(".rv-token-olhar")?.getAttribute("transform")?.match(/rotate\(([-\d.eE+]+)\)/);
         // Notação exponencial (ex.: "7.1e-15", um resíduo de ponto
         // flutuante essencialmente zero) é um valor VÁLIDO que
         // `Number()` entende — precisa estar na classe de caracteres,
         // senão um ângulo bem perto de 0° vira falso-negativo "não achei".
         const m = t?.match(/rotate\(([-\d.eE+]+)\)/);
-        return m ? Number(m[1]) : null;
+        return m && grupo ? Number(m[1]) + Number(grupo[1]) : null;
       }, tokenId);
     }
     // Mesma fórmula do produto (`MapaHex.tsx`): ângulo real da direção
@@ -966,6 +966,8 @@ async function main() {
       await page.mouse.down();
       await page.mouse.move(alvo2.x, alvo2.y, { steps: 6 });
       await page.waitForTimeout(150);
+      // O olhar gira aos poucos (`girosDoOlhar`): mede depois de o giro assentar.
+      await page.waitForTimeout(600);
       const anguloDurantePreview = await anguloDoHalo(page, tok.id);
       // Compara o halo com o que o PRÓPRIO app diz estar exibindo, e
       // não com uma conta refeita aqui.

@@ -70,8 +70,8 @@ const DICAS = {
   reconhecer: "Sempre que usar Procurar Brecha depois de observar o ambiente, escolha até duas perguntas sobre o caminho. O Narrador responde com o que você consegue perceber. Toque para ver as perguntas.",
   todos: "Uma vez por cena, ao usar Sigam Meus Passos, as orientações viram uma passagem preparada: até o fim da cena, cada aliado orientado pode segui-la uma vez sem os testes que sua preparação tornou desnecessários. Deixa de valer se as condições mudarem de forma significativa. Toque para marcar; DESFAZER volta.",
   sumir: "Uma vez por rodada, depois de terminar um movimento numa posição que permita se esconder, faça Esconder-se sem gastar PA. Também vale depois de uma ação bem-sucedida com Mãos Leves. Ter sido percebido antes na mesma rodada não impede. Pode usar uma Brecha no Esconder-se. Toque para marcar; toque de novo para desmarcar.",
-  maos: "Uma vez por rodada: Interagir para apanhar, guardar, ocultar, retirar ou manipular discretamente um objeto pequeno custa −1 PA, ou uma Ação de Acessar contra fechadura mecânica custa −1 PA (mínimo 0). Ao passar ao alcance de uma criatura que não percebeu você, tente retirar um objeto pequeno que ela carregue: Precisão contra a Percepção dela. Toque para marcar; toque de novo para desmarcar.",
-  posicaoAtiva: "A Brecha da Posição Falsa ainda pode dar um benefício ao primeiro teste de Furtividade ou Precisão contra uma criatura afetada, ou ativar Sem Alarde no primeiro ataque contra ela. Termina para quem perceber diretamente sua posição. Toque para encerrar.",
+  maos: "Uma vez por rodada: Interagir para apanhar, guardar, ocultar, retirar ou manipular discretamente um objeto pequeno custa −1 PA, ou uma Ação de Acessar contra fechadura mecânica custa −1 PA (mínimo 0). Ao passar ao alcance de uma criatura que não percebeu você, tente retirar um objeto pequeno que ela carregue: Finesse contra a Percepção dela. Toque para marcar; toque de novo para desmarcar.",
+  posicaoAtiva: "A Brecha da Posição Falsa ainda pode dar um benefício ao primeiro teste de Furtividade ou Finesse contra uma criatura afetada, ou ativar Sem Alarde no primeiro ataque contra ela. Termina para quem perceber diretamente sua posição. Toque para encerrar.",
 };
 
 type Chip = { chave: string; icone: string; rotulo: string; valor: string; usado: boolean; ativo?: boolean; dica: string; clicar: () => void };
@@ -182,9 +182,9 @@ export function InfiltradorBrechas({ api, rank, subclassId }: { api: Api; rank: 
           <div className="in-escolha">
             {usando && brechas > 0 ? <>
               <span>USAR EM</span>
-              {usos.map(id => <button key={id} type="button" className="in-uso" disabled={locked || brechas < USOS_BRECHA[id].custo} onClick={() => usar(id)}>{ROTULO_USO[id]}</button>)}
-              <button type="button" className="in-link" data-tom="neutro" onClick={() => setUsando(false)}>CANCELAR</button>
-            </> : topoPilha && <button type="button" className="in-link" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}
+              {usos.map(id => <button key={id} type="button" className="botao botao--outline botao--m" disabled={locked || brechas < USOS_BRECHA[id].custo} onClick={() => usar(id)}>{ROTULO_USO[id]}</button>)}
+              <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setUsando(false)}>CANCELAR</button>
+            </> : topoPilha && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}
           </div>
         </section>
 
@@ -209,9 +209,9 @@ export function InfiltradorBrechas({ api, rank, subclassId }: { api: Api; rank: 
     </div>
 
     <footer className="ar-rodape">
-      <button type="button" disabled={locked || !brechas} onClick={() => { setUsando(false); enviar({ type: "brecha", op: "perder" }); }}>PERDER BRECHAS</button>
-      <button type="button" onClick={() => setPainel("cena")}>BRECHAS DA CENA<span className="in-contador">{registro.length}</span></button>
-      <button type="button" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" disabled={locked || !brechas} onClick={() => { setUsando(false); enviar({ type: "brecha", op: "perder" }); }}>PERDER BRECHAS</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("cena")}>BRECHAS DA CENA<span className="in-contador">{registro.length}</span></button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={() => setPainel(null)}>
@@ -230,7 +230,7 @@ export function InfiltradorBrechas({ api, rank, subclassId }: { api: Api; rank: 
             <span><strong>{l.nome}</strong><span>{l.detalhe}</span></span>
             <small>{r.rodada ? `RODADA ${r.rodada}` : "INÍCIO DA CENA"}</small>
           </div>; })}</div>
-        <div className="in-folha-fim">{topoPilha && <button type="button" className="in-link" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}</div>
+        <div className="in-folha-fim">{topoPilha && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}</div>
       </div>
     </Painel>}
 

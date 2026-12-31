@@ -20,7 +20,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Crosshair, Link2, MessageSquare, RotateCw, UserPlus, Users, X } from "lucide-react";
+import { Check, Copy, Crosshair, Link2, MessageSquare, RotateCw, UserPlus, Users, X } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
 import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
 import { estadoPresenca, presencaDisponivel, ordenarParticipantes, type EstadoPresenca } from "@/features/vtt/painel/participantesModelo";
@@ -34,6 +34,7 @@ import {
   criarConviteAction,
   enviarConviteAction,
   lerJogadoresConvitesAction,
+  lerLinkConviteAction,
   removerParticipanteAction,
   revogarConviteAction,
   type ConviteAdmin,
@@ -110,6 +111,7 @@ export function JanelaParticipantes({
   const [rotulo, setRotulo] = useState("");
   const [gerado, setGerado] = useState<{ link: string; aviso: boolean } | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [conviteCopiado, setConviteCopiado] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [pendente, setPendente] = useState<Pendente | null>(null);
@@ -229,6 +231,29 @@ export function JanelaParticipantes({
     setSel(userId); setCharIdx(0); setModo("pessoa"); setSuss(false); setTrocar(false); setRemArmado(false);
   };
 
+  async function copiarConvite(v: ConviteAdmin) {
+    if (ocupado) return;
+    setOcupado(`copiar:${v.id}`);
+    const pedido = lerLinkConviteAction(campaignId, v.id, window.location.origin);
+    try {
+      // A cópia começa ainda no clique: o Safari recusa se esperar o servidor antes.
+      const texto = pedido.then((r) => {
+        if (!r.dados) throw new Error("sem link");
+        return new Blob([r.dados.link], { type: "text/plain" });
+      });
+      texto.catch(() => undefined);
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": texto })]);
+      setConviteCopiado(v.id);
+      relogio("conviteCopiado", 2000, () => setConviteCopiado(null));
+      avisar("Link copiado.");
+    } catch {
+      const r = await pedido.catch(() => null);
+      avisar(r?.erro ?? "Não foi possível copiar o link.", { erro: true });
+    } finally {
+      setOcupado(null);
+    }
+  }
+
   // ── Cards ──
   const card = (p: (typeof pessoas)[number]) => {
     const chars = personagensDe.get(p.userId) ?? [];
@@ -284,16 +309,20 @@ export function JanelaParticipantes({
           <span className="pt-selo">Convite</span>
           <span className="pt-convite-acoes">
             {armado ? (
-              <button type="button" className="pt-perigo" data-armado="" style={{ height: 28, padding: "0 10px", fontSize: 9.5 }}
+              <button type="button" className="botao botao--vermelho botao--outline botao--p botao--sobre" data-on=""
                 onClick={() => { setRevArmado(null); adiar({ tipo: "revogar", id: v.id }, "Convite revogado."); }}>
                 Revogar?
               </button>
-            ) : (
-              <button type="button" className="pt-q" aria-label={`Revogar ${nomeDoConvite(v)}`}
+            ) : (<>
+              <button type="button" className="pt-q" aria-label={`Copiar link de ${nomeDoConvite(v)}`} title="Copiar link"
+                disabled={ocupado === `copiar:${v.id}`} onClick={() => void copiarConvite(v)} data-testid="participantes-convite-copiar">
+                {conviteCopiado === v.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+              </button>
+              <button type="button" className="pt-q" title="Revogar" aria-label={`Revogar ${nomeDoConvite(v)}`}
                 onClick={() => { setRevArmado(v.id); relogio("rev", ARMADO_MS, () => setRevArmado(null)); }}>
                 <X size={13} aria-hidden="true" />
               </button>
-            )}
+            </>)}
           </span>
         </span>
         <span className="pt-rodape">
@@ -471,20 +500,20 @@ export function JanelaParticipantes({
           </dl>
 
           {podeFicha && (
-            <button type="button" className="pt-pri" onClick={() => { onAbrirFicha?.(c.id); onFechar(); }} data-testid="participantes-abrir-ficha">
+            <button type="button" className="botao botao--solid botao--largo" onClick={() => { onAbrirFicha?.(c.id); onFechar(); }} data-testid="participantes-abrir-ficha">
               Abrir ficha
             </button>
           )}
           {(podeSussurrar || podeLocalizar) && (
             <div className="pt-linha">
               {podeSussurrar && (
-                <button type="button" className="og-sec pt-sec" aria-pressed={suss}
+                <button type="button" className="botao botao--neutro botao--m" aria-pressed={suss}
                   onClick={() => { setSuss((v) => !v); setTrocar(false); }} data-testid="participantes-sussurrar">
                   <MessageSquare size={13} aria-hidden="true" />Sussurrar
                 </button>
               )}
               {podeLocalizar && (
-                <button type="button" className="og-sec pt-sec"
+                <button type="button" className="botao botao--neutro botao--m"
                   onClick={() => { onFocarToken?.(token!); avisar(`Mapa centralizado em ${alvo}.`); }}>
                   <Crosshair size={13} aria-hidden="true" />Localizar
                 </button>
@@ -500,8 +529,8 @@ export function JanelaParticipantes({
                 onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void enviarSussurro(); } }}
                 data-testid="participantes-sussurro-texto" />
               <div>
-                <button type="button" className="og-sec pt-sec" onClick={() => setSuss(false)}>Cancelar</button>
-                <button type="submit" className="pt-pri" disabled={!texto.trim() || ocupado === "suss"}>
+                <button type="button" className="botao botao--neutro botao--outline botao--m" onClick={() => setSuss(false)}>Cancelar</button>
+                <button type="submit" className="botao botao--solid botao--m" disabled={!texto.trim() || ocupado === "suss"}>
                   {ocupado === "suss" ? "Enviando…" : "Enviar"}
                 </button>
               </div>
@@ -513,12 +542,12 @@ export function JanelaParticipantes({
               <div className="pt-gestao-cab"><span className="og-tag">Gestão</span><i /></div>
               <div className="pt-gestao-botoes">
                 {c && destinos.length > 0 && (
-                  <button type="button" className="og-sec pt-sec" aria-expanded={trocar} aria-haspopup="menu"
+                  <button type="button" className="botao botao--neutro botao--m" aria-expanded={trocar} aria-haspopup="menu"
                     disabled={ocupado === "trocar"} onClick={() => { setTrocar((v) => !v); setSuss(false); }}>
                     Trocar jogador
                   </button>
                 )}
-                <button type="button" className="pt-perigo" data-armado={remArmado || undefined}
+                <button type="button" className="botao botao--vermelho botao--outline botao--m" data-on={remArmado || undefined}
                   onClick={() => {
                     if (!remArmado) { setRemArmado(true); relogio("rem", ARMADO_MS, () => setRemArmado(false)); return; }
                     setRemArmado(false);
@@ -596,7 +625,7 @@ export function JanelaParticipantes({
               {erro && (
                 <div className="pt-aviso" data-erro="" role="alert">
                   <b /><span>{erro}</span>
-                  <button type="button" onClick={recarregar}><RotateCw size={12} aria-hidden="true" /> Tentar de novo</button>
+                  <button type="button" className="botao botao--neutro botao--ghost botao--p" onClick={recarregar}><RotateCw size={12} aria-hidden="true" /> Tentar de novo</button>
                 </div>
               )}
               {grupos.map((g) => (
@@ -644,7 +673,7 @@ export function JanelaParticipantes({
                           value={email} onChange={(e) => setEmail(e.target.value)} disabled={ocupado === "email"}
                           data-testid="participantes-convite-email" />
                       </label>
-                      <button type="submit" className="pt-pri" disabled={!emailOk || ocupado === "email"}>
+                      <button type="submit" className="botao botao--solid botao--largo" disabled={!emailOk || ocupado === "email"}>
                         {ocupado === "email" ? "Enviando…" : "Enviar convite"}
                       </button>
                     </form>
@@ -654,7 +683,7 @@ export function JanelaParticipantes({
                         <input className="pt-campo" maxLength={80} placeholder="Ex.: grupo da terça"
                           value={rotulo} onChange={(e) => setRotulo(e.target.value)} disabled={ocupado === "link"} />
                       </label>
-                      <button type="submit" className="pt-pri" disabled={ocupado === "link"}>
+                      <button type="submit" className="botao botao--solid botao--largo" disabled={ocupado === "link"}>
                         {ocupado === "link" ? "Gerando…" : "Gerar link"}
                       </button>
                     </form>
@@ -664,7 +693,7 @@ export function JanelaParticipantes({
                       {gerado.aviso && <p className="pt-nota">O convite foi criado, mas o e-mail não saiu. Mande o link.</p>}
                       <div className="pt-gerado" data-aviso={gerado.aviso || undefined}>
                         <span>{gerado.link}</span>
-                        <button type="button" className="og-sec" onClick={() => void copiarGerado()}>
+                        <button type="button" className="botao botao--neutro botao--p" onClick={() => void copiarGerado()}>
                           {copiado ? <><Check size={12} aria-hidden="true" />Copiado</> : "Copiar"}
                         </button>
                       </div>

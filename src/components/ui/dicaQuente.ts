@@ -28,7 +28,7 @@ export function esfriar() {
   esfriando = setTimeout(() => document.documentElement.removeAttribute("data-dica-quente"), JANELA_MS);
 }
 
-const DICAS_CSS = ".rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica, .rc-tabrail-hint, .ca-dica, .cr-dica, .rv-mk-dica, .fj-campo__tooltip, .rv-rodadas-modo-dica";
+const DICAS_CSS = ".rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rc-tabrail-hint, .ca-dica, .cr-dica, .rv-mk-dica, .fj-campo__tooltip";
 
 /** O controle cuja dica de CSS o ponteiro acende: o pai direto da dica, ou o irmão anterior. */
 function gatilhoDe(alvo: EventTarget | null): Element | null {

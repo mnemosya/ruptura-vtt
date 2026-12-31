@@ -175,6 +175,9 @@ assert.equal(resolveLayeredDefense({ character: ativacao.character, damageAmount
 assert.equal(resolveLayeredDefense({ character: ativacao.character, damageAmount: 3, damageType: "fisico", wasBlocked: true, region: "tronco" }).mitigatedByArs, 0);
 assert.equal(arsDaRegiao(restaurarArsDescansoLongo(impacto.character), "tronco")?.atual, 4);
 assert.equal(arsDaRegiao(desativarArs(ativacao.character), "tronco"), null);
+const naArs = (perfuracao: boolean) => resolveLayeredDefense({ character: ativacao.character, damageAmount: 9, damageType: "fisico", damageSubtype: "perfurante", perfuracao, wasBlocked: false, region: "tronco" }).mitigatedByArs;
+assert.equal(naArs(false) - naArs(true), 1, "Na ARS, só a propriedade Perfuração ignora 1 de MIT.");
+assert.equal(naArs(false), arsDaRegiao(ativacao.character, "tronco")?.atual, "Perfurante sem a propriedade: a MIT inteira da ARS vale.");
 console.log("8. Armadura externa protege antes da ARS; ativação, desgaste e descanso longo — OK");
 
 const danificada = definirDesgasteEscalpo(ativacao.character, arsInativa.escalpos_instalados![0].id, 1);

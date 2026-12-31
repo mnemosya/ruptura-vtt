@@ -219,7 +219,7 @@ async function createFixture(userId: string, scenario: Scenario): Promise<string
       id: characterId, name: "Personagem Benchmark", status: "draft",
       campaign_id: campaignId, owner_id: userId,
       payload: personagemV12("Personagem Benchmark", {
-        atributos: { corpo: 3, mente: 2, animo: 3 }, pericias: { balistica: 2 },
+        atributos: { corpo: 3, mente: 2, animo: 3 }, pericias: { pontaria: 2 },
       }),
     });
     if (character.error) throw character.error;
@@ -443,7 +443,7 @@ async function main(): Promise<void> {
           await characterRow.click();
           const sheet = page.getByTestId("console-window");
           await sheet.waitFor({ timeout: 60000 });
-          await page.getByTestId("console-pericia-balistica").waitFor({ timeout: 60000 });
+          await page.getByTestId("console-pericia-pontaria").waitFor({ timeout: 60000 });
           await cdp.send("HeapProfiler.collectGarbage");
           await printMemory(cdp, browserSession, `Ficha aberta ${cycle}/${sheetCycles}`);
           await sheet.getByRole("button", { name: "Fechar console" }).click();

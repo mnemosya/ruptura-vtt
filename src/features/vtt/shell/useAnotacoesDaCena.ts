@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { type AnotacaoCena, type CorAnotacao, type TipoAnotacao } from "../dominio/anotacoes";
 import type { PontoAxial } from "../dominio/escalaMapa";
@@ -16,11 +17,12 @@ export function useAnotacoesDaCena(campaignId: string, sceneId: string | null) {
   const leituraRef = useRef(0);
   const carregadaRef = useRef(false);
 
-  const reler = useCallback(async () => {
+  /** Só a primeira leitura sai da fila de actions; as outras podem vir atrás de uma escrita. */
+  const reler = useCallback(async (primeira = false) => {
     if (!sceneId) return;
     const sequencia = ++leituraRef.current;
     try {
-      const r = await lerAnotacoesAction({ campaignId, sceneId });
+      const r = await (primeira ? lerDaMesa(campaignId, "anotacoes", sceneId) : lerAnotacoesAction({ campaignId, sceneId }));
       if (sequencia !== leituraRef.current || sceneIdRef.current !== sceneId) return;
       if (r.ok) { carregadaRef.current = true; setAnotacoes(r.dados); setErro(null); }
       else setErro(r.erro);
@@ -42,7 +44,7 @@ export function useAnotacoesDaCena(campaignId: string, sceneId: string | null) {
         if (primeiraAssinatura) primeiraAssinatura = false;
         else void reler(); // reconexão: recupera eventos perdidos
       });
-    void reler();
+    void reler(true);
     return () => { ++leituraRef.current; if (canal && client) void client.removeChannel(canal); };
   }, [campaignId, sceneId, reler]);
 

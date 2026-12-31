@@ -7,7 +7,7 @@
  * Enquadra a imagem dentro da moldura do token, escolhe moldura, cor e
  * brilho, e mostra como o token fica no mapa nos zooms do VTT. O
  * retrato que sobe continua sendo o quadrado recortado de sempre (é o
- * mesmo da ficha); moldura, cor e brilho vão para o payload do
+ * mesmo da ficha); moldura, cor, brilho e a posição dos olhos vão para o payload do
  * personagem e os tokens dele herdam.
  */
 
@@ -15,11 +15,11 @@ import { ScannerImagem } from "./EnvioImagem";
 import "./envioImagem.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Minus, Plus, X } from "lucide-react";
+import { ImageUp, Minus, Plus, X } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
 import { TokenMoldurado, molduraPorId } from "@/components/ui/MolduraToken";
 import { MOLDURAS_TOKEN, CORES_MOLDURA } from "@/lib/vtt/moldurasToken";
-import { ESTILO_TOKEN_PADRAO, corDoEstilo, type EstiloToken } from "@/lib/vtt/estiloToken";
+import { ESTILO_TOKEN_PADRAO, OLHOS_PADRAO, corDoEstilo, limitarOlhos, type EstiloToken } from "@/lib/vtt/estiloToken";
 import "./retratoToken.css";
 import { SeletorCor } from "@/components/ui/SeletorCor";
 
@@ -76,6 +76,9 @@ export function JanelaRetratoToken({
   const [corId, setCorId] = useState(corEhHex ? "pers" : inicial.cor);
   const [pers, setPers] = useState(corEhHex ? inicial.cor : "#c8a2ff");
   const [halo, setHalo] = useState(inicial.brilho);
+  const [olhos, setOlhos] = useState<[number, number] | null>(inicial.olhos ?? null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const pegouOlhos = useRef<{ x: number; y: number; de: [number, number] } | null>(null);
   const [seletorAberto, setSeletorAberto] = useState(false);
   const [amostraPers, setAmostraPers] = useState<HTMLButtonElement | null>(null);
   const fecharSeletor = useCallback(() => setSeletorAberto(false), []);
@@ -137,7 +140,7 @@ export function JanelaRetratoToken({
 
   async function usar() {
     if (enviando || !url) return;
-    const estilo: EstiloToken = { moldura: mold, cor: pc ? pers : corId, brilho: halo };
+    const estilo: EstiloToken = { moldura: mold, cor: pc ? pers : corId, brilho: halo, ...(olhos ? { olhos } : {}) };
     // Avatar atual sem arquivo novo e sem mexer no enquadramento: só o estilo.
     const semMudarImagem = !arquivo && z === 1 && fx === 0.5 && fy === 0.5;
     if (semMudarImagem) { if (await onUsar({ arquivo: null, recorte: null, estilo })) fechar(); return; }
@@ -170,7 +173,7 @@ export function JanelaRetratoToken({
               <div style={{ display: "grid", gridTemplateColumns: "260px minmax(0, 1fr)", gap: 18 }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <div
-                    className="rt-editor" data-arrasta={arr}
+                    ref={editorRef} className="rt-editor" data-arrasta={arr}
                     onPointerDown={(e) => { iniRef.current = { x: e.clientX, y: e.clientY, fx, fy, w: EDITOR }; e.currentTarget.setPointerCapture(e.pointerId); setArr(true); }}
                     onPointerMove={(e) => { const a = iniRef.current; if (!a) return; setFx(lim(a.fx - (e.clientX - a.x) / (a.w * z))); setFy(lim(a.fy - (e.clientY - a.y) / (a.w * z))); }}
                     onPointerUp={() => { iniRef.current = null; setArr(false); }}
@@ -178,6 +181,14 @@ export function JanelaRetratoToken({
                     onWheel={(e) => zs(z - Math.sign(e.deltaY) * 0.05)}
                   >
                     <TokenMoldurado moldura={mold} cor={cor} brilho={halo} arte={arte} style={{ ["--fundo" as string]: "#05101a" }} />
+                    {olhos && !semEstilo && (
+                      <button type="button" className="rt-olhos" aria-label="Olhos no retrato" data-testid="retrato-olhos" style={{ left: `calc(50% + ${(olhos[0] * EDITOR) / 2}px)`, top: `calc(50% - ${(olhos[1] * EDITOR) / 2}px)` }}
+                        onPointerDown={(e) => { e.stopPropagation(); pegouOlhos.current = { x: e.clientX, y: e.clientY, de: olhos }; e.currentTarget.setPointerCapture(e.pointerId); }}
+                        onPointerMove={(e) => { const a = pegouOlhos.current; if (!a) return; e.stopPropagation(); setOlhos(limitarOlhos(a.de[0] + ((e.clientX - a.x) * 2) / EDITOR, a.de[1] - ((e.clientY - a.y) * 2) / EDITOR)); }}
+                        onPointerUp={(e) => { e.stopPropagation(); pegouOlhos.current = null; }} onPointerCancel={() => { pegouOlhos.current = null; }}
+                        onKeyDown={(e) => { const d = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, 0.02], ArrowDown: [0, -0.02] }[e.key]; if (d) { e.preventDefault(); setOlhos(limitarOlhos(olhos[0] + d[0], olhos[1] + d[1])); } }}
+                      ><i /><i /></button>
+                    )}
                     <span className="rt-leit"><span>Zoom ×{z.toFixed(2)}</span><span>{m.nome}</span></span>
                   </div>
                   <div className="rtm-linhas"><div><span className="rtm-tag rtm-dim">Zoom</span><span className="rtm-passo">
@@ -203,8 +214,8 @@ export function JanelaRetratoToken({
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <button type="button" className="botao botao--outline botao--neutro botao--p" onClick={() => inputRef.current?.click()} disabled={enviando}><ImageUp size={14} strokeWidth={2} aria-hidden="true" />Escolher outra</button>
                     <span className="rt-dica">Arraste a imagem dentro da moldura</span>
-                    <button type="button" className="rt-sec" onClick={() => inputRef.current?.click()} disabled={enviando}>Escolher outra</button>
                   </div>
                   {!semEstilo && <>
                   <div>
@@ -235,13 +246,20 @@ export function JanelaRetratoToken({
                     <div className="rt-rot"><span className="rtm-tag rtm-dim">Brilho</span></div>
                     <div className="rt-chips"><button type="button" className="rt-chip" aria-pressed={halo} onClick={() => setHalo(!halo)}>{halo ? "Ligado" : "Desligado"}</button></div>
                   </div>
+                  <div>
+                    <div className="rt-rot"><span className="rtm-tag rtm-dim">Olhos</span></div>
+                    <div className="rt-chips" role="group" aria-label="Olhos">
+                      <button type="button" className="rt-chip" aria-pressed={!olhos} onClick={() => setOlhos(null)}>Padrão</button>
+                      <button type="button" className="rt-chip" aria-pressed={!!olhos} onClick={() => { setOlhos((o) => o ?? [...OLHOS_PADRAO]); /* Numa janela baixa, o retrato já rolou para fora. */ editorRef.current?.scrollIntoView({ block: "nearest" }); }}>Marcar no retrato</button>
+                    </div>
+                  </div>
                   </>}
                 </div>
               </div>
             )}
             {erro ? <p className="rt-erro" role="alert">{erro}</p> : aviso ? <p className="rt-erro rt-aviso">{aviso}</p> : null}
           </div>
-          <div className="rtm-rodape"><button type="button" className="rtm-rolar" disabled={!url || enviando} onClick={() => void usar()}>{enviando ? "Enviando…" : "Usar retrato"}</button></div>
+          <div className="rtm-rodape"><button type="button" className="botao botao--neutro botao--largo" disabled={!url || enviando} onClick={() => void usar()}>{enviando ? "Enviando…" : "Usar retrato"}</button></div>
         </div></div>
       </div>
     </div>,

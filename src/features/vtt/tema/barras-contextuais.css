@@ -38,8 +38,7 @@
   gap: 5px;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: #30485a transparent;
+  --rolagem-cor: var(--jf-acento);
   overscroll-behavior-inline: contain;
 }
 .rv-barra-contextual__opcoes { display: flex; align-items: stretch; gap: 4px; flex: none; }
@@ -90,11 +89,11 @@
   bottom: calc(100% + 8px);
   width: min(320px, calc(100vw - 24px));
   max-height: min(480px, calc(100dvh - 220px));
-  overflow-y: auto;
+  overflow-y: auto; scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 11px;
+  padding: 11px 1px 11px 11px;
   border: 1px solid #294357;
   background: linear-gradient(170deg,#0b1c29,#06121c 72%);
   box-shadow: 0 16px 32px rgba(0,0,0,.55);
@@ -108,7 +107,6 @@
 .rv-barra-contextual__cor-custom { display: flex; gap: 6px; }
 .rv-barra-contextual__cor-custom input { min-width: 0; flex: 1; padding: 6px; border: 1px solid #294357; background: #0b2230; color: #eaf6ff; }
 .rv-barra-contextual__limpar { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: #7f95b3; font: 10px var(--rv-body),sans-serif; }
-.rv-barra-contextual__limpar button { display: inline-flex; align-items: center; gap: 4px; }
 .rv-barra-contextual__trechos { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid #294357; background: #071621; color: #a9c7d8; font: 700 11px var(--font-mono),monospace; }
 .rv-barra-contextual__trechos strong { color: #ffb65b; }
 .rv-barra-contextual__resultado { display: flex; align-items: center; gap: 10px; min-width: 170px; padding: 0 10px; color: #7f95b3; font: 700 10px var(--font-mono),monospace; white-space: nowrap; }

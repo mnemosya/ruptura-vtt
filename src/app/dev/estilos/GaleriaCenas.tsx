@@ -43,7 +43,7 @@ const SEM_EFEITO = () => {};
 function cena(over: Partial<DadosCartaoCena> & { id: string; nome: string }): DadosCartaoCena {
   return {
     local: null, resumo: null, largura: 26, altura: 18,
-    gradeCor: "#96bed7", gradeOpacidade: 0.07, celulaPx: 70, mostrarNome: true,
+    gradeCor: "#96bed7", gradeOpacidade: 0.07, celulaPx: 70, mostrarNome: true, usarGrade: true,
     ordem: 0, revision: 3, arquivadaEm: null, apresentada: false,
     duplicadaDe: null, miniaturaImageId: null, pastaId: null,
     criadaEm: "2026-01-01T00:00:00Z", atualizadaEm: "2026-01-01T00:00:00Z",
@@ -169,18 +169,18 @@ export function VitrineGaveta() {
         acoes={<>
           {!noArquivo && (
             <>
-              <button type="button" className="rv-btn rv-btn--pri"><Plus size={15} aria-hidden /> Nova cena</button>
-              <button type="button" className="rv-btn rv-cena-btn-icone" aria-label="Nova cena a partir de um mapa">
+              <button type="button" className="botao botao--laranja botao--tonal botao--p"><Plus size={15} aria-hidden /> Nova cena</button>
+              <button type="button" className="botao botao--neutro botao--p botao--icone" aria-label="Nova cena a partir de um mapa">
                 <ImagePlus size={15} aria-hidden />
                 <span className="rv-dica rv-dica--abaixo">Nova cena a partir de um mapa</span>
               </button>
-              <button type="button" className="rv-btn rv-cena-btn-icone" aria-label="Nova pasta">
+              <button type="button" className="botao botao--neutro botao--p botao--icone" aria-label="Nova pasta">
                 <FolderPlus size={15} aria-hidden />
                 <span className="rv-dica rv-dica--abaixo">Nova pasta</span>
               </button>
             </>
           )}
-          <button type="button" className="rv-btn" data-tipo="arquivo" aria-pressed={noArquivo}>
+          <button type="button" className="botao botao--neutro botao--p" data-tipo="arquivo" aria-pressed={noArquivo}>
             <Archive size={14} aria-hidden /> Arquivo (1)
           </button>
         </>}
@@ -246,7 +246,7 @@ export function VitrineGaveta() {
           {caso === "erro" && (
             <p className="rv-cena-estado" data-tipo="erro" role="alert">
               A cena mudou enquanto você editava.
-              <button type="button" className="rv-btn rv-btn--ghost">Tentar de novo</button>
+              <button type="button" className="botao botao--neutro botao--ghost botao--p">Tentar de novo</button>
             </p>
           )}
           {caso === "vazio" && (

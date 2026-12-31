@@ -184,6 +184,8 @@ export interface ContextoAbaAcoes {
   ultimaCena?: CenaAcao;
   /** Comandos de Trama conhecidos (deck ou Sináptica). `null`/ausente = desconhecido, sem aviso. */
   comandosConhecidos?: string[] | null;
+  /** Sessão da Trama em curso na mesa: vale sobre a da ficha. */
+  trama?: RecursosAbaAcoes["trama"];
 }
 
 const DECK_SINAPTICO = /^escalpos_deck_sinaptico/;
@@ -229,9 +231,9 @@ function recursos(character: Character, ctx: ContextoAbaAcoes): RecursosAbaAcoes
   return {
     pa: { restantes: Math.max(0, ctx.paMax - (jogo.pa_gastos ?? 0)), max: ctx.paMax },
     reacoes: { restantes: Math.max(0, ctx.reacoesPorRodada - (jogo.reacoes_usadas ?? 0)), total: ctx.reacoesPorRodada },
-    trama: trama
+    trama: ctx.trama ?? (trama
       ? { ram: trama.ramAtual, ramMax: trama.ramMaximo, deteccao: trama.deteccaoAtual, limite: trama.limiteDeteccao, rastro: trama.rastro }
-      : null,
+      : null),
   };
 }
 

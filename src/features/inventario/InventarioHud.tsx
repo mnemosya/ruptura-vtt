@@ -1,12 +1,13 @@
 "use client";
 
 import { estiloCategoria } from "@/styles/itemCategoryColors";
-import { AcaoPrincipalMenuItemHud, CabecalhoMenuItemHud } from "@/features/ficha/console/panels/hud/MenuContextoHud";
+import { LinhaConfirmarHud, LinhaMenuHud, MenuHud } from "@/features/ficha/console/panels/hud/MenuContextoHud";
 import { FichaItemModal, IconeDoEncaixe, type EncaixeHud, type PecaHud } from "@/features/ficha/console/panels/hud/EquipamentoHud";
-import { ResourceValueCard } from "@/features/ficha/console/panels/ResourceValueCard";
+import { ContadorQuantidade } from "./ContadorQuantidade";
 import { IconeLinhaLista, LinhaLista } from "@/features/ficha/console/panels/LinhaLista";
+import { Caixa } from "@/features/vtt/combate/Cartao";
 import { Select } from "@/features/vtt/dados3d/ResultadoRolagem";
-import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, ListChecks, Search, Shirt, Trash2, Warehouse, X } from "lucide-react";
+import { ArrowRightLeft, Backpack, Check, ChevronUp, Eye, GripVertical, Hand, ListChecks, RotateCcw, Search, Shirt, Tag, Trash2, Warehouse, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 
@@ -65,7 +66,11 @@ export interface ItemHud {
   espacosPorItem: number;
   /** Espaços que o item ocupa NA MOCHILA (já com a regra de pilha aplicada). */
   ocupa: number;
+  /** Preço por unidade (o editado, se houver). */
   preco: number | null;
+  /** Preço do catálogo, para onde a edição volta. */
+  precoDoLivro?: number | null;
+  precoEditado?: boolean;
   /** Texto ou nó (o painel real passa o texto com glossário). */
   descricao?: ReactNode;
   destaque?: { rotulo: string; valor: string; sufixo?: string | null } | null;
@@ -105,6 +110,8 @@ export interface PropsInventarioHud {
   onUsar: (id: string) => void;
   onAjustar: (id: string, delta: number) => void;
   onMover: (id: string, destinoId: string) => void;
+  /** Edita o preço por unidade; `null` desfaz a edição. Ausente = sem a opção. */
+  onDefinirPreco?: (id: string, preco: number | null) => void;
   onDescartar: (id: string) => void;
   onReordenar?: (id: string, targetId: string, side: "antes" | "depois") => void;
   /** Ficha completa do item para o modal (o mesmo da aba Equipamentos). Ausente = cartão antigo. */
@@ -300,9 +307,9 @@ export function InventarioHud(props: PropsInventarioHud) {
               setEmSelecao(!emSelecao); setMarcados(new Set());
             }}><ListChecks size={18} strokeWidth={1.6} aria-hidden="true" /></button>}
           {props.onAbrirMercado && !props.somenteLeitura && (
-            <button type="button" className="ih-mercado" onClick={() => { setAncora(null); props.onAbrirMercado!(); }}>
+            <button type="button" className="botao botao--outline botao--laranja botao--m" onClick={() => { setAncora(null); props.onAbrirMercado!(); }}>
               <Glifo d="M3 4h2l2 11h11l2-8H6m3 13a1 1 0 1 0 0-.01M17 20a1 1 0 1 0 0-.01" tam={18} />
-              <span className="ih-mercado-rot">Mercado</span>
+              Mercado
             </button>
           )}
         </div>
@@ -332,6 +339,7 @@ export function InventarioHud(props: PropsInventarioHud) {
               onVer={(el) => abrir(it.id, el)}
               onUsar={() => props.onUsar(it.id)}
               onMover={(d) => moverItem(it.id, d)}
+              onDefinirPreco={props.onDefinirPreco && ((preco) => props.onDefinirPreco?.(it.id, preco))}
               onDescartar={() => descartarItem(it.id)} />
           );
         })()}
@@ -346,6 +354,7 @@ export function InventarioHud(props: PropsInventarioHud) {
             onUsar={() => { props.onUsar(selecionado.id); if (selecionado.examinar) setAncora(null); }}
             onAjustar={(d) => props.onAjustar(selecionado.id, d)}
             onMover={(d) => { moverItem(selecionado.id, d); setAncora(null); }}
+            onDefinirPreco={props.onDefinirPreco && ((preco) => props.onDefinirPreco?.(selecionado.id, preco))}
             onDescartar={() => { descartarItem(selecionado.id); setAncora(null); }} />
         )}
       </div>
@@ -355,7 +364,7 @@ export function InventarioHud(props: PropsInventarioHud) {
           onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMenuLote(false); }}>
           {!descarteLote && <>
           <span className="ih-lote-contagem" aria-live="polite"><strong>{escolhidos.length}</strong><span>{escolhidos.length === 1 ? "selecionado" : "selecionados"}</span></span>
-          <button type="button" className="ih-lote-todos" disabled={!visiveis.length}
+          <button type="button" className="botao botao--outline botao--neutro botao--m" disabled={!visiveis.length}
             aria-pressed={visiveis.length > 0 && escolhidos.length === visiveis.length}
             title={escolhidos.length === visiveis.length ? "Limpar seleção" : "Selecionar todos os itens visíveis"}
             onClick={() => { setMenuLote(false); setMarcados(escolhidos.length === visiveis.length ? new Set() : new Set(visiveis.map(i => i.id))); }}>
@@ -363,30 +372,30 @@ export function InventarioHud(props: PropsInventarioHud) {
           </button>
           <span className="ih-lote-separador" aria-hidden="true" />
           <div className="ih-lote-destinos">
-            <button type="button" className="ih-lote-mover" aria-expanded={menuLote} aria-controls="ih-lote-destinos"
+            <button type="button" className="botao botao--neutro botao--m ih-lote-mover" aria-expanded={menuLote} aria-controls="ih-lote-destinos"
               disabled={!escolhidos.length} onClick={() => setMenuLote(!menuLote)}>
               <ArrowRightLeft size={16} strokeWidth={1.7} /><span>Mover itens</span><ChevronUp size={14} data-aberto={menuLote || undefined} />
             </button>
-            {menuLote && <div id="ih-lote-destinos" className="ih-lote-menu" aria-label="Destino dos itens">
-              <span className="ih-tag">Mover para</span>
-              <button type="button" disabled={!escolhidos.some(i => i.local !== "mochila")} onClick={() => moverSelecionados("mochila")}><Backpack size={17} strokeWidth={1.6} />Mochila<ArrowRight size={14} /></button>
-              <button type="button" disabled={!escolhidos.some(i => i.local !== "abrigo")} onClick={() => moverSelecionados("abrigo")}><Warehouse size={17} strokeWidth={1.6} />Abrigo<ArrowRight size={14} /></button>
-            </div>}
+            {menuLote && <div id="ih-lote-destinos" className="cbt ih-lote-menu" role="menu" aria-label="Destino dos itens"><Caixa className="mnu solto"><div className="ls">
+              <span className="mh">Mover para</span>
+              <LinhaMenuHud icone={<Backpack size={18} strokeWidth={1.7} aria-hidden="true" />} nome="Mochila" desligada={!escolhidos.some(i => i.local !== "mochila")} onClick={() => moverSelecionados("mochila")} />
+              <LinhaMenuHud icone={<Warehouse size={18} strokeWidth={1.7} aria-hidden="true" />} nome="Abrigo" desligada={!escolhidos.some(i => i.local !== "abrigo")} onClick={() => moverSelecionados("abrigo")} />
+            </div></Caixa></div>}
           </div>
           </>}
           {descarteLote ? (
             <div className="ih-lote-confirmacao" role="group" aria-label="Confirmar descarte dos itens selecionados">
               <span>Descartar {descarteLote.length} {descarteLote.length === 1 ? "item" : "itens"}?</span>
-              <button type="button" className="ih-lote-descartar" onClick={descartarSelecionados}>Confirmar</button>
-              <button type="button" onClick={() => setDescarteLote(null)}>Cancelar</button>
+              <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setDescarteLote(null)}>Cancelar</button>
+              <button type="button" className="botao botao--vermelho botao--m" onClick={descartarSelecionados}>Confirmar</button>
             </div>
           ) : (
-            <button type="button" className="ih-lote-descartar" disabled={!escolhidos.length}
+            <button type="button" className="botao botao--outline botao--vermelho botao--m" disabled={!escolhidos.length}
               onClick={() => { setMenuLote(false); setDescarteLote(escolhidos.map(i => i.id)); }}>
               <Trash2 size={16} strokeWidth={1.7} /><span>Descartar</span>
             </button>
           )}
-          {!descarteLote && <button type="button" className="ih-lote-fechar" title="Encerrar seleção" aria-label="Encerrar seleção" onClick={() => { setEmSelecao(false); setMarcados(new Set()); setMenuLote(false); }}><X size={16} strokeWidth={1.7} /></button>}
+          {!descarteLote && <button type="button" className="botao botao--ghost botao--neutro botao--icone botao--m" title="Encerrar seleção" aria-label="Encerrar seleção" onClick={() => { setEmSelecao(false); setMarcados(new Set()); setMenuLote(false); }}><X size={16} strokeWidth={1.7} /></button>}
         </div>
       </div>}
       </div>
@@ -615,7 +624,8 @@ function Lista({ itens, vista, capacidade, casa, termo, livre, inicio, quente, s
 }
 
 /* ── cartão flutuante ── */
-function CartaoItem({ item: it, ancora, palco, podeCrescer, somenteLeitura, destinos, onFechar, onUsar, onAjustar, onMover, onDescartar, ficha, onGerenciarSuporte }: {
+function CartaoItem({ item: it, ancora, palco, podeCrescer, somenteLeitura, destinos, onFechar, onUsar, onAjustar, onMover, onDescartar, onDefinirPreco, ficha, onGerenciarSuporte }: {
+  onDefinirPreco?: (preco: number | null) => void;
   onGerenciarSuporte?: () => void;
   item: ItemHud; ancora: Ancora; palco: React.RefObject<HTMLDivElement | null>; ficha?: PecaHud | null;
   podeCrescer: boolean; somenteLeitura: boolean; destinos: DestinoHud[];
@@ -676,7 +686,7 @@ function CartaoItem({ item: it, ancora, palco, podeCrescer, somenteLeitura, dest
                   <span aria-live="polite">{it.quantidade}</span>
                   <button type="button" disabled={!podeCrescer} onClick={() => onAjustar(+1)} aria-label="Aumentar quantidade">+</button>
                 </div>
-                <button type="button" className="ih-usar" disabled={!it.usavel} onClick={onUsar}
+                <button type="button" className="botao botao--neutro" style={{ flex: 1 }} disabled={!it.usavel} onClick={onUsar}
                   title={it.usavel ? undefined : "Este item não declara uso automatizável."}>
                   {it.examinar ? "Examinar" : it.usavel ? "Usar" : "Passivo"}
                 </button>
@@ -689,7 +699,7 @@ function CartaoItem({ item: it, ancora, palco, podeCrescer, somenteLeitura, dest
 
   if (ficha) {
     return <FichaItemModal p={ficha} fixo onFechar={onFechar} rodape={somenteLeitura ? undefined : (
-      <RodapeItem onGerenciarSuporte={ficha.suporteMunicao ? onGerenciarSuporte : undefined} item={it} podeCrescer={podeCrescer} destinos={destinos} onUsar={onUsar} onAjustar={onAjustar} onMover={onMover} onDescartar={onDescartar} />
+      <RodapeItem onGerenciarSuporte={ficha.suporteMunicao ? onGerenciarSuporte : undefined} item={it} podeCrescer={podeCrescer} destinos={destinos} onUsar={onUsar} onAjustar={onAjustar} onMover={onMover} onDescartar={onDescartar} onDefinirPreco={onDefinirPreco} />
     )} />;
   }
 
@@ -756,8 +766,8 @@ function Descartar({ onFeito }: { onFeito: () => void }) {
     <div className="ih-descartar-confirmacao" role="group" aria-label="Excluir item?"
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setConfirmando(false); } }}>
       <span className="ih-tag">Excluir item?</span>
-      <button type="button" className="ih-descartar-confirmar" autoFocus onClick={onFeito}>Excluir</button>
-      <button type="button" onClick={() => setConfirmando(false)}>Cancelar</button>
+      <button type="button" className="botao botao--vermelho botao--p" autoFocus onClick={onFeito}>Excluir</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setConfirmando(false)}>Cancelar</button>
     </div>
   );
   return (
@@ -774,7 +784,8 @@ function Descartar({ onFeito }: { onFeito: () => void }) {
  * e "⋯" com o resto — cada destino com nome e, isolado, Descartar com
  * confirmação.
  */
-export function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMover, onDescartar, onGerenciarSuporte, acao, travarQuantidade }: {
+export function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMover, onDescartar, onDefinirPreco, onGerenciarSuporte, acao, travarQuantidade }: {
+  onDefinirPreco?: (preco: number | null) => void;
   onGerenciarSuporte?: () => void;
   /** Botão principal no lugar de "Usar" (o Bando põe Pegar/Devolver). */
   acao?: { rotulo: string; agir: () => void };
@@ -784,53 +795,72 @@ export function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar,
   onUsar: () => void; onAjustar: (d: number) => void; onMover: (destino: string) => void; onDescartar: () => void;
 }) {
   const [menu, setMenu] = useState(false);
-  const [confirmando, setConfirmando] = useState(false);
+  const [editandoPreco, setEditandoPreco] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!menu) { setConfirmando(false); return; }
+    if (!menu) { setEditandoPreco(false); return; }
     const fora = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setMenu(false); };
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setMenu(false); } };
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); if (editandoPreco) setEditandoPreco(false); else setMenu(false); } };
     window.addEventListener("pointerdown", fora);
     window.addEventListener("keydown", tecla, true);
     return () => { window.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", tecla, true); };
-  }, [menu]);
+  }, [menu, editandoPreco]);
   const principal = destinos.find((d) => d.principal && d.motivo == null);
   const outros = destinos.filter((d) => d.motivo == null && d !== principal);
   return (
     <div className="ih-modal-acoes" ref={ref}>
-      <span className="ih-modal-acoes-qtd">
-        <button type="button" disabled={travarQuantidade || it.quantidade <= 1} onClick={() => onAjustar(-1)} aria-label="Diminuir quantidade">−</button>
-        <ResourceValueCard atual={it.quantidade} max={podeCrescer && !travarQuantidade ? 9999 : it.quantidade} min={travarQuantidade ? it.quantidade : 1} rotulo="Quantidade" mostrarMax={false}
-          className="ih-modal-acoes-valor" inputClassName="ih-modal-acoes-input" testIdPrefix="console-inv"
-          onGravar={(v) => { if (v !== it.quantidade) onAjustar(v - it.quantidade); }} />
-        <button type="button" disabled={travarQuantidade || !podeCrescer} onClick={() => onAjustar(+1)} aria-label="Aumentar quantidade">+</button>
-        <small>unid.</small>
-      </span>
+      <ContadorQuantidade valor={it.quantidade} min={travarQuantidade ? it.quantidade : 1} max={podeCrescer && !travarQuantidade ? 9999 : it.quantidade}
+        unidade="unid." testIdPrefix="console-inv" onMudar={(v) => onAjustar(v - it.quantidade)} />
       <span style={{ flex: 1 }} />
-      {onGerenciarSuporte && <button type="button" className="ih-modal-acoes-usar" onClick={onGerenciarSuporte}>Munição</button>}
-      {acao ? <button type="button" className="ih-modal-acoes-usar" onClick={acao.agir}>{acao.rotulo}</button>
-        : principal ? <button type="button" className="ih-modal-acoes-usar" onClick={() => onMover(principal.id)}>{rotuloDestino(principal)}</button>
-        : it.usavel && <button type="button" className="ih-modal-acoes-usar" onClick={onUsar}>{it.examinar ? "Examinar" : "Usar"}</button>}
-      <button type="button" className="ih-modal-acoes-mais" data-on={menu || undefined} aria-expanded={menu} aria-haspopup="menu"
+      {onGerenciarSuporte && <button type="button" className={`botao botao--neutro botao--m${acao || principal || it.usavel ? " botao--outline" : ""}`} onClick={onGerenciarSuporte}>Munição</button>}
+      {acao ? <button type="button" className="botao botao--neutro botao--m" onClick={acao.agir}>{acao.rotulo}</button>
+        : principal ? <button type="button" className="botao botao--neutro botao--m" onClick={() => onMover(principal.id)}>{rotuloDestino(principal)}</button>
+        : it.usavel && <button type="button" className="botao botao--neutro botao--m" onClick={onUsar}>{it.examinar ? "Examinar" : "Usar"}</button>}
+      <button type="button" className="botao botao--outline botao--neutro botao--icone botao--m ih-modal-acoes-mais" data-on={menu || undefined} aria-expanded={menu} aria-haspopup="menu"
         aria-label="Mais ações" onClick={() => setMenu((m) => !m)}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
       </button>
       {menu && (
-        <div className="ih-modal-acoes-menu" role="menu">
+        <div className="cbt ih-modal-acoes-menu" role="menu"><Caixa className="mnu solto"><div className="ls">
           {/* Só os destinos possíveis — os indisponíveis só poluíam a lista. */}
-          {outros.map((d) => (
-            <button key={d.id} type="button" role="menuitem" className="ih-modal-acoes-item" onClick={() => { setMenu(false); onMover(d.id); }}>
-              {iconeDestino(d)}{rotuloDestino(d)}
-            </button>
-          ))}
-          {outros.length > 0 && <span className="ih-modal-acoes-sep" />}
-          <button type="button" role="menuitem" className="ih-modal-acoes-item" data-perigo data-confirmando={confirmando || undefined}
-            onClick={() => { if (confirmando) { setMenu(false); onDescartar(); } else setConfirmando(true); }}>
-            <Trash2 aria-hidden="true" />{confirmando ? "Clique de novo para descartar" : "Descartar"}
-          </button>
-        </div>
+          {outros.map((d) => <LinhaMenuHud key={d.id} icone={iconeDestino(d)} nome={rotuloDestino(d)} onClick={() => { setMenu(false); onMover(d.id); }} />)}
+          {onDefinirPreco && (editandoPreco
+            ? <EditorDePreco item={it} onDefinir={onDefinirPreco} onFechar={() => setMenu(false)} />
+            : <LinhaMenuHud icone={<Tag aria-hidden="true" />} nome="Editar preço" onClick={() => setEditandoPreco(true)} />)}
+          <LinhaConfirmarHud key={`descartar-${editandoPreco}`} icone={<Trash2 aria-hidden="true" />} nome="Descartar" confirmar="Clique de novo para descartar" onConfirmar={() => { setMenu(false); onDescartar(); }} />
+        </div></Caixa></div>
       )}
     </div>
+  );
+}
+
+/**
+ * Campo de preço dentro do menu do item, no lugar da linha "Editar preço".
+ * Enter ou ✓ grava; ↺ aparece só no preço já editado e volta ao anterior.
+ */
+function EditorDePreco({ item: it, onDefinir, onFechar }: { item: ItemHud; onDefinir: (preco: number | null) => void; onFechar: () => void }) {
+  const [texto, setTexto] = useState(it.preco == null ? "" : String(it.preco));
+  const gravar = (preco: number | null) => { onDefinir(preco); onFechar(); };
+  const confirmar = () => {
+    if (!texto) return;
+    const preco = Number(texto);
+    gravar(preco === it.precoDoLivro ? null : preco);
+  };
+  const desfazer = it.precoDoLivro != null ? `Voltar para Ⱥ ${fmt(it.precoDoLivro)}` : "Tirar o preço";
+  return (
+    <form className="ih-preco" data-testid="console-inv-preco" onSubmit={(e) => { e.preventDefault(); confirmar(); }}>
+      <label className="ih-preco-rotulo" htmlFor={`ih-preco-${it.id}`}>{it.quantidade > 1 ? "Preço por unidade" : "Preço"}</label>
+      <span className="ih-preco-linha">
+        <span className="ih-preco-campo">
+          <span aria-hidden="true">Ⱥ</span>
+          <input id={`ih-preco-${it.id}`} autoFocus inputMode="numeric" autoComplete="off" value={texto} placeholder="0"
+            onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
+            onChange={(e) => setTexto(e.target.value.replace(/\D/g, "").slice(0, 9))} />
+        </span>
+        {it.precoEditado && <button type="button" className="ih-preco-btn" title={desfazer} aria-label={desfazer} onClick={() => gravar(null)}><RotateCcw aria-hidden="true" /></button>}
+        <button type="submit" className="ih-preco-btn" data-principal disabled={!texto} title="Salvar preço" aria-label="Salvar preço"><Check aria-hidden="true" /></button>
+      </span>
+    </form>
   );
 }
 
@@ -875,57 +905,35 @@ function iconeDestino(d: DestinoHud) {
 }
 
 /**
- * Menu do botão direito numa linha do inventário — o mesmo desenho do
- * menu da aba Equipamentos (`.hx-menu`): cabeçalho com o item, a ação
- * principal em barra (a do item, como Instalar; senão Usar, quando há
- * uso; senão Ver item), o resto em lista e Descartar isolado, com
- * confirmação.
+ * Menu do botão direito numa linha do inventário: a ação do item primeiro
+ * (como Instalar; senão Usar, quando há uso), o resto em seguida e
+ * Descartar no fim, com confirmação.
  */
-function MenuDoItemInventario({ item: it, x, y, destinos, onFechar, onVer, onUsar, onMover, onDescartar }: {
+function MenuDoItemInventario({ item: it, x, y, destinos, onFechar, onVer, onUsar, onMover, onDescartar, onDefinirPreco }: {
+  onDefinirPreco?: (preco: number | null) => void;
   item: ItemHud; x: number; y: number; destinos: DestinoHud[];
   onFechar: () => void; onVer: (el: HTMLElement) => void; onUsar: () => void; onMover: (d: string) => void; onDescartar: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x, top: y });
-  const [confirmando, setConfirmando] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (el) setPos({ left: Math.min(x, window.innerWidth - el.offsetWidth - 8), top: Math.min(y, window.innerHeight - el.offsetHeight - 8) });
-    el?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
-    const fora = (ev: PointerEvent) => { if (!ref.current?.contains(ev.target as Node)) onFechar(); };
-    const tecla = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); onFechar(); } };
-    window.addEventListener("pointerdown", fora);
-    window.addEventListener("keydown", tecla, true);
-    return () => { window.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", tecla, true); };
-  }, [x, y, onFechar]);
+  const [editandoPreco, setEditandoPreco] = useState(false);
   const fazer = (f: () => void) => () => { f(); onFechar(); };
   const verItem = () => { const linha = document.querySelector<HTMLElement>(`.ih-lin[data-id="${it.id}"]`); if (linha) onVer(linha); };
   const principal = destinos.find((d) => d.principal && d.motivo == null);
   const possiveis = destinos.filter((d) => d.motivo == null && d !== principal);
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div ref={ref} className="hx-menu" role="menu" aria-label={`Ações de ${it.nome}`}
-      style={{ ...estiloCategoria(it.temaCategoria ?? it.categoria, it.vertente), left: pos.left, top: pos.top }}
-      onContextMenu={(ev) => ev.preventDefault()}>
-      <CabecalhoMenuItemHud titulo={separarTipo(it.nome).titulo}
-        icone={<ItemCategoryIcon category={it.categoria} weaponName={it.weaponName ?? it.nome} itemType={it.tipo} armorRegions={it.regioes} size={18} strokeWidth={1.6} />}
-        detalhes={<><span>{it.categoriaRotulo}</span>{it.quantidade > 1 && <span>×{it.quantidade}</span>}</>}
-      />
-      <AcaoPrincipalMenuItemHud rotulo={principal ? rotuloDestino(principal) : it.examinar ? "Examinar" : it.usavel ? "Usar" : "Ver item"}
-        agir={fazer(principal ? () => onMover(principal.id) : it.usavel ? onUsar : verItem)} />
-      <div className="hx-menu-secao">
-        {(principal || it.usavel) && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(verItem)}><Eye aria-hidden="true" />Ver item</button>}
-        {possiveis.map((d) => (
-          <button key={d.id} type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => onMover(d.id))}>{iconeDestino(d)}{rotuloDestino(d)}</button>
-        ))}
+  return (
+    <MenuHud ancora={{ x, y }} titulo={separarTipo(it.nome).titulo} sub={`${it.categoriaRotulo}${it.quantidade > 1 ? ` · ×${it.quantidade}` : ""}`}
+      dano={it.destaque?.rotulo === "Dano" ? { valor: it.destaque.valor, tipo: it.destaque.sufixo?.replace(/\n/g, " ") } : null}
+      icone={<ItemCategoryIcon category={it.categoria} weaponName={it.weaponName ?? it.nome} itemType={it.tipo} armorRegions={it.regioes} size={22} strokeWidth={1.6} />}
+      onFechar={onFechar} onEsc={editandoPreco ? () => setEditandoPreco(false) : undefined}>
+      <div className="ls">
+        {principal ? <LinhaMenuHud icone={iconeDestino(principal)} nome={rotuloDestino(principal)} onClick={fazer(() => onMover(principal.id))} />
+          : it.usavel && <LinhaMenuHud icone={it.examinar ? <Search aria-hidden="true" /> : <Hand aria-hidden="true" />} nome={it.examinar ? "Examinar" : "Usar"} onClick={fazer(onUsar)} />}
+        <LinhaMenuHud icone={<Eye aria-hidden="true" />} nome="Ver item" onClick={fazer(verItem)} />
+        {possiveis.map((d) => <LinhaMenuHud key={d.id} icone={iconeDestino(d)} nome={rotuloDestino(d)} onClick={fazer(() => onMover(d.id))} />)}
+        {onDefinirPreco && (editandoPreco
+          ? <EditorDePreco item={it} onDefinir={onDefinirPreco} onFechar={onFechar} />
+          : <LinhaMenuHud icone={<Tag aria-hidden="true" />} nome="Editar preço" onClick={() => setEditandoPreco(true)} />)}
+        <LinhaConfirmarHud key={`descartar-${editandoPreco}`} icone={<Trash2 aria-hidden="true" />} nome="Descartar" confirmar="Clique de novo para descartar" onConfirmar={fazer(onDescartar)} />
       </div>
-      <div className="hx-menu-secao">
-        <button type="button" role="menuitem" className="hx-menu-item" data-perigo data-confirmando={confirmando || undefined}
-          onClick={() => { if (confirmando) { onDescartar(); onFechar(); } else setConfirmando(true); }}>
-          <Trash2 aria-hidden="true" />{confirmando ? "Clique de novo para descartar" : "Descartar"}
-        </button>
-      </div>
-    </div>,
-    document.body,
+    </MenuHud>
   );
 }

@@ -65,11 +65,8 @@
 .va-escolha-bloqueio{min-height:44px}
 .va-escolha-bloqueio>small{font:700 9.5px/1 var(--ar-mono);letter-spacing:.12em;color:var(--ca-suave)}
 .va-escolha-bloqueio>small[data-usado=true]{color:#8fa6b4}
-.ar-tela .va-opcao{position:relative;min-height:40px;padding:0 14px;background:transparent;border:1px solid #24394a;font:700 10.5px/1 var(--ar-mono);letter-spacing:.12em;color:#eef4f7;transition:background .14s,border-color .14s}
-.ar-tela .va-opcao:not(:disabled):hover{border-color:var(--ca-borda);background:color-mix(in srgb,var(--ca-halo) 45%,transparent)}
 
 /* Rodapé sem botão à esquerda: o espaço segura o centro. */
-.va-raiz .ar-rodape>span:first-child{flex:1 1 0}
 
 @container rc-eq (max-width:640px){
   .va-chips[data-grade=true]{grid-template-columns:minmax(0,1fr)}

@@ -255,7 +255,7 @@ export function ListaOrganizador({
             <div className="og-vz">
               <div className="og-vz-t">Nada em {menu.nome}</div>
               <p className="og-vz-x">Nenhum título ou texto de {menu.nome} tem “{termo.trim()}”.</p>
-              <div className="og-vz-a"><button type="button" className="og-sec" onClick={() => onBuscarEmTudo(termo.trim())}>Procurar nos cinco menus</button></div>
+              <div className="og-vz-a"><button type="button" className="botao botao--neutro botao--m" onClick={() => onBuscarEmTudo(termo.trim())}>Procurar nos cinco menus</button></div>
             </div>
           )
         ) : (
@@ -273,11 +273,11 @@ export function ListaOrganizador({
                 <p className="og-vz-x">{menu.vazioX}</p>
                 <div className="og-vz-a">
                   {menu.id === "anotacao"
-                    ? <button type="button" className="og-sec" onClick={onCriar}>+ {menu.novo}</button>
+                    ? <button type="button" className="botao botao--neutro botao--m" onClick={onCriar}>+ {menu.novo}</button>
                     : menu.id === "sessao"
-                      ? <button type="button" className="og-sec" onClick={onCriar}>{menu.novo}</button>
-                      : <button type="button" className="og-pri" onClick={onCriar} data-abre-novo>+ {menu.novo}</button>}
-                  {onImportar && <button type="button" className="og-sec" onClick={onImportar} data-testid="organizador-importar-vazio">Importar .md</button>}
+                      ? <button type="button" className="botao botao--neutro botao--m" onClick={onCriar}>{menu.novo}</button>
+                      : <button type="button" className="botao botao--laranja botao--tonal botao--m" onClick={onCriar} data-abre-novo>+ {menu.novo}</button>}
+                  {onImportar && <button type="button" className="botao botao--neutro botao--m" onClick={onImportar} data-testid="organizador-importar-vazio">Importar .md</button>}
                 </div>
               </div>
             ) : grupos.map((g) => (

@@ -160,6 +160,8 @@ export interface ActiveCondition {
   /** ISO timestamp de quando foi removida — null enquanto ativa. */
   removidaEm?: string | null;
   ativa: boolean;
+  /** Ferimento de um Dano Massivo (cap. 14): fica até a pessoa receber tratamento. */
+  ferimento?: { parte: "braco" | "perna" | "cabeca"; lado: "esquerdo" | "direito" | null; tipo: "ferido" | "decepado" | "cegueira" | "surdez" };
   /** Nível atual das condições cumulativas v1.2. Ausente equivale a 1 para compatibilidade. */
   nivel?: number;
   /** Limite canônico copiado na aplicação para permitir renderização sem buscar o catálogo. */
@@ -315,9 +317,29 @@ export interface TemporaryEffect {
   endedReason?: "manual" | "rounds" | "scene" | "rest";
 }
 
+export interface ColapsoDaFicha {
+  ativo: boolean;
+  tipo: "pv" | "pe" | null;
+  /** 0..3. No 3º, só um 10 no dado evita a morte (PV) ou o coma (PE). */
+  segmentos: number;
+  /** O kit parou o marcador; a Condição continua. */
+  estabilizado: boolean;
+  /** Começou nesta rodada: o primeiro teste é no fim da próxima. */
+  recente?: boolean;
+  iniciadoEm?: string;
+  /** null enquanto ativo. */
+  encerradoEm?: string | null;
+  /** Sobreviveu: falta anotar a cicatriz. */
+  cicatrizPendente?: boolean;
+  desfecho?: "morte" | "coma" | null;
+  ultimoEvento?: string;
+}
+
 export interface Character {
   /** Slugs de produtos desejados no mercado. */
   wishlist?: string[];
+  /** Os seis atalhos da barra de combate, na ordem escolhida ("arma:…", "magia:…", "item:…"). Ausente = ordem automática. */
+  atalhos_combate?: string[];
   nome: string;
   atributos: CharacterAttributes;
   pericias: CharacterSkills;
@@ -368,35 +390,21 @@ export interface Character {
     tipo: string;
     indice: number;
     danoPsiquico: number;
+    /** A Válvula de Escape tirou 1 deste dano. */
+    valvula?: true;
     criadoEm: string;
   };
+  /** Válvula de Escape: já usada nesta cena. Volta no fim da cena ou em qualquer descanso. */
+  valvula_de_escape_usada?: boolean;
   /**
-   * Colapso (checkpoint v0.38, PRD 10.7; teste/avanço/desfecho
-   * automáticos de fim de rodada no v0.51) — dispara quando PV ou PE
-   * chega a 0. Ausente = personagem nunca colapsou.
+   * Colapso (cap. 13): PV em 0 deixa Morrendo; PE em −⌈máximo/2⌉ deixa
+   * Delirando. Quem está nos dois ao mesmo tempo tem o físico aqui e o
+   * mental em `colapso_simultaneo`. Ausente = nunca colapsou.
    */
-  colapso?: {
-    ativo: boolean;
-    tipo: "pv" | "pe" | null;
-    /** 0..3 — no 3º, teste imediato: 8+ mantém, senão morte (PV) ou coma (PE). */
-    segmentos: number;
-    /** Estabilizar interrompe o avanço de segmento, mas NÃO cura nem remove Inconsciente. */
-    estabilizado: boolean;
-    iniciadoEm?: string;
-    /** null enquanto ativo. */
-    encerradoEm?: string | null;
-    /** true após sobreviver a um colapso (cura) — campo de cicatriz pendente de preenchimento manual (fora de escopo ainda). */
-    cicatrizPendente?: boolean;
-    /**
-     * Desfecho terminal do 3º segmento (checkpoint v0.51) — `"morte"`
-     * (colapso de PV/físico) ou `"coma"` (colapso de PE/mental).
-     * Ausente/null enquanto o personagem não atingiu o desfecho. A
-     * resolução narrativa final (remover da mesa, ficha de coma) fica a
-     * cargo do narrador — este campo só REGISTRA o desfecho mecânico.
-     */
-    desfecho?: "morte" | "coma" | null;
-    ultimoEvento?: string;
-  };
+  colapso?: ColapsoDaFicha;
+  colapso_simultaneo?: ColapsoDaFicha;
+  /** Colapsos de cada tipo desde o último descanso longo: o marcador do próximo já começa com eles, até 2. */
+  colapsos_desde_descanso?: { pv?: number; pe?: number };
   /**
    * Histórico de evolução (checkpoint v0.40, PRD 4.3) — append-only,
    * nunca reescrito/apagado. Cobre ganho/gasto de PM e ajustes
@@ -454,7 +462,7 @@ export interface Character {
   /** Até três distorções de identidade do capítulo 19, separadas de Marcas/Traços de Ruptura. */
   distorcoes_identidade?: string[];
   /** Moldura, cor e brilho do token no mapa (janela "Retrato e token"). Herdado pelos tokens do personagem. */
-  token_moldura?: { moldura: string; cor: string; brilho: boolean };
+  token_moldura?: { moldura: string; cor: string; brilho: boolean; olhos?: [number, number] };
   /**
    * Marca que a Integridade chegou a 0 por causa de uma Ruptura
    * (checkpoint v0.45, PRD 10.6: "Se a perda final veio de Ruptura,
@@ -586,7 +594,7 @@ export interface Character {
   /**
    * Malabarista › Espetáculo Mortal (N3, checkpoint talentos, Fase 10) — sequência
    * armada (3 armas leves de Arremesso já consumidas do inventário); promove
-   * falha_limitada→sucesso_limitado no PRÓXIMO teste de Precisão, consumido por
+   * falha_limitada→sucesso_limitado no PRÓXIMO teste de Pontaria, consumido por
    * confirmação em RollsTab.
    */
   espetaculo_mortal_ativo?: { opcao: "convergencia" | "dispersao"; concedidoEm: string };
@@ -867,13 +875,16 @@ export interface Character {
         guardado fora do corpo (não pesa) — ver carga.ts. */
     estado: "equipado" | "empunhado" | "acesso_rapido" | "mochila" | "abrigo";
     /** Encaixe escolhido no Equipamento (mão/posição) — ver `setItemEmEncaixe`. */
-    modoAtaqueEscolhido?: string;
     municaoCarregadaSlug?: string;
     /** Fonte de recarga padrão da arma (tipo + lugar) — ver `reloadSources.ts`. */
     fonteRecargaPadrao?: { local: "suporte" | "acesso_rapido" | "mochila"; contentSlug: string };
     encaixeEscolhido?: import("./inventory").EncaixeEscolhido;
+    /** Uma peça do kit em cada mão — ver `kits.ts`. */
+    segundaMao?: boolean;
     adquiridoEm: string;
     precoPago?: number;
+    /** Preço por unidade editado na ficha — ver `precoDaInstancia`. */
+    precoProprio?: number;
     /**
      * Runas instaladas nesta instância de item (checkpoint v0.56) —
      * referência ao MODELO publicado (content_type="rune") por slug,
@@ -902,6 +913,8 @@ export interface Character {
     equipadoDefensivo?: boolean;
     equipamentoSlot?: "armadura" | "escudo";
     mitAtual?: number;
+    /** MIT de cada região quando a armadura cobre mais de uma. */
+    mitPorRegiao?: Record<string, number>;
     pdAtual?: number;
     /** Munição atual no carregador/câmara (checkpoint v0.59) — armas de fogo e bestas. */
     municaoAtual?: number;
@@ -972,6 +985,8 @@ export interface Character {
     id: string;
     spellSlug: string;
     aprendidaEm: string;
+    /** Veio da magia adicional do Ranking (ver `escolhasMagia.ts`). */
+    escolha?: "ranking";
   }[];
   /**
    * Nível investido por vertente (checkpoint pós-v0.69) — chave é o
@@ -1193,17 +1208,6 @@ export interface CharacterRulesPayload {
     inventario?: { aretz_iniciais?: number };
   };
   /**
-   * Regra canônica de Colapso (checkpoint v0.51, achado A3 da auditoria
-   * v0.50) — vem do payload real de `regras_personagem.colapso`
-   * (`db_regras_personagem_normalizado_v1_4.json`). Subconjunto mínimo
-   * lido por `resolveCollapseEndRound` (collapse.ts): qual atributo
-   * testar e o limiar de falha por recurso (`gatilhos`), e o desfecho
-   * do teste imediato do 3º segmento (`terceiro_segmento`). Ausente =
-   * `resolveCollapseEndRound` não inventa teste nem desfecho (fallback
-   * defensivo).
-   */
-  colapso?: CollapseRulesPayload;
-  /**
    * Regra canônica de Sobrecarga (checkpoint pós-v0.65) — vem do payload
    * real de `regras_personagem.sobrecarga`. Subconjunto lido por
    * `useOverloadSurge`/`getOverloadWillTestRule` (overload.ts): máximo
@@ -1240,38 +1244,3 @@ export interface OverloadRulesPayload {
   [key: string]: unknown;
 }
 
-/**
- * `payload_automacao`-equivalente de Colapso — não vem de
- * `content_documents` (não é uma condição da Biblioteca), mas do
- * mesmo singleton `character_rule` acima. `falha_se_menor_que`: abaixo
- * disso no teste de fim de rodada avança 1 segmento; 7+ mantém (PRD
- * 10.7). `terceiro_segmento` é aberto (`[key: string]: unknown`)
- * porque o limiar do teste imediato vem codificado no NOME da chave
- * (ex.: `"resultado_8"` → 8, ver `parseTerceiroSegmentoThreshold` em
- * collapse.ts) — evita hardcoded "8" no código.
- */
-export interface CollapseGatilhoTeste {
-  atributo: string;
-  falha_se_menor_que: number;
-}
-
-export interface CollapseGatilho {
-  recurso: "pv" | "pe";
-  /** "fisico" | "mental" — chave usada em `terceiro_segmento.falha` para achar o desfecho certo. */
-  tipo: string;
-  condicao?: string;
-  teste_fim_rodada: CollapseGatilhoTeste;
-}
-
-export interface CollapseTerceiroSegmentoRules {
-  teste_imediato?: boolean;
-  /** ex.: `{ fisico: "morte", mental: "coma_profundo_fora_de_jogo" }`. */
-  falha?: Record<string, string>;
-  [key: string]: unknown;
-}
-
-export interface CollapseRulesPayload {
-  segmentos?: number;
-  gatilhos?: CollapseGatilho[];
-  terceiro_segmento?: CollapseTerceiroSegmentoRules;
-}

@@ -32,7 +32,7 @@ import { reloadFromInventory, loadAmmoSupport } from "./ammunitionSupport";
  *   - `municao_compativel` ausente → tiposMunicaoAceitos: [].
  *   - Aljava não existe como item do catálogo → instanciada na compra
  *     com capacidade padrão 15 + 10 flechas simples (PRD 13.4.1).
- *   - Rajada/Dispersão/múltiplos tiros → fora de escopo.
+ *   - Dispersão → fora de escopo. Rajada entra por `quantidade` (ver rajada.ts).
  */
 
 import type { Character } from "./types";
@@ -847,9 +847,11 @@ function resolveAljavaParaArco(
 export function checkAttackAmmoBlock(
   character: Character,
   itemsModelo: (Pick<ItemContent, "slug" | "subtipo" | "usesAmmunition"> & { municaoMax?: number | null; municaoCompativelSlug?: string | null })[],
-  opts?: { weaponInstanceId?: string },
+  /** `quantidade`: munição que o ataque inteiro gasta (padrão 1). */
+  opts?: { weaponInstanceId?: string; quantidade?: number },
 ): ConsumeAmmoMotivoFalha {
   const inventario = character.inventario ?? [];
+  const quantidade = opts?.quantidade ?? 1;
   let foundWeaponWithAmmo = false;
 
   for (const inst of inventario) {
@@ -863,22 +865,22 @@ export function checkAttackAmmoBlock(
 
     if (modoMunicao === "carregador" || modoMunicao === "virote") {
       const atual = (inst as InventoryItemInstance & Partial<WeaponAmmoInstanceFields>).municaoAtual ?? 0;
-      if (atual <= 0) return "sem_municao";
+      if (atual < quantidade) return "sem_municao";
       return null;
     }
 
     if (modoMunicao === "aljava") {
       const instTyped = inst as InventoryItemInstance & Partial<WeaponAmmoInstanceFields>;
       const aljavaAlvo = resolveAljavaParaArco(character, instTyped);
-      if (!aljavaAlvo?.aljava.autoalimentadora) return (inst.municaoAtual ?? 0) > 0 ? null : "sem_municao";
+      if (!aljavaAlvo?.aljava.autoalimentadora) return (inst.municaoAtual ?? 0) >= quantidade ? null : "sem_municao";
       if (getAljavaTotalFlechas(aljavaAlvo.aljava) === 0) return "sem_municao";
       const stacksComFlechas = aljavaAlvo.aljava.stacks.filter((s) => s.quantidade > 0);
       if (stacksComFlechas.length === 0) return "sem_municao";
       if (stacksComFlechas.length > 1 && !instTyped.selectedFlechaSlug) return "flecha_nao_selecionada";
       if (instTyped.selectedFlechaSlug) {
         const stackEscolhido = stacksComFlechas.find((s) => s.contentSlug === instTyped.selectedFlechaSlug);
-        if (!stackEscolhido) return "flecha_sem_estoque";
-      }
+        if (!stackEscolhido || stackEscolhido.quantidade < quantidade) return "flecha_sem_estoque";
+      } else if (stacksComFlechas[0].quantidade < quantidade) return "sem_municao";
       return null;
     }
   }
@@ -886,26 +888,48 @@ export function checkAttackAmmoBlock(
   return foundWeaponWithAmmo ? null : null;
 }
 
+/** Quanto a arma pode gastar agora: o que está nela, ou as flechas da Aljava autoalimentadora. */
+export function municaoParaAtaque(
+  character: Character,
+  itemsModelo: (Pick<ItemContent, "slug" | "subtipo" | "usesAmmunition"> & { municaoMax?: number | null; municaoCompativelSlug?: string | null })[],
+  weaponInstanceId: string,
+): number | null {
+  const inst = character.inventario?.find((i) => i.id === weaponInstanceId);
+  const modelo = inst && itemsModelo.find((m) => m.slug === inst.itemSlug);
+  if (!inst || !modelo?.usesAmmunition) return null;
+  if (deriveModoMunicao(modelo.subtipo, modelo.municaoMax ?? null, modelo.municaoCompativelSlug ?? null) === "aljava") {
+    const aljava = resolveAljavaParaArco(character, inst)?.aljava;
+    if (aljava?.autoalimentadora) {
+      const stacks = aljava.stacks.filter((s) => s.quantidade > 0);
+      const escolhida = inst.selectedFlechaSlug ? stacks.find((s) => s.contentSlug === inst.selectedFlechaSlug) : stacks.length === 1 ? stacks[0] : undefined;
+      return escolhida?.quantidade ?? 0;
+    }
+  }
+  return inst.municaoAtual ?? 0;
+}
+
 /**
- * Consome 1 unidade de munição da primeira arma "empunhada" no
- * inventário que usa munição.
+ * Consome a munição de um ataque (`quantidade`, padrão 1) da primeira
+ * arma "empunhada" no inventário que usa munição. Sem munição para o
+ * ataque inteiro, não consome nada.
  *
  * - Carregador/virote: decrementa `municaoAtual` da PRÓPRIA instância
- *   em 1. Nunca afeta outra arma, mesmo que compatível com a mesma
- *   munição de estoque. Bloqueia se === 0.
+ *   em `quantidade`. Nunca afeta outra arma, mesmo que compatível com
+ *   a mesma munição de estoque. Bloqueia se não bastar.
  * - Aljava: resolve a Aljava selecionada neste arco e consome da
  *   flecha em `inst.selectedFlechaSlug`; auto-seleciona quando a
  *   Aljava resolvida só tem 1 tipo. Bloqueia se nenhuma Aljava
  *   resolvida, se vazia, ou se há múltiplos tipos sem seleção.
  *
- * Não-automatizado para Rajada/Dispersão — apenas 1 projétil por chamada.
+ * Quem chama decide a quantidade (disparos × munição por disparo).
  */
 export function consumeAttackAmmo(
   character: Character,
   itemsModelo: (Pick<ItemContent, "slug" | "subtipo" | "usesAmmunition"> & { municaoMax?: number | null; municaoCompativelSlug?: string | null })[],
-  opts?: { weaponInstanceId?: string },
+  opts?: { weaponInstanceId?: string; quantidade?: number },
 ): ConsumeAmmoResult {
   const inventario = character.inventario ?? [];
+  const quantidade = opts?.quantidade ?? 1;
   const nenhuma: ConsumeAmmoResult = { character, consumedFromInstanceId: null, consumedFlechaSlug: null, isFlechaEspecial: false, motivoFalha: null };
 
   for (const inst of inventario) {
@@ -917,11 +941,11 @@ export function consumeAttackAmmo(
 
     if (modoMunicao === "carregador" || modoMunicao === "virote") {
       const atual = (inst as InventoryItemInstance & Partial<WeaponAmmoInstanceFields>).municaoAtual ?? 0;
-      if (atual <= 0) return { ...nenhuma, motivoFalha: "sem_municao" };
+      if (atual < quantidade) return { ...nenhuma, motivoFalha: "sem_municao" };
       const novoChar: Character = {
         ...character,
         inventario: inventario.map((i) =>
-          i.id === inst.id ? { ...i, municaoAtual: atual - 1 } : i,
+          i.id === inst.id ? { ...i, municaoAtual: atual - quantidade } : i,
         ),
       };
       return { character: novoChar, consumedFromInstanceId: inst.id, consumedFlechaSlug: inst.municaoCarregadaSlug ?? null, isFlechaEspecial: false, motivoFalha: null };
@@ -932,8 +956,8 @@ export function consumeAttackAmmo(
       const aljavaAlvo = resolveAljavaParaArco(character, instTyped);
       if (!aljavaAlvo?.aljava.autoalimentadora) {
         const current = inst.municaoAtual ?? 0;
-        if (!current) return {...nenhuma,motivoFalha:"sem_municao"};
-        return {...nenhuma, character:{...character,inventario:inventario.map(i=>i.id===inst.id?{...i,municaoAtual:current-1}:i)},consumedFromInstanceId:inst.id,consumedFlechaSlug:inst.municaoCarregadaSlug ?? null,isFlechaEspecial:!!inst.municaoCarregadaSlug && !inst.municaoCarregadaSlug.endsWith("flecha_simples")};
+        if (current < quantidade) return {...nenhuma,motivoFalha:"sem_municao"};
+        return {...nenhuma, character:{...character,inventario:inventario.map(i=>i.id===inst.id?{...i,municaoAtual:current-quantidade}:i)},consumedFromInstanceId:inst.id,consumedFlechaSlug:inst.municaoCarregadaSlug ?? null,isFlechaEspecial:!!inst.municaoCarregadaSlug && !inst.municaoCarregadaSlug.endsWith("flecha_simples")};
       }
       if (getAljavaTotalFlechas(aljavaAlvo.aljava) === 0) return { ...nenhuma, motivoFalha: "sem_municao" };
 
@@ -954,7 +978,8 @@ export function consumeAttackAmmo(
         return { ...nenhuma, motivoFalha: "flecha_nao_selecionada" };
       }
 
-      const novaAljava = consumeFletchaFromAljava(aljavaAlvo.aljava, slugAlvo);
+      let novaAljava: Aljava | null = aljavaAlvo.aljava;
+      for (let i = 0; i < quantidade && novaAljava; i++) novaAljava = consumeFletchaFromAljava(novaAljava, slugAlvo);
       if (!novaAljava) return { ...nenhuma, motivoFalha: "flecha_sem_estoque" };
 
       const novoChar: Character = {
@@ -969,6 +994,21 @@ export function consumeAttackAmmo(
   }
 
   return nenhuma;
+}
+
+/** Devolve o que `consumeAttackAmmo` tirou: à própria arma, ou à Aljava de onde saiu. */
+export function devolverMunicaoDoAtaque(
+  character: Character, gasto: { instanceId: string; flechaSlug: string | null; flechaNome?: string; quantidade: number },
+): Character {
+  return {
+    ...character,
+    inventario: character.inventario?.map((i) => {
+      if (i.id !== gasto.instanceId) return i;
+      return i.aljava && gasto.flechaSlug
+        ? { ...i, aljava: addFletchasToAljava(i.aljava, gasto.flechaSlug, gasto.flechaNome ?? gasto.flechaSlug, gasto.quantidade).aljava }
+        : { ...i, municaoAtual: (i.municaoAtual ?? 0) + gasto.quantidade };
+    }),
+  };
 }
 
 /**

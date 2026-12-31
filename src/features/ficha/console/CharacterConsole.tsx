@@ -29,20 +29,24 @@ import { Eye } from "lucide-react";
 import {
   ImagemRecusadaError,
   enviarParaUrlAssinada,
-  prepararRecorteQuadrado,
+  dadosDaInteira,
+  prepararRetrato,
 } from "@/lib/vtt/imagePreparation";
 import {
   cancelarUploadAction,
   definirAvatarPersonagemAction,
   finalizarUploadAvatarAction,
-  lerAvatarAssinadoAction,
+  guardarImagemInteiraAction,
   reservarUploadAction,
 } from "@/lib/vtt/imageActions";
+import { adiantarAvatar, avatarGuardado, buscarAvatar, esquecerAvatar } from "./avatarEmMemoria";
 import { JanelaRetratoToken } from "./JanelaRetratoToken";
 import { estiloTokenDe } from "@/lib/vtt/estiloToken";
 import { ConsoleWindow } from "./ConsoleWindow";
+import { TrocarPersonagem } from "./TrocarPersonagem";
 import { Scrollbar } from "./scrollbar";
 import { DecoTop } from "./deco";
+import { SEM_MESA, type NaMesa } from "./naMesa";
 import { EquipmentPanel } from "./panels/EquipmentPanel";
 import { InventarioPanel } from "./panels/InventarioPanel";
 import { MagiasPanel } from "./panels/MagiasPanel";
@@ -56,12 +60,11 @@ import { MinimizedDockContent } from "./panels/MinimizedDockContent";
 import { AvancoChip, CompletarCriacaoChip, DescansoChip, ModoChip, GravacaoChip } from "./panels/ModoEvolucao";
 import { useJanelasDaMesa } from "@/features/vtt/shell/JanelasDaMesa";
 import dynamic from "next/dynamic";
-import { useConsoleCloseOverride } from "./ConsoleCloseContext";
+import { useAtalhoInicialConsole, useConsoleCloseOverride, useConsoleEmPagina, useSubstituirCarregamento } from "./ConsoleCloseContext";
 import type { RankingV12 } from "@/lib/rulesetV12";
 // A Forja de evolução (e o forja.css) só carregam quando alguém evolui.
 const JanelaEvolucao = dynamic(() => import("@/features/vtt/painel/janelas/JanelaEvolucao").then((m) => m.JanelaEvolucao), { ssr: false });
 import {
-  AttackModal,
   BackpackPickerModal,
   ConfirmModal,
   type TipoDefesa,
@@ -73,24 +76,48 @@ import { RetornoJanela } from "./panels/personagem/RetornoJanela";
 import { DescansoJanela } from "./panels/personagem/DescansoJanela";
 import { RankingJanela } from "./panels/personagem/RankingJanela";
 import { SurtoJanela } from "./panels/personagem/SurtoJanela";
-import { AbaPersonagem } from "./panels/personagem/AbaPersonagem";
+import { AbaPersonagem, type DescricaoDoTeste } from "./panels/personagem/AbaPersonagem";
+import { RetratoInteiro } from "./panels/personagem/MenusDaAba";
+import { JanelaFicha } from "./panels/personagem/JanelaFicha";
+import type { TableLogVisibility } from "@/lib/table";
 import { AdicionarCondicaoJanela, CondicaoDetalheJanela } from "./panels/personagem/CondicaoJanelas";
 import { PainelRolagem, type PrefillRolagem } from "./panels/PainelRolagem";
+import { descricaoDoDano } from "./panels/InventarioPanel";
+import { ataqueCorpoACorpo } from "@/lib/character/attackWeapon";
 import { AvisoRecarga, JanelaRecarga } from "./panels/JanelaRecarga";
 import { JanelaBancada } from "./panels/JanelaBancada";
 import type { Bancada } from "@/lib/character/supportLoadout";
 import type { FonteRecarga } from "@/lib/character/reloadSources";
-import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import type { ConsoleApi, ConsolePin } from "./types";
-import { GlossarioDoConsole } from "./TextoComRegras";
-import { parseTerceiroSegmentoThreshold, pisoPeNegativo, type CharacterAttributes, type InventoryItemInstance, type ItemContent } from "@/lib/character";
+import { GlossarioDoConsole, TextoComRegras } from "./TextoComRegras";
+import { ATRIBUTO_DO_COLAPSO, MAX_COLLAPSE_SEGMENTS, colapsoAtivo, condicaoDoColapso } from "@/lib/character/collapse";
+import { escolhasDeMagia, faltamNaEscolha, pisoPeNegativo, type CharacterAttributes, type InventoryItemInstance, type ItemContent } from "@/lib/character";
+
+/** A arma empunhada vira uma rolagem: perícia e dano de cada jeito de atacar. */
+function prefillDeAtaque(instancia: InventoryItemInstance, modelo: ItemContent, corpo: number): PrefillRolagem {
+  const ids = modelo.modosAtaque?.length ? modelo.modosAtaque.map((m) => m.id) : [undefined];
+  const modos = ids.map((id) => {
+    const aDistancia = !ataqueCorpoACorpo(modelo, id);
+    const dano = descricaoDoDano(modelo, corpo, id);
+    return {
+      id: id ?? "unico",
+      nome: id === "arremesso" ? "Arremesso" : "Corpo a corpo",
+      periciaId: modelo.modosAtaque?.find((m) => m.id === id)?.pericia_teste ?? modelo.periciaAtaque ?? (aDistancia ? "pontaria" : "luta"),
+      dano: dano && [dano.dado, dano.tipo?.replace(/\n/g, "")].filter(Boolean).join(" "),
+      aDistancia,
+    };
+  });
+  return { tipo: "ataque", acao: instancia.itemNome, periciaId: modos[0].periciaId, modos };
+}
 
 /** Estado do modal auxiliar aberto no momento (um por vez). */
 type Aux =
-  | { tipo: "rolagem"; prefill: PrefillRolagem }
+  /** `direto`: rola sem abrir a janela; `vez` separa duas rolagens iguais seguidas. */
+  | { tipo: "rolagem"; prefill: PrefillRolagem; direto?: { visibilidade: TableLogVisibility; vez: number } }
+  | { tipo: "descricao"; descricao: DescricaoDoTeste }
+  | { tipo: "retrato" }
   | { tipo: "surto" }
   | { tipo: "mochila"; slot: BodySlotId }
-  | { tipo: "ataque"; instancia: InventoryItemInstance; modelo: ItemContent; slot: BodySlotId }
   | { tipo: "bancada"; instancia: InventoryItemInstance; bancada: Bancada }
   | { tipo: "recarga"; instancia: InventoryItemInstance; fontes: FonteRecarga[]; municao: { atual: number; max: number } }
   | { tipo: "condicao" }
@@ -145,6 +172,11 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
    */
   const [aux, setAux] = useState<Aux>(null);
   const consoleDaMesa = useConsoleDaMesa();
+  /** Na mesa, com um token só na cena, agir pela ficha abre a tela do combate no mapa. */
+  const quemAge = api.somenteLeitura ? null : api.mesa?.characterId ?? null;
+  const naMesa = useMemo<NaMesa>(() => (!consoleDaMesa || !quemAge ? SEM_MESA : {
+    pode: (x) => consoleDaMesa.podeAgir(quemAge, x), fazer: (x) => consoleDaMesa.agirCom(quemAge, x),
+  }), [consoleDaMesa, quemAge]);
   const [avisoRecarga, setAvisoRecarga] = useState<{ ok: boolean; mensagem: string; desfazer?: () => void; seq: number } | null>(null);
   const fecharAvisoRecarga = useMemo(() => () => setAvisoRecarga(null), []);
   /**
@@ -164,6 +196,8 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       const bancada = api.bancadaSuporte(instancia.id);
       if (bancada) { setAux({ tipo: "bancada", instancia, bancada }); return; }
     }
+    // No combate, recarregar custa PA: é a mesa que faz.
+    if (naMesa.fazer({ faz: "recarregar", armaId: instancia.id })) return;
     const info = api.fontesRecarga(instancia.id);
     if (!info) { api.recarregar(instancia.id); return; }
     if (info.cheia) { avisar({ ok: false, mensagem: "A arma já está cheia." }); return; }
@@ -173,24 +207,6 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     const modelo = api.catalogo.get(instancia.itemSlug);
     setAux({ tipo: "recarga", instancia, fontes: info.fontes,
       municao: { atual: instancia.municaoAtual ?? 0, max: modelo?.municaoMax ?? 0 } });
-  }
-  const rolarNaMesa = useRolarNaMesa();
-  /**
-   * O dano psíquico do surto rola nos dados 3D da mesa (cor do PE): as
-   * faces que pararem SÃO o dano. Sem mesa (fora do VTT) ou com fórmula
-   * que não for NdS(+M), cai no sorteio de sempre.
-   */
-  async function rolarSurto(tipo: string, pontos = 1) {
-    const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(api.dadoDoSurto.replace(/\s+/g, ""));
-    if (!rolarNaMesa || !m) { api.usarSobrecarga(tipo, undefined, pontos); return; }
-    // Todos os pontos rolam juntos (3 pontos de 1d4 → 3d4 de uma vez).
-    const porSurto = Number(m[1]);
-    const pedido = Array.from({ length: porSurto * pontos }, (_, i) => ({ id: `surto-${i}`, sides: Number(m[2]) }));
-    const fisicos = await rolarNaMesa(pedido, "#8d62e8");
-    const mod = m[3] ? Number(m[3]) : 0;
-    const danos = Array.from({ length: pontos }, (_, i) =>
-      Math.max(0, fisicos.slice(i * porSurto, (i + 1) * porSurto).reduce((soma, d) => soma + d.value, 0) + mod));
-    api.usarSobrecarga(tipo, danos, pontos);
   }
   /**
    * Personagem RUPTURA v1.2: o avanço de Ranking é o caminho da progressão;
@@ -206,6 +222,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
   const classeId = (api.character as { progressao?: { classe_id?: string } }).progressao?.classe_id;
   const temClasse = !!classeId;
   const janelas = useJanelasDaMesa();
+  const emPagina = useConsoleEmPagina();
   const fecharConsole = useConsoleCloseOverride();
   /**
    * Na mesa, a Forja de evolução é uma janela da mesa: a ficha fecha e
@@ -218,6 +235,19 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       fecharConsole();
     } else setAux({ tipo: "avanco", alvo });
   };
+  // Clicado no topo enquanto a ficha carregava: abre uma vez só, e depois
+  // de a janela de carregamento sair — as janelas auxiliares se centram
+  // na primeira `.rc-window` da página, que até lá é a dela.
+  const atalhoInicial = useAtalhoInicialConsole();
+  const atalhoFeito = useRef(false);
+  const trocandoJanela = !!useSubstituirCarregamento();
+  const { definirModo } = api;
+  useEffect(() => {
+    if (!atalhoInicial || trocandoJanela || atalhoFeito.current) return;
+    atalhoFeito.current = true;
+    if (atalhoInicial === "ajustar") definirModo("evolucao");
+    else setAux({ tipo: atalhoInicial });
+  }, [atalhoInicial, trocandoJanela, definirModo]);
   const tabpanelRef = useRef<HTMLDivElement>(null);
 
   // TROCA DE ABA — um método só, pra todas, nos limites das skills do
@@ -296,7 +326,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
    * nada mais: o arquivo pertence à CAMPANHA (é dela a quota e o caminho
    * no Storage), e um rascunho pessoal não tem campanha a que pertencer.
    */
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(() => avatarGuardado(api.mesa?.characterId ?? null));
   const [avatarErro, setAvatarErro] = useState<string | null>(null);
   /** Modal de envio aberto; `arquivo` quando a imagem já veio solta no avatar. */
   const [envioAvatar, setEnvioAvatar] = useState<{ arquivo: File | null } | null>(null);
@@ -305,8 +335,9 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
 
   // A URL assinada do avatar já gravado. O id é coluna de `characters`
   // (não vem no payload do console), então quem resolve id → assinatura
-  // é o servidor, numa ida só. Recarrega ao abrir e a cada 4 min — as
-  // URLs valem 5.
+  // é o servidor, numa ida só. O arquivo fica em memória
+  // (`avatarEmMemoria`), então reabrir mostra a imagem na hora; a
+  // consulta ao abrir e a cada 4 min só descobre se o avatar mudou.
   const campaignId = mesa?.campaignId ?? null;
   const characterId = mesa?.characterId ?? null;
   const soltoId = mesa ? null : api.personagemSoltoId ?? null;
@@ -321,10 +352,12 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     if (!aberto || !campaignId || !characterId) return;
     let vivo = true;
     const buscar = () => {
-      void lerAvatarAssinadoAction(campaignId, characterId).then((r) => {
-        if (vivo && r.ok && r.dados?.url) setAvatarUrl(r.dados.url);
+      void buscarAvatar(campaignId, characterId).then((url) => {
+        if (vivo && url !== undefined) setAvatarUrl(url);
       });
     };
+    // O da lista entra já; a consulta abaixo só o troca se tiver mudado.
+    void adiantarAvatar(characterId).then((url) => { if (vivo && url) setAvatarUrl(url); });
     buscar();
     const timer = setInterval(buscar, 4 * 60 * 1000);
     return () => { vivo = false; clearInterval(timer); };
@@ -341,9 +374,10 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       setAvatarEnviando(true);
       setAvatarErro(null);
       try {
-        const preparada = await prepararRecorteQuadrado(arquivo, recorte);
+        const preparada = await prepararRetrato(arquivo, recorte);
         const dados = new FormData();
         dados.set("arquivo", new File([preparada.blob], "avatar.webp", { type: "image/webp" }));
+        if (preparada.inteira) dados.set("inteira", new File([preparada.inteira], "inteira.webp", { type: "image/webp" }));
         const r = await enviarAvatarPessoalAction(soltoId, dados);
         if (!r.ok) throw new Error(r.erro ?? "Não foi possível enviar a imagem.");
         setAvatarUrl(r.url ?? preparada.previewUrl);
@@ -357,14 +391,14 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     }
     if (!mesa) {
       // Sem mesa não há onde guardar; a prévia local vale nesta sessão.
-      try { setAvatarUrl((await prepararRecorteQuadrado(arquivo, recorte)).previewUrl); return true; }
+      try { setAvatarUrl((await prepararRetrato(arquivo, recorte)).previewUrl); return true; }
       catch (e) { setAvatarErro(e instanceof Error ? e.message : "Não foi possível processar a imagem."); return false; }
     }
     setAvatarEnviando(true);
     setAvatarErro(null);
     let reservaId: string | null = null;
     try {
-      const preparada = await prepararRecorteQuadrado(arquivo, recorte);
+      const preparada = await prepararRetrato(arquivo, recorte);
       const reserva = await reservarUploadAction(
         mesa.campaignId, preparada.sha256, "avatar", null, mesa.characterId,
       );
@@ -383,9 +417,17 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
         if (!r.ok) throw new Error(r.erro ?? "Não foi possível concluir o envio.");
       }
 
-      // Mostra o recorte local na hora; a URL assinada chega logo em
-      // seguida pelo efeito acima e substitui esta sem piscar.
+      // Mostra o recorte local na hora; a próxima consulta do efeito
+      // acima troca pelo arquivo gravado sem piscar.
+      esquecerAvatar(mesa.characterId);
       setAvatarUrl(preparada.previewUrl);
+      reservaId = null;
+      if (preparada.inteira) {
+        const r = await guardarImagemInteiraAction(
+          mesa.campaignId, preparada.sha256, { characterId: mesa.characterId }, dadosDaInteira(preparada.inteira),
+        );
+        if (!r.ok) throw new Error(`O avatar foi salvo só com o recorte: ${r.erro ?? "a imagem inteira não subiu."}`);
+      }
       return true;
     } catch (e) {
       // Reserva viva sem uso prende quota até vencer; devolver aqui é
@@ -423,6 +465,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     try {
       const r = await definirAvatarPersonagemAction(mesa.campaignId, mesa.characterId, null);
       if (!r.ok) throw new Error(r.erro ?? "Não foi possível remover o avatar.");
+      esquecerAvatar(mesa.characterId);
       setAvatarUrl(null);
       return true;
     } catch (e) {
@@ -433,6 +476,11 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     }
   }
 
+  /* Ponto laranja na aba Magias enquanto houver magia a escolher. */
+  const magiasParaAprender = useMemo(
+    () => !api.somenteLeitura && escolhasDeMagia(api.character, api.magias.spells).some((e) => faltamNaEscolha(e) > 0),
+    [api.character, api.magias.spells, api.somenteLeitura],
+  );
   const inventario = useMemo(() => api.character.inventario ?? [], [api.character.inventario]);
   const projecao = useMemo(
     () => projectBodySlots(inventario as InventoryItemInstance[], api.catalogo),
@@ -452,28 +500,30 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     if (api.somenteLeitura) return;
     setAux({ tipo: "rolagem", prefill: { tipo: "pericia", periciaId: id, atributoId } });
   }
-  function rolarTesteDecisivoColapso() {
-    const tipo = api.character.colapso?.tipo;
-    const gatilho = api.regras?.colapso?.gatilhos?.find((item) => item.recurso === tipo);
-    const atributoId = gatilho?.teste_fim_rodada.atributo;
-    const cd = parseTerceiroSegmentoThreshold(api.regras?.colapso);
-    if ((atributoId !== "corpo" && atributoId !== "mente" && atributoId !== "animo") || cd == null) {
-      setAux({ tipo: "aviso", titulo: "Teste de Colapso", mensagem: "A regra canônica do teste decisivo está incompleta." });
-      return;
-    }
-    setAux({ tipo: "rolagem", prefill: { tipo: "colapso", atributoId, cd } });
+  const vezDaRolagem = useRef(0);
+  /** Menu do botão direito: rola na hora, com quem vê já escolhido. */
+  function rolarDireto(periciaId: string | null, atributoId: keyof CharacterAttributes, visibilidade: TableLogVisibility) {
+    if (api.somenteLeitura) return;
+    setAux({
+      tipo: "rolagem",
+      prefill: periciaId ? { tipo: "pericia", periciaId, atributoId } : { tipo: "atributo", atributoId },
+      direto: { visibilidade, vez: ++vezDaRolagem.current },
+    });
   }
-  function editarRecursoComConfirmacao(id: "pv" | "pe" | "mana", valor: number) {
-    const colapso = api.character.colapso;
+  function rolarTesteDeColapso(recurso: "pv" | "pe") {
+    const q = colapsoAtivo(api.character, recurso);
+    if (q) setAux({ tipo: "rolagem", prefill: { tipo: "colapso", recurso, atributoId: ATRIBUTO_DO_COLAPSO[recurso], ultimo: q.segmentos >= MAX_COLLAPSE_SEGMENTS } });
+  }
+  function editarRecursoComConfirmacao(id: "pv" | "pe" | "mana", valor: number, temporario?: number) {
     const atual = api.character.recursos_atuais?.[id] ?? 0;
     const pisoPe = pisoPeNegativo(api.derivados.pe_max);
-    const retornaDaMorte = id === "pv" && colapso?.desfecho === "morte" && atual <= 0 && valor >= 1;
-    const retornaDoComa = id === "pe" && colapso?.desfecho === "coma" && atual <= pisoPe && valor >= pisoPe + 1;
+    const retornaDaMorte = id === "pv" && api.character.colapso?.desfecho === "morte" && atual <= 0 && valor >= 1;
+    const retornaDoComa = id === "pe" && [api.character.colapso, api.character.colapso_simultaneo].some((q) => q?.desfecho === "coma") && atual <= pisoPe && valor >= pisoPe + 1;
     if (retornaDaMorte || retornaDoComa) {
       setAux({ tipo: "retorno-colapso", recurso: id, valor, desfecho: retornaDaMorte ? "morte" : "coma" });
       return;
     }
-    api.editarRecurso(id, valor);
+    api.editarRecurso(id, valor, temporario === undefined ? undefined : { temporario });
   }
   function onAdicionarCondicao() {
     setAux({ tipo: "condicao" });
@@ -522,28 +572,30 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
           {aba !== "equipamentos" && aba !== "mochila" && aba !== "magias" && aba !== "escalpos" && aba !== "caracteristicas" && aba !== "classe" && aba !== "acoes" && aba !== "ruptura" && <DecoTop />}
           <div className="rc-tabpanel" role="tabpanel" ref={tabpanelRef}>
             {aba === "mochila" ? (
-              <InventarioPanel api={api} onGerenciarSuporte={(id) => {
+              <InventarioPanel api={api} naMesa={naMesa} onGerenciarSuporte={(id) => {
                 const instancia = api.character.inventario?.find((i) => i.id === id);
                 if (instancia?.aljava) iniciarRecarga(instancia);
               }} />
             ) : aba === "magias" ? (
-              <MagiasPanel api={api} magiaInicial={comandoAberto?.familia === "m" ? comandoAberto.id : null} />
+              <MagiasPanel api={api} naMesa={naMesa} magiaInicial={comandoAberto?.familia === "m" ? comandoAberto.id : null} />
             ) : aba === "escalpos" ? (
               <EscalposPanel api={api} />
             ) : aba === "acoes" ? (
               <AcoesPanel
                 api={api}
+                naMesa={naMesa}
                 onAbrirClasse={() => escolherAba("classe")}
                 acaoInicial={comandoAberto?.familia === "a" ? comandoAberto.id : null}
                 onRolar={(prefill) => { if (!api.somenteLeitura) setAux({ tipo: "rolagem", prefill }); }}
-                onAtacar={(instanceId) => {
+                onAtacar={(instanceId, custoPa) => {
                   if (api.somenteLeitura) return;
-                  // Mesmo caminho do Atacar de Equipamentos: na mesa, alvo no mapa; fora, a janela da arma.
-                  if (instanceId && api.mesa && consoleDaMesa?.atacarCom(api.mesa.characterId, instanceId)) return;
+                  // Mesmo caminho do Atacar de Equipamentos: na mesa, alvo no mapa; fora, a janela de rolagem.
+                  if (naMesa.fazer({ faz: "opcao", chave: `arma:${instanceId ?? "desarmado"}` })) return;
+                  if (!instanceId) { setAux({ tipo: "rolagem", prefill: { tipo: "acao", periciaId: "luta", acao: "Atacar · desarmado", custoPa: custoPa ?? 0 } }); return; }
                   const slot = projecao.slots.find((s) => s.instance && s.instance.id === instanceId);
                   const modelo = slot?.instance ? api.catalogo.get(slot.instance.itemSlug) : undefined;
-                  if (slot?.instance && modelo) setAux({ tipo: "ataque", instancia: slot.instance, modelo, slot: slot.id });
-                  else setAux({ tipo: "aviso", titulo: "Atacar", mensagem: "Empunhe uma arma em Equipamentos para atacar com ela, ou role Luta para um ataque desarmado." });
+                  if (slot?.instance && modelo) setAux({ tipo: "rolagem", prefill: prefillDeAtaque(slot.instance, modelo, api.character.atributos.corpo ?? 0) });
+                  else setAux({ tipo: "aviso", titulo: "Atacar", mensagem: "Empunhe uma arma em Equipamentos para atacar com ela." });
                 }}
               />
             ) : aba === "caracteristicas" ? (
@@ -556,12 +608,13 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
               <EquipmentPanel
                 slots={projecao.slots}
                 api={api}
+                naMesa={naMesa}
                 onAbrirVazio={(slot) => setAux({ tipo: "mochila", slot })}
-                onAbrirAtaque={(instancia, modelo, slot) => {
+                onAbrirAtaque={(instancia, modelo) => {
                   // Na mesa, Atacar segue o fluxo do atalho (alvo no mapa → rolagem → chat);
-                  // fora dela (ou sem token na cena), a janela da arma.
-                  if (api.mesa && consoleDaMesa?.atacarCom(api.mesa.characterId, instancia.id)) return;
-                  setAux({ tipo: "ataque", instancia, modelo, slot });
+                  // fora dela (ou sem token na cena), a janela de rolagem com a arma.
+                  if (naMesa.fazer({ faz: "opcao", chave: `arma:${instancia.id}` })) return;
+                  setAux({ tipo: "rolagem", prefill: prefillDeAtaque(instancia, modelo, api.character.atributos.corpo ?? 0) });
                 }}
                 onUsarItem={(instancia, modelo) =>
                   setAux({
@@ -601,9 +654,12 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
         onRolarAtributo={rolarAtributo}
         onRolarPericia={rolarPericia}
         onEscolherSurto={() => setAux({ tipo: "surto" })}
-        onRolarDefesa={() => onEscolherDefesa("esquivar")}
+        onRolarDefesa={(tipo) => onEscolherDefesa(tipo ?? "esquivar")}
+        onRolarDireto={rolarDireto}
+        onVerDescricao={(descricao) => setAux({ tipo: "descricao", descricao })}
+        onVerRetrato={() => setAux({ tipo: "retrato" })}
         onEditarRecurso={editarRecursoComConfirmacao}
-        onTesteDecisivo={rolarTesteDecisivoColapso}
+        onTesteDeColapso={rolarTesteDeColapso}
         onAdicionarCondicao={onAdicionarCondicao}
         onDetalhesCondicao={onDetalhesCondicao}
         onAbrirPin={onAbrirPin}
@@ -637,13 +693,18 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
             {!api.somenteLeitura && !criacaoPendente && rankingV12 && api.mesa && (
               <AvancoChip ranking={rankingV12} onEscolher={(alvo) => evoluir(alvo)} onAbrir={() => setAux({ tipo: "ranking" })} />
             )}
+            {emPagina && api.mesa && (
+              <TrocarPersonagem characterId={api.mesa.characterId} nome={api.character.nome} avatarUrl={avatarUrl} bloqueado={api.modo === "evolucao"} />
+            )}
           </>
         }
         dockContent={<MinimizedDockContent api={api} avatarUrl={avatarUrl} onEditarRecurso={editarRecursoComConfirmacao} />}
-        tablist={<TabRail aba={aba} onChangeAba={escolherAba} temClasse={temClasse} classeId={classeId} alertas={{ ruptura: api.character.ruptura_pendente === true }} />}
+        tablist={<TabRail aba={aba} onChangeAba={escolherAba} temClasse={temClasse} classeId={classeId} alertas={{ ruptura: api.character.ruptura_pendente === true, magias: magiasParaAprender }} />}
         larguraInicialMax={LARGURA_INICIAL_MAX}
         alturaInicialFallback={ALTURA_INICIAL_FALLBACK}
         conteudoChave={aba}
+        // No Modo Evolução os passos só gravam ao confirmar: sair daqui os perderia.
+        abaParaAbrir={api.modo === "evolucao" ? undefined : aba}
       >
         <div className="rc-foco-content" ref={focoRef}>{aba === "personagem" ? renderPersonagem() : renderConteudoAba()}</div>
       </ConsoleWindow>
@@ -680,9 +741,10 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
         // REABRIR preenchida com a nova, não continuar mostrando a
         // anterior (o estado interno nasce do `prefill`).
         <PainelRolagem
-          key={aux.prefill.tipo === "pericia" || aux.prefill.tipo === "defesa" || aux.prefill.tipo === "acao" ? `${aux.prefill.tipo}:${aux.prefill.periciaId}` : `${aux.prefill.tipo}:${aux.prefill.atributoId}`}
+          key={aux.direto ? `direto:${aux.direto.vez}` : aux.prefill.tipo === "defesa" ? `defesa:${aux.prefill.acao}` : aux.prefill.tipo === "pericia" ? `pericia:${aux.prefill.periciaId}:${aux.prefill.atributoId ?? ""}` : aux.prefill.tipo === "acao" ? `acao:${aux.prefill.periciaId}` : aux.prefill.tipo === "ataque" ? `ataque:${aux.prefill.acao}` : `${aux.prefill.tipo}:${aux.prefill.atributoId}`}
           api={api}
           prefill={aux.prefill}
+          direto={aux.direto}
           onFechar={() => setAux(null)}
         />
       )}
@@ -700,7 +762,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
           onEscolher={(t, pontos) => {
             setAux(null);
             // Cada ponto é um surto na trilha (cap. 18); os dados rolam juntos, num card só.
-            void rolarSurto(t, pontos);
+            api.usarSobrecarga(t, pontos);
           }}
           onFechar={() => setAux(null)}
         />
@@ -715,20 +777,6 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
             api.equiparNoSlot(instanceId, aux.slot);
             setAux(null);
           }}
-          onFechar={() => setAux(null)}
-        />
-      )}
-
-      {aux?.tipo === "ataque" && (
-        <AttackModal
-          instancia={aux.instancia}
-          modelo={aux.modelo}
-          slot={aux.slot}
-          api={api}
-          // A rolagem de ataque entra pelo MESMO caminho de qualquer
-          // outra do Console: o Painel de Rolagem, prefilhado com a
-          // perícia da arma — nada de um motor paralelo aqui dentro.
-          onRolarPericia={(periciaId) => setAux({ tipo: "rolagem", prefill: { tipo: "pericia", periciaId } })}
           onFechar={() => setAux(null)}
         />
       )}
@@ -811,11 +859,21 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
             ativa
             editavel={!api.somenteLeitura}
             onNivel={(n) => api.definirNivelCondicao(ativa.id, n)}
-            onRemover={() => { api.removerCondicao(ativa.id); setAux(null); }}
+            onRemover={condicaoDoColapso(ativa) ? undefined : () => { api.removerCondicao(ativa.id); setAux(null); }}
             onFechar={() => setAux(null)}
           />
         );
       })()}
+
+      {aux?.tipo === "descricao" && (
+        <JanelaFicha titulo={aux.descricao.titulo} acento={aux.descricao.cor} sub={[<span key="s" className="pf-tag" style={{ color: aux.descricao.cor }}>{aux.descricao.sub}</span>]} onFechar={() => setAux(null)}>
+          {/* O conteúdo separa parágrafos com uma quebra só; o texto de regra espera linha em branco. */}
+          <div className="pf-desc"><TextoComRegras texto={aux.descricao.texto.replace(/\n+/g, "\n\n")} glossario={[]} /></div>
+        </JanelaFicha>
+      )}
+      {aux?.tipo === "retrato" && avatarUrl && (
+        <RetratoInteiro api={api} nome={api.character.nome} avatarUrl={avatarUrl} onFechar={() => setAux(null)} />
+      )}
 
       {aux?.tipo === "aviso" && (
         <ConfirmModal titulo={aux.titulo} mensagem={aux.mensagem} onConfirmar={() => setAux(null)} onFechar={() => setAux(null)} />

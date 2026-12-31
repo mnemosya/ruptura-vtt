@@ -29,7 +29,7 @@ import "server-only";
 import sharp from "sharp";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { getAdminSupabaseClient } from "../supabase/adminClient";
-import { BUCKET_IMAGENS_VTT, type ResultadoColeta, coletarLixoCom } from "./imageGc";
+import { BUCKET_IMAGENS_VTT, type ResultadoColeta, caminhoDaInteira, coletarLixoCom } from "./imageGc";
 
 export type { ResultadoColeta };
 
@@ -215,6 +215,61 @@ export async function assinarDownloadUrls(
   return resultado;
 }
 
+/** Teto da imagem inteira do retrato, o mesmo do recorte. */
+const BYTES_MAXIMO_INTEIRA = 2 * 1024 * 1024;
+
+/**
+ * Decodifica e reencoda a imagem inteira de um retrato. Os bytes passam pelo
+ * servidor ANTES de ir para o bucket: nunca existe inteira não validada.
+ */
+export async function normalizarInteira(entrada: Buffer): Promise<Buffer> {
+  if (entrada.byteLength === 0 || entrada.byteLength > BYTES_MAXIMO_INTEIRA) {
+    throw new Error("Arquivo fora do tamanho permitido.");
+  }
+  const meta = await sharp(entrada).metadata().catch(() => null);
+  if (meta?.format !== "webp" || !meta.width || !meta.height) {
+    throw new Error("O arquivo enviado não é uma imagem WebP válida.");
+  }
+  if (meta.width > LADO_MAXIMO_PX || meta.height > LADO_MAXIMO_PX) {
+    throw new Error(`Imagem acima de ${LADO_MAXIMO_PX} px em um dos lados.`);
+  }
+  const normalizada = await sharp(entrada).rotate().webp({ quality: 82 }).toBuffer();
+  // O reencode pode crescer um arquivo já no limite: aí cede qualidade.
+  return normalizada.byteLength <= BYTES_MAXIMO_INTEIRA
+    ? normalizada
+    : sharp(entrada).rotate().webp({ quality: 60 }).toBuffer();
+}
+
+/** Guarda a imagem inteira ao lado do recorte. Se já houver uma, ela fica. */
+export async function guardarInteira(storagePath: string, entrada: Buffer): Promise<void> {
+  const bucket = admin().storage.from(BUCKET_IMAGENS_VTT);
+  const caminho = caminhoDaInteira(storagePath);
+  const { data: existe } = await bucket.exists(caminho);
+  if (existe) return;
+  const { error } = await bucket.upload(caminho, await normalizarInteira(entrada), {
+    contentType: "image/webp", upsert: true,
+  });
+  if (error) throw new Error("Não foi possível guardar a imagem inteira. Tente de novo.");
+}
+
+/**
+ * URL da imagem inteira, para quem pode ver o recorte (a mesma RPC decide).
+ * `null` quando não há inteira ou a pessoa não pode ver.
+ */
+export async function assinarInteira(assetId: string, userId: string): Promise<string | null> {
+  const client = admin();
+  const { data: podeVer, error } = await client.rpc("vtt_asset_assinavel_para", {
+    p_asset_id: assetId, p_user_id: userId,
+  });
+  if (error || podeVer !== true) return null;
+  const { data: linha } = await client
+    .from("vtt_image_assets").select("storage_path").eq("id", assetId).maybeSingle();
+  if (!linha) return null;
+  const { data } = await client.storage.from(BUCKET_IMAGENS_VTT)
+    .createSignedUrl(caminhoDaInteira(linha.storage_path as string), TTL_DOWNLOAD_SEGUNDOS);
+  return data?.signedUrl ?? null;
+}
+
 /**
  * Tira do Storage um objeto JÁ marcado `deleting` e confirma a remoção
  * (a confirmação devolve a quota e apaga a linha).
@@ -226,7 +281,7 @@ export async function assinarDownloadUrls(
  */
 export async function removerObjetoMarcado(storagePath: string): Promise<boolean> {
   const client = admin();
-  const { error } = await client.storage.from(BUCKET_IMAGENS_VTT).remove([storagePath]);
+  const { error } = await client.storage.from(BUCKET_IMAGENS_VTT).remove([storagePath, caminhoDaInteira(storagePath)]);
   if (error) return false;
   await client.rpc("vtt_confirmar_remocao_imagem", { p_storage_path: storagePath });
   return true;

@@ -3,10 +3,11 @@ import type { FilledIconName } from "./FilledIcon";
 export const normalizeIconKey = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_");
 
 const WEAPONS: Record<string, FilledIconName> = {
-  faca: "dagger", adaga: "dagger", facas_de_arremesso: "throwing knife",
-  soco_ingles: "knuckles", rapieira: "rapier", espada_curta: "sword", espada_longa: "longsword",
+  machadinha: "axe", faca_de_combate: "noun_Knife_3238040", facao: "noun_Knife_3516440",
+  faca: "noun_Knife_7921815", nunchaku: "noun_nunchaku_5062980", taco_de_beisebol: "noun_baseballbat_3890949", taco_de_beisebal: "noun_baseballbat_3890949", adaga: "dagger", facas_de_arremesso: "throwing knife",
+  soco_ingles: "knuckles", rapieira: "rapier", espada_curta: "sword", espada_longa: "noun_katana_4730056",
   machado_de_mao: "axe", machado_de_guerra: "battleaxe", alabarda: "halberd", lanca: "lance",
-  shuriken: "shuriken", arco_curto: "bow", arco_longo: "bow", arco_composto: "bow",
+  shuriken: "shuriken", arco_curto: "bow", arco_longo: "bow", arco_composto: "compound bow",
   besta_leve: "crossbow", besta_pesada: "crossbow", revolver: "revolver",
   pistola_de_bolso: "pocket gun",
   bastao: "noun_Bat_3547430",
@@ -21,6 +22,11 @@ const WEAPONS: Record<string, FilledIconName> = {
   repetidora_termica: "noun_Blaster_4232588", fuzil_voltaico: "noun_Blaster_4232594",
   disruptor: "noun_LaserGun_4232600", ressonador: "noun_LaserGun_4232596",
   incinerador: "noun_Blaster_4232601",
+  // Arsenal 1.5.
+  facas_de_combate: "noun_Knife_3238040", laminas_duplas: "dagger", katana: "noun_katana_4730056", lamina_pesada: "noun_greatsword_3547396",
+  marreta: "noun_Hammer_8067498", naginata: "halberd", motosserra: "longsword",
+  arco_recurvo: "bow", arco_composto_pesado: "compound bow double", besta_composta: "crossbow",
+  pistola: "pistol", fuzil_de_assalto: "assault rifle", fuzil_de_precisao: "sniper 1", fuzil_antimaterial: "sniper 2",
 };
 
 const CATEGORIES: Record<string, FilledIconName> = {
@@ -44,7 +50,12 @@ const CATEGORIES: Record<string, FilledIconName> = {
 export function filledWeaponIconForName(name?: string): FilledIconName | null {
   if (!name) return null;
   const model = normalizeIconKey(name.replace(/\s*\([^()]+\)\s*$/, "").trim());
+  if (model === "fl_2_edgelord" || model === "fl_3_edgelord" || model === "edgelord") return "noun_katana_4730056";
+  if (model === "facao") return "noun_Knife_3516440";
+  if (model === "faca_de_combate") return "noun_Knife_3238040";
+  if (model === "machadinha" || model === "rv_20_grudge") return "axe";
   if (model === "rv_4_shiv" || model === "shiv") return "throwing knife";
+  if (model === "sk_60_white_vulture" || model === "white_vulture") return "compound bow double";
   if (model === "fl_5_guillotine") return "noun_greatsword_3547396";
   const type = /\(([^()]+)\)\s*$/.exec(name)?.[1] ?? name;
   return WEAPONS[normalizeIconKey(type.trim())] ?? null;
@@ -65,6 +76,7 @@ export function filledCategoryIcon(category: string, name?: string, itemType?: s
   if (categoryKey === "municao" && ["flecha", "virote"].includes(normalizeIconKey(itemType ?? ""))) return "arrows";
   const nameKey = normalizeIconKey((name ?? "").trim());
   const namedItems: Record<string, FilledIconName> = {
+    aljava_autoalimentadora: "noun_QuiverArrows_8407587",
     kit_de_reparo: "noun_Tool_8303078",
     armadura_reativa_subdermica_ars_: "noun_armadurasubdermica_7991712",
     beijo_da_morte: "noun_kiss_6493561", catalisador_imunologico: "noun_immunity_3883965",
@@ -87,7 +99,7 @@ export function filledCategoryIcon(category: string, name?: string, itemType?: s
     corda_runica: "noun_skippingrope_1553123", spray_adesivo: "noun_spray_8421659",
     oculos_de_realidade_aumentada: "noun_vr_2226896",
   };
-  if (["acessorio", "ferramenta", "utilidade", "dispositivo", "mobilidade", "escalpo"].includes(categoryKey) && namedItems[nameKey]) return namedItems[nameKey];
+  if (["acessorio", "ferramenta", "suporte_municao", "utilidade", "dispositivo", "mobilidade", "escalpo"].includes(categoryKey) && namedItems[nameKey]) return namedItems[nameKey];
   if (["ferramenta", "utilidade"].includes(categoryKey)) {
     if (nameKey === "lanterna_runica") return "noun_Flashlight_8418741";
     if (nameKey === "papel_runico") return "noun_Paper_8227159";

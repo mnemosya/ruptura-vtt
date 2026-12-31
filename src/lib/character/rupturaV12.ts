@@ -175,6 +175,7 @@ export function removerUltimoSurto(character: Character, limite: number): Charac
   return {
     ...character,
     sobrecarga_usada_dia: antes - 1,
+    ...(character.ultimo_surto?.valvula && character.ultimo_surto.indice === antes ? { valvula_de_escape_usada: false } : {}),
     ...(cobrado ? {
       recursos_atuais: { ...character.recursos_atuais, integridade: (character.recursos_atuais?.integridade ?? 0) + cobrado.perda },
       perdas_sobrecarga: character.perdas_sobrecarga!.filter((p) => p !== cobrado),

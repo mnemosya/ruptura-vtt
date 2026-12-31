@@ -590,11 +590,13 @@ A regra já estava escrita em `VttClient` e só não valia para a alça: *"um ge
 
 **Fica registrado, sem tarefa aberta:** nenhum outro controle do mapa foi auditado contra o cartão. A alça foi a que apareceu porque tinha check; marcos de medição, alças de área e o menu contextual ocupam regiões parecidas.
 
-### TEST-02 — `check-campanha-admin-fase5` precisa ser reescrito, não consertado
+### TEST-02 — Fechada: `check-campanha-admin-fase5` e `check-campanha-fase4-gameplay` foram apagados
 
-- **Status:** Bloqueada (precisa de decisão de design)
-- **Prioridade sugerida:** P2
+- **Status:** Concluída (2026-12-26), por decisão da autora: apagar em vez de reescrever.
+- **Prioridade:** era P2.
 - **Origem:** tentativa de reparo em 2026-09-22, revertida de propósito.
+
+O que segue é o registro de por que não dava para consertar e do que foi medido, útil para um check novo dessas janelas.
 
 **Por que não dá pra consertar mecanicamente.** O check afirma CONFORMIDADE DE DESIGN nas três telas de administração da campanha: a tabela de regras é `rm-table`, a busca do Livro é `rm-input`, os itens são `rm-doclist-item`, o capítulo abre em `rm-prose`. Isso fazia sentido quando eram PÁGINAS dentro da casca `rm-*`.
 

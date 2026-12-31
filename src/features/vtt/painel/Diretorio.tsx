@@ -296,7 +296,7 @@ export function BotaoAba({
   testId?: string;
 }) {
   return (
-    <BotaoTecnico acento="cy" primario={primario} onClick={onClick} desabilitado={desabilitado} titulo={titulo} testId={testId}>
+    <BotaoTecnico acento={primario ? "cy" : undefined} primario={primario} onClick={onClick} desabilitado={desabilitado} titulo={titulo} testId={testId}>
       {children}
     </BotaoTecnico>
   );

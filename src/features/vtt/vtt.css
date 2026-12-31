@@ -121,7 +121,8 @@
   color: var(--jf-acento, var(--cy));
 }
 .rv-ferr-btn:hover .rv-dica, .rv-ferr-btn:focus-visible .rv-dica,
-.rv-aba:hover .rv-dica, .rv-aba:focus-visible .rv-dica { opacity: 1; transition-delay: .35s; }
+.rv-aba:hover .rv-dica, .rv-aba:focus-visible .rv-dica,
+.botao:hover > .rv-dica, .botao:focus-visible > .rv-dica { opacity: 1; transition-delay: .35s; }
 
 /* GRUPO AQUECIDO. O atraso de 350ms existe para a dica não piscar em
    quem só atravessa o grupo; ele NÃO deve se repetir em cada vizinho de
@@ -194,7 +195,7 @@
   max-height: calc(100% - 16px);
   overflow-x: hidden; overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin; scrollbar-color: rgba(var(--rv-marca-rgb, 0, 212, 255), .25) transparent;
+  --rolagem-cor: rgb(var(--rv-marca-rgb, 0, 212, 255)); --rolagem-caixa: 6px;
 }
 /* Relógio no rodapé: 12px da borda + 38px do chip + 10px de folga. */
 .rv-mesa:has(.rv-tempo-chip:not(.rv-contexto-cena)) .rv-ferramentas { max-height: calc(100% - 8px - 60px); }
@@ -287,11 +288,22 @@
      seleção de texto nativa e pinta um highlight azul por cima,
      mesmo o texto não tendo nenhum uso de cópia/seleção aqui. */
   user-select: none; -webkit-user-select: none;
+  /* Toque: sem isto o navegador toma o dedo sobre o mapa como rolagem
+     e cancela o arrasto do token no primeiro movimento. Em peça de
+     dentro do SVG a propriedade não vale (Chrome), então fica aqui. */
+  touch-action: none;
 }
 
+/* TOKEN NA MÃO — a cópia que segue o ponteiro sobe um pouco ao ser
+   pega (escala e sombra) e desce ao assentar. A escala parte da âncora
+   do token, a origem do próprio `<g>`. */
+.rv-mao-peca { transition: transform 130ms cubic-bezier(.23, 1, .32, 1); }
+.rv-mao.is-erguida .rv-mao-peca { transform: scale(1.08); filter: drop-shadow(0 7px 6px rgb(1 6 10 / .55)); }
+.rv-mapa.is-token-na-mao, .rv-mapa.is-token-na-mao * { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) { .rv-mao-peca { transition: none; } }
+
 /* CENA ATIVA — alinhada ao botão Menu da mesa no topo do trilho. */
-/* CLASSE DUPLICADA — mesma armadilha do `.rv-btn` logo abaixo:
-   `.rm-root button` (classe + ELEMENTO) vence uma classe sozinha e
+/* CLASSE DUPLICADA — `.rm-root button` (classe + ELEMENTO) vence uma classe sozinha e
    força `font-family: inherit`, então a fonte pedida aqui nunca valia.
    Duas vezes a mesma classe empata em força e desempata pela ordem. */
 .rv-cena-chip.rv-cena-chip {
@@ -348,7 +360,7 @@
 .rv-tempo-chip-seta[data-aberto="true"] { transform: rotate(180deg); }
 .rv-tempo-chip-carregando { color: var(--rv-ink-dim); }
 .rv-fp.rv-tempo-janela { width: min(440px, calc(100vw - 24px)); z-index: 21; }
-.rv-fp-corpo.rv-tempo-corpo { display: grid; gap: 0; min-height: 0; max-height: min(74vh, 760px); overflow: auto; padding: 0; color: var(--rv-ink); font: 12px var(--rv-body); }
+.rv-fp-corpo.rv-tempo-corpo { display: grid; gap: 0; min-height: 0; max-height: min(74vh, 760px); overflow: auto; scrollbar-gutter: auto; padding: 0; color: var(--rv-ink); font: 12px var(--rv-body); }
 .rv-tempo-secao { padding: 14px 16px; border-bottom: 1px solid var(--rv-line); }
 .rv-tempo-secao[aria-label="Calendário Imperial"] { padding-top: 18px; }
 .rv-tempo-mes-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 13px; }
@@ -497,6 +509,11 @@
   stroke: var(--cy); stroke-width: 1.6; stroke-dasharray: 3 2.4;
 }
 
+/* Cena sem grade: o pincel é um disco e o objeto escolhido brilha no
+   próprio contorno. */
+.rv-pincel-livre { fill: var(--rv-cy-soft); }
+.rv-objeto-contorno { filter: drop-shadow(0 0 1px #61e2e5) drop-shadow(0 0 2px #61e2e5); }
+
 .rv-token { cursor: pointer; }
 /* O quadrado de seleção "antigo" nunca foi um `<rect>` nem uma classe
    nossa — é o outline PADRÃO do navegador ao redor da bounding box do
@@ -508,6 +525,17 @@
 .rv-token:focus { outline: none; }
 .rv-token:focus-visible circle:nth-of-type(1) { stroke: #fff; stroke-width: 3.5; }
 .rv-token-sigla { font-family: var(--font-mono), monospace; font-weight: 700; fill: #eef7fc; pointer-events: none; }
+.rv-token.is-incapaz :is(.rv-token-avatar, .rv-token-corpo) > :is(circle, g[clip-path], .rv-token-sigla) { filter: grayscale(1) brightness(.55); }
+/* Fora de combate: o retrato na moldura também apaga, e o X se risca por cima. */
+.rv-token.is-riscado .rv-token-corpo > svg { filter: grayscale(1) brightness(.55); }
+.rv-token-riscado path { stroke-dasharray: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .rv-token-riscado path { animation: rv-risca 180ms cubic-bezier(.23, 1, .32, 1) backwards; }
+  .rv-token-riscado g + g path { animation-delay: 90ms; }
+}
+@keyframes rv-risca { from { stroke-dashoffset: 1; } }
+/* No combate os ícones das condições ficam em cima do token. */
+.rv-mesa[data-em-combate] .rv-token-condicao-resumo { display: none; }
 .rv-token-condicao-badge {
   fill: var(--am);
   stroke: var(--fj-fundo-3, #0d141b);
@@ -542,451 +570,10 @@
 .rv-sub-num { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--txt-dim); }
 .rv-sub-num input { accent-color: var(--cy); }
 .rv-sub-info { font-size: 12px; color: var(--txt); padding: 2px 4px; }
-/* Dica do arraste de token: embaixo, centralizada, acima da barra
-   de ferramentas de baixo — no canto de cima
-   ela caía por cima da barra lateral de ferramentas. */
-.rv-dica-arrasto { left: 50%; top: auto; bottom: 96px; z-index: 21; transform: translateX(-50%); max-width: 70vw; flex-wrap: nowrap; white-space: nowrap; pointer-events: none; }
-
-/* ── TRILHA — FACÇÕES EM CONFRONTO ─────────────────────────
-   Três superfícies estreitas encostadas nas bordas do palco, nunca uma
-   faixa no rodapé: núcleo de estado no topo (centrado) e um trilho por
-   facção nas laterais. O mapa continua sendo o elemento principal —
-   os trilhos são `pointer-events: none` e só os controles reais
-   recebem ponteiro, então clicar "no vão" entre retratos cai no mapa.
-
-   Ciano segue sendo a facção dos jogadores e a janela de Rápidos;
-   âmbar, os Lentos; roxo/rosa (`--dg`) é o narrador — as mesmas cores
-   que os tokens e o resto da mesa já usam. */
-
-/* NÚCLEO DA RODADA — Figma 440:1827 (repouso) e 440:2643 (com ação).
-   Placa solta no topo do palco: cantos em colchete, fundo em degradê
-   frio e sombra funda, pra ela pousar SOBRE o mapa em vez de fazer
-   parte da moldura. A cor de acento é a da janela em vigor — ciano nos
-   Rápidos, âmbar nos Lentos — e ela pinta a etiqueta da rodada e a
-   trilha, que também é o controle de avançar quando a janela termina. */
-.rv-rodadas {
-  --rv-rod-cor: var(--cy);
-  position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 14;
-  /* Largura fixa para as duas janelas; o teto preserva os trilhos de
-     facção nas telas estreitas. */
-  width: 220px;
-  max-width: min(430px, calc(100% - 220px));
-  display: flex; align-items: center; justify-content: center;
-  padding: 15px;
-  /* Chanfro das peças do VTT (`vtt-chassi.css`): a regra global só pega
-     controles, e a placa é uma `section`. */
-  border-radius: 0 var(--rv-notch, 10px) 0 var(--rv-notch, 10px);
-  corner-shape: round bevel round bevel;
-  border: 1px solid var(--fj-fundo-7, #1b2a44);
-  background: linear-gradient(160deg, var(--fj-fundo-5, #101b2e), var(--fj-fundo-3, #0a1220));
-  box-shadow: 0 24px 48px rgba(0, 0, 0, .55), 0 4px 12px rgba(0, 0, 0, .4);
-  text-align: center;
-}
-.rv-rodadas[data-janela="lentos"] { --rv-rod-cor: var(--am); }
-/* Filete decorativo do topo — o Figma dá 2px, cheio de ponta a ponta,
-   acendendo no meio e apagando nas bordas. Vive como `::before`
-   absoluto (e não como filho flexível) pra encostar nos cantos: com o
-   padding lateral da placa, um filho pararia 30px antes de cada lado e
-   o arredondamento de topo não faria sentido nenhum. */
-.rv-rodadas::before {
-  content: ""; position: absolute; top: 0; left: 0; right: 0;
-  height: 2px; border-radius: 0 2px 0 0;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--rv-rod-cor) 0%, transparent) 0%,
-    color-mix(in srgb, var(--rv-rod-cor) 38%, transparent) 50%,
-    color-mix(in srgb, var(--rv-rod-cor) 0%, transparent) 100%
-  );
-}
-
-/* Colchetes: quatro cantos, não uma borda inteira. Mesma marca das
-   janelas de ferramenta (`.rv-fp-canto`) — é o que diz "isto é uma
-   peça do sistema" sem desenhar mais uma caixa fechada. */
-.rv-rodadas-canto {
-  position: absolute; width: 10px; height: 10px;
-  border-color: color-mix(in srgb, var(--rv-rod-cor) 55%, transparent);
-  pointer-events: none;
-}
-/* Largura e estilo em LONGHAND, nunca no atalho `border-top: 1px
-   solid`: o atalho sem cor devolve `border-*-color` pro `currentColor`
-   e apaga o acento que a regra acima acabou de definir — era por isso
-   que os colchetes saíam na cor do texto em vez da cor da janela. */
-.rv-rodadas-canto--se { top: 8px; left: 8px; border-top-width: 1px; border-top-style: solid; border-left-width: 1px; border-left-style: solid; }
-.rv-rodadas-canto--sd { top: 8px; right: 8px; border-top-width: 1px; border-top-style: solid; border-right-width: 1px; border-right-style: solid; }
-.rv-rodadas-canto--ie { bottom: 8px; left: 8px; border-bottom-width: 1px; border-bottom-style: solid; border-left-width: 1px; border-left-style: solid; }
-.rv-rodadas-canto--id { bottom: 8px; right: 8px; border-bottom-width: 1px; border-bottom-style: solid; border-right-width: 1px; border-right-style: solid; }
-
-.rv-rodadas p { margin: 0; }
-.rv-rodadas-rodada {
-  display: flex; align-items: center; justify-content: center; gap: 7px;
-  font-family: var(--font-mono), monospace; font-size: 10px; font-weight: 600;
-  letter-spacing: .32em; text-transform: uppercase;
-  color: color-mix(in srgb, var(--rv-rod-cor) 78%, transparent);
-}
-.rv-rodadas-modo {
-  padding: 1px 6px; border-radius: var(--rv-r); letter-spacing: .1em;
-  background: color-mix(in srgb, var(--am) 22%, transparent); color: var(--am);
-}
-/* A janela é o TÍTULO da placa: é a linha que responde o que pode ser
-   declarado agora, e as outras duas a qualificam. */
-.rv-rodadas-janela {
-  font-family: var(--font-mono), monospace;
-  font-size: 14px; font-weight: 500; line-height: 1.15;
-  text-transform: uppercase;
-  letter-spacing: .06em; /* Meio-termo entre o texto e o texto apagado: legível sem o branco
-     quase puro, que brigava com o resto da placa. */
-  color: color-mix(in srgb, var(--rv-ink) 55%, var(--rv-ink-dim));
-  white-space: nowrap;
-}
-
-.rv-rodadas-nucleo { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
-.rv-rodadas-trilha {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
-  width: 100%; margin-top: 8px;
-}
-.rv-rodadas-etapa {
-  position: relative; width: 100%; height: 14px; padding: 0;
-  border: 0; background: transparent; appearance: none; cursor: pointer;
-}
-.rv-rodadas-etapa:is(:disabled, [aria-disabled="true"]) { cursor: default; }
-.rv-rodadas-etapa::after {
-  content: ""; position: absolute; inset: 50% 0 auto;
-  height: 2px; transform: translateY(-50%);
-  background: #2a3b55;
-  transition: transform .16s ease, background .16s ease, box-shadow .16s ease;
-}
-.rv-rodadas-etapa[data-destino="rapidos"] { --rv-etapa-cor: var(--cy); }
-.rv-rodadas-etapa[data-destino="lentos"] { --rv-etapa-cor: var(--am); }
-.rv-rodadas-etapa[aria-current="step"]::after {
-  background: var(--rv-etapa-cor);
-  box-shadow: 0 0 7px var(--rv-etapa-cor);
-}
-/* Só reage quem pode ser clicado: desabilitada (jogador, ou janela
-   ainda em andamento) a etapa é leitura, e crescer no hover prometia
-   um clique que não existe. */
-.rv-rodadas-etapa:not([aria-current]):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible)::after {
-  transform: translateY(-50%) scaleY(1.8);
-  background: color-mix(in srgb, var(--rv-etapa-cor) 55%, #2a3b55);
-  box-shadow: 0 0 4px color-mix(in srgb, var(--rv-etapa-cor) 35%, transparent);
-}
-.rv-rodadas-etapa:focus-visible { outline: 1px solid var(--rv-etapa-cor); outline-offset: -2px; }
-/* Estado só pra leitor de tela — de quem é a vez já se lê nos trilhos. */
-.rv-rodadas-estado {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-}
-/* Mesma armadilha nos botões do trilho: Agir/Concluir e Passar saíam
-   na fonte de corpo. Os de declarar janela (`≤2`/`3+`) ficam de fora de
-   propósito — o `≤` em mono fica esquisito; vão pra fonte de corpo. */
-.rv-ator .rv-ator-agir,
-.rv-ator .rv-ator-passar { font-family: var(--font-mono), monospace; }
-.rv-ator .rv-ator-declara button { font-family: var(--font-corpo), sans-serif; font-size: 12px; font-weight: var(--corpo-peso); letter-spacing: var(--corpo-espaco); }
-
-/* ── Trilho de facção ── */
-.rv-faccao {
-  position: absolute; top: 110px; bottom: 108px; z-index: 14;
-  width: max-content; min-width: 112px; max-width: 236px;
-  display: flex; flex-direction: column; gap: 8px;
-  pointer-events: none;
-}
-.rv-faccao > * { pointer-events: auto; }
-.rv-faccao-espinha { pointer-events: none; }
-/* Fora de baixo das peças que flutuam nas bordas: à esquerda o trilho
-   de ferramentas (8px de margem + 36px de botão), à direita o painel
-   (aberto ou recolhido, medido em `PainelVtt`). */
-.rv-faccao--pj { left: calc(8px + 36px + 10px); align-items: flex-start; }
-/* O recuo do painel entra por `translate`, não por `right`: a largura
-   do painel muda a cada quadro enquanto ele abre, e deslocar por
-   transform não refaz o layout do palco a cada passo. */
-.rv-faccao--pn { right: 10px; translate: calc(-1 * var(--rv-painel-ocupa, 44px)) 0; align-items: flex-end; transition: translate .18s ease; }
-
-.rv-faccao-cab { display: flex; align-items: center; gap: 7px; padding: 0 4px; }
-.rv-faccao--pn .rv-faccao-cab { flex-direction: row-reverse; }
-.rv-faccao-nome {
-  font-family: var(--font-mono), monospace; font-size: 10px; font-weight: 700;
-  letter-spacing: .18em; text-transform: uppercase; color: var(--txt-dim);
-  text-shadow: 0 2px 10px rgba(0,0,0,.9); transition: color .16s;
-}
-.rv-faccao-conta {
-  min-width: 17px; height: 17px; padding: 0 4px;
-  display: grid; place-items: center; border-radius: var(--rv-r-pill);
-  background: rgba(255,255,255,.07); color: var(--txt-dim);
-  font-family: var(--font-mono), monospace; font-size: 10px; transition: background .16s, color .16s;
-}
-/* Realce EXCLUSIVO da facção que pode agir — cor no rótulo, espinha
-   acesa e contagem viva. A facção que espera não é desabilitada nem
-   escondida: só perde o realce. */
-.rv-faccao[data-ativa="true"].rv-faccao--pj .rv-faccao-nome { color: var(--cy); }
-.rv-faccao[data-ativa="true"].rv-faccao--pn .rv-faccao-nome { color: var(--dg); }
-.rv-faccao[data-ativa="true"].rv-faccao--pj .rv-faccao-conta { background: color-mix(in srgb, var(--cy) 22%, transparent); color: var(--cy); }
-.rv-faccao[data-ativa="true"].rv-faccao--pn .rv-faccao-conta { background: color-mix(in srgb, var(--dg) 30%, transparent); color: var(--dg); }
-
-.rv-faccao-espinha { width: 1px; flex: 1 1 auto; position: absolute; top: 26px; bottom: 0; opacity: .3; transition: opacity .2s; }
-.rv-faccao--pj .rv-faccao-espinha { left: 27px; background: linear-gradient(180deg, var(--cy), transparent); }
-.rv-faccao--pn .rv-faccao-espinha { right: 27px; background: linear-gradient(180deg, color-mix(in srgb, var(--dg) 30%, transparent), rgba(255,95,116,0)); }
-.rv-faccao[data-ativa="true"] .rv-faccao-espinha { opacity: 1; }
-
-.rv-faccao-lista {
-  list-style: none; margin: 0; padding: 2px 0; min-height: 0;
-  display: flex; flex-direction: column; gap: 9px;
-  overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
-}
-/* Folga pro selo do retrato, que sai 7px pra FORA do trilho — a lista
-   corta o eixo X (`overflow-x: hidden`). Margem negativa + padding do
-   mesmo tamanho: ganha a folga sem mover retrato nem espinha. Topo
-   também, pelo selo que sobe 3px acima do primeiro retrato. */
-.rv-faccao--pj .rv-faccao-lista { margin-left: -10px; padding-left: 10px; margin-top: -4px; padding-top: 6px; }
-.rv-faccao--pn .rv-faccao-lista { align-items: flex-end; margin-right: -10px; padding-right: 10px; margin-top: -4px; padding-top: 6px; }
-.rv-faccao-lista::-webkit-scrollbar { width: 4px; }
-.rv-faccao-lista::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); border-radius: var(--rv-r-pill); }
-.rv-faccao-vazio { padding: 4px 6px; font-size: 10.5px; color: var(--txt-dim); text-shadow: 0 2px 10px rgba(0,0,0,.9); }
-
-/* ── Slot de personagem ── */
-.rv-ator {
-  position: relative; display: grid; grid-template-columns: auto auto; align-items: center;
-  gap: 7px; padding: 3px; border-radius: 32px;
-  /* Colado no retrato: quando alguém age, a caixa Concluir/Passar
-     alarga a coluna inteira, os slots esticam junto e, sem isto, a
-     sobra ia pro vão entre o retrato e os botões. No lado PN (`rtl`)
-     `start` é a direita — o mesmo "colado" espelhado. */
-  justify-content: start;
-  transition: opacity .16s, background .16s;
-}
-.rv-faccao--pn .rv-ator { grid-template-columns: auto auto; direction: rtl; }
-.rv-faccao--pn .rv-ator > * { direction: ltr; }
-.rv-ator[data-situacao="aguardando"] { opacity: .74; }
-.rv-ator[data-situacao="agiu"], .rv-ator[data-situacao="fora"] { opacity: .42; }
-.rv-ator[data-situacao="agiu"]:hover, .rv-ator[data-situacao="fora"]:hover,
-.rv-ator[data-situacao="aguardando"]:hover { opacity: 1; }
-
-.rv-ator-retrato {
-  position: relative; width: 46px; height: 46px; flex: none; padding: 0; overflow: visible;
-  display: grid; place-items: center; cursor: pointer;
-  border: 1.5px solid var(--linha-hover); border-radius: 50%;
-  background: var(--fj-fundo-5, #12222d); color: var(--txt-forte);
-  font: 700 12px var(--font-mono), monospace;
-  transition: border-color .16s, box-shadow .16s, transform .12s;
-}
-/* Sempre circular, inclusive quando o selo acrescenta um SVG. */
-.rv-ator .rv-ator-retrato { border-radius: 50% !important; corner-shape: round !important; }
-.rv-ator-retrato img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.rv-faccao--pj .rv-ator-retrato { border-color: color-mix(in srgb, var(--cy) 22%, transparent); }
-.rv-faccao--pn .rv-ator-retrato { border-color: color-mix(in srgb, var(--dg) 30%, transparent); background: #241520; }
-.rv-ator-retrato[data-vertente="energetica"] { background: #0d2732; }
-.rv-ator-retrato[data-vertente="biotica"] { background: #0d2620; }
-.rv-ator-retrato[data-vertente="cognitiva"] { background: #1b1530; }
-.rv-ator-retrato[data-vertente="material"] { background: #2b1e08; }
-.rv-ator-retrato:hover { transform: translateY(-1px); }
-.rv-faccao--pj .rv-ator-retrato:hover { border-color: var(--cy); }
-.rv-faccao--pn .rv-ator-retrato:hover { border-color: var(--dg); }
-.rv-ator-retrato:focus-visible { outline: 2px solid var(--cy); outline-offset: 3px; }
-/* Selecionado no mapa (clique no retrato = selecionar + centralizar) */
-.rv-ator[data-sel="true"] .rv-ator-retrato { box-shadow: 0 0 0 3px var(--rv-cy-soft), 0 0 20px color-mix(in srgb, var(--cy) 22%, transparent); border-color: #7ce6ff; }
-.rv-faccao--pn .rv-ator[data-sel="true"] .rv-ator-retrato { box-shadow: 0 0 0 3px var(--rv-dg-soft), 0 0 20px color-mix(in srgb, var(--dg) 30%, transparent); border-color: #ff9aa8; }
-/* Em ação agora */
-/* Halo de quem age: cor do LADO (ciano jogadores, vermelho narrador). */
-.rv-ator[data-situacao="agindo"] .rv-ator-retrato { border-color: var(--cy); box-shadow: 0 0 0 3px var(--rv-cy-soft), 0 0 22px color-mix(in srgb, var(--cy) 30%, transparent); }
-.rv-faccao--pn .rv-ator[data-situacao="agindo"] .rv-ator-retrato { border-color: var(--dg); box-shadow: 0 0 0 3px var(--rv-dg-soft), 0 0 22px color-mix(in srgb, var(--dg) 30%, transparent); }
-.rv-ator[data-situacao="agiu"] .rv-ator-retrato, .rv-ator[data-situacao="fora"] .rv-ator-retrato { filter: grayscale(.55); }
-
-/* PA guardado por fragmentação — badge pequeno NO retrato (regra 5). */
-.rv-ator-frag {
-  position: absolute; right: -3px; bottom: -3px; min-width: 18px; height: 18px; padding: 0 4px;
-  display: grid; place-items: center; border-radius: var(--rv-r-pill);
-  background: var(--am); color: #14100a; font: 700 10px var(--font-mono), monospace;
-  box-shadow: 0 0 0 2px var(--fj-fundo-2, #0b1219);
-}
-/* Selo do retrato (check de quem agiu, × de quem saiu) — mesma peça do
-   "×" de cancelar (`.rv-ator-cancelar`): 20px, anel e ícone neutros,
-   mesmo canto — do lado de FORA do trilho: esquerda nos jogadores,
-   direita no narrador. Os dois nunca aparecem juntos. */
-.rv-ator-marca {
-  /* Desconta a borda do retrato: a marca mora DENTRO dele, e o
-     "×" na caixa em volta — assim os dois caem no mesmo ponto. */
-  position: absolute; top: -3px; left: -7px; width: 20px; height: 20px;
-  display: grid; place-items: center; border-radius: 50%;
-  border: 1px solid var(--rv-ink-faint, #4f6285);
-  background: var(--fj-fundo-3, #0b1a22); color: var(--rv-ink-dim);
-  box-shadow: 0 0 0 2px var(--fj-fundo-2, #0b1219);
-}
-.rv-faccao--pn .rv-ator-marca { left: auto; right: -7px; }
-
-/* `stretch`: a coluna de ações tem a largura do seu item mais largo (o
-   par de declaração), e o "Agir" acompanha em vez de ficar um retângulo
-   menor desalinhado em cima dele. Vale pros dois trilhos — nada de
-   alinhar por borda de cada lado. */
-.rv-ator-acoes { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
-
-.rv-ator-agir {
-  min-height: 24px; padding: 2px 10px; cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--cy) 22%, transparent); border-radius: var(--rv-r);
-  background: var(--rv-cy-soft); color: #7ee2fb;
-  font: 700 10px var(--font-mono), monospace; letter-spacing: .08em; text-transform: uppercase;
-  transition: background .14s, border-color .14s, color .14s;
-}
-.rv-ator-agir:hover:not(:disabled) { border-color: var(--cy); background: color-mix(in srgb, var(--cy) 22%, transparent); color: #eafcff; }
-.rv-ator-agir:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
-.rv-ator-agir:disabled { opacity: .34; cursor: not-allowed; }
-.rv-faccao--pn .rv-ator-agir { border-color: color-mix(in srgb, var(--dg) 30%, transparent); background: var(--rv-dg-soft); color: #ffa9b5; }
-.rv-faccao--pn .rv-ator-agir:hover:not(:disabled) { border-color: color-mix(in srgb, var(--dg) 30%, transparent); background: color-mix(in srgb, var(--dg) 30%, transparent); color: #fff0f2; }
-.rv-faccao--pn .rv-ator-agir:focus-visible { outline-color: var(--dg); }
-
-
-/* Declaração de janela (regra: só entra na janela que declarou). Dois
-   alvos minúsculos no próprio slot — substituem o menu "+ Declarar" e
-   o arrasto entre grupos do dock antigo. */
-.rv-ator-declara { display: flex; gap: 3px; }
-/* `flex: 1` divide a linha em duas metades iguais — as duas janelas têm
-   o mesmo peso de escolha, e a linha inteira casa com a largura do
-   "Agir" logo acima. O `min-width: auto` padrão de item flex impede
-   encolher além do próprio rótulo. */
-.rv-ator-declara button {
-  flex: 1 1 0;
-  height: 18px; padding: 0 4px; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
-  border: 1px solid var(--linha); border-radius: var(--rv-r);
-  background: transparent; color: var(--txt-dim);
-  font: 700 10px var(--font-mono), monospace; line-height: 1; white-space: nowrap;
-  transition: background .14s, color .14s, border-color .14s, opacity .14s;
-}
-.rv-ator-declara button:hover:not(:disabled) { color: var(--txt-forte); background: var(--rv-raise); border-color: var(--linha-hover); }
-.rv-ator-declara button:focus-visible { outline: 2px solid var(--cy); outline-offset: 1px; }
-.rv-ator-declara button:disabled { opacity: .3; cursor: not-allowed; }
-/* Escolhida: cor da própria janela (ciano = rápidos, âmbar = lentos),
-   preenchida e com anel — some do "par de opções" e vira ESTADO. A não
-   escolhida recua, pra que a declaração siga legível de relance depois
-   de feita. */
-.rv-ator-declara button[data-janela="rapidos"][aria-pressed="true"] {
-  border-color: var(--cy); background: color-mix(in srgb, var(--cy) 22%, transparent); color: var(--cy);
-  box-shadow: 0 0 0 1px var(--rv-cy-soft);
-}
-.rv-ator-declara button[data-janela="lentos"][aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--am) 30%, transparent); background: color-mix(in srgb, var(--am) 30%, transparent); color: var(--am);
-  box-shadow: 0 0 0 1px var(--rv-am-soft);
-}
-.rv-ator-declara:has([aria-pressed="true"]) button[aria-pressed="false"]:not(:hover):not(:focus-visible) { opacity: .5; }
-
-/* Resolução da ativação — dentro do slot de quem age, nunca num rodapé. */
-/* Concluir/Passar e nada mais — sem escolha de PA (ver `Resolucao` em
-   `_turnos/TrilhaFaccoes.tsx`). Sem o seletor, a caixa encolheu pra
-   pouco mais que a largura do próprio slot. */
-/* Toma o lugar do "Agir", na mesma coluna — sem caixa própria. */
-.rv-ator-resolucao { display: flex; gap: 4px; }
-/* No narrador o slot é espelhado: Concluir (a ação principal) fica
-   colado no retrato, que ali está à direita. */
-.rv-faccao--pn .rv-ator-resolucao { flex-direction: row-reverse; }
-/* Passar: a mesma métrica do Agir/Concluir, sem preenchimento. */
-.rv-ator-passar {
-  min-height: 24px; padding: 2px 10px; cursor: pointer;
-  border: 1px solid transparent; border-radius: var(--rv-r); background: transparent; color: var(--txt-dim);
-  font: 700 10px var(--font-mono), monospace; letter-spacing: .08em; text-transform: uppercase;
-  transition: color .14s, border-color .14s;
-}
-.rv-ator-passar:hover { color: var(--txt-forte); border-color: var(--linha-hover); }
-.rv-ator-passar:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
-/* "×" de cancelar o Agir: selinho no canto de cima do retrato, do
-   lado de FORA do trilho (espelhado no PN), onde os outros selos
-   (`.rv-ator-marca`) nunca aparecem enquanto alguém age. */
-.rv-ator-retrato-caixa { position: relative; }
-/* Controle circular ao lado do retrato. */
-.rv-ator-retrato-caixa .rv-ator-cancelar {
-  position: absolute; top: -2px; left: -6px; z-index: 1;
-  width: 20px; height: 20px; padding: 0; cursor: pointer;
-  display: grid; place-items: center;
-  border: 1px solid var(--rv-ink-faint, #4f6285); border-radius: 50% !important;
-  background: var(--fj-fundo-3, #0b1a22); color: var(--rv-ink-dim);
-  box-shadow: 0 0 0 2px var(--fj-fundo-2, #0b1219);
-  transition: color .14s, border-color .14s;
-}
-.rv-faccao--pn .rv-ator-retrato-caixa .rv-ator-cancelar { left: auto; right: -6px; }
-.rv-ator-cancelar:hover { filter: brightness(1.35); color: var(--txt-forte); }
-.rv-ator-cancelar:focus-visible { outline: 2px solid var(--cy); outline-offset: 1px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rv-ator-retrato:hover { transform: none; }
+  .rv-ferr-btn:active:not(:disabled) { scale: none; }
 }
-
-
-/* Telas estreitas: retratos menores e trilhos rentes à borda — a
-   informação some por ÚLTIMO, nunca antes do mapa. */
-@media (max-width: 1040px) {
-  .rv-faccao { min-width: 96px; }
-  .rv-faccao--pj { left: 6px; }
-  .rv-faccao--pn { right: 6px; translate: none; }
-  .rv-ator-retrato { width: 40px; height: 40px; font-size: 11px; }
-  .rv-faccao--pj .rv-faccao-espinha { left: 24px; }
-  .rv-faccao--pn .rv-faccao-espinha { right: 24px; }
-  .rv-rodadas { padding: 12px; }
-}
-@media (max-width: 760px) {
-  /* Aqui o HUD ocupa a largura toda do rodapé (não só a esquerda),
-     então os DOIS trilhos param acima dele — não só o dos jogadores. */
-  .rv-faccao { top: 84px; bottom: 130px; }
-  .rv-ator-retrato { width: 34px; height: 34px; font-size: 10px; }
-  .rv-faccao--pj .rv-faccao-espinha { left: 21px; }
-  .rv-faccao--pn .rv-faccao-espinha { right: 21px; }
-  /* Os botões de declaração continuam existindo aqui: sem declarar,
-     ninguém pode agir — esconder o controle esconderia a regra. Só
-     encolhem, e o teto de PA (a informação da decisão) fica. */
-  .rv-ator-declara button { height: 16px; padding: 0 3px; font-size: 10px; }
-  .rv-rodadas { top: 6px; padding: 10px; }
-  .rv-rodadas-janela { font-size: 13px; }
-  .rv-rodadas { gap: 14px; }
-}
-
-/* ─────────────────────────────────────────────────────────────────
- * .rv-btn — o botão SECUNDÁRIO do VTT.
- *
- * É o degrau do meio de uma escala de três, e a borda é o sinal de
- * peso, não um enfeite obrigatório:
- *
- *   primária  (--pri)    fundo e borda de acento — uma por janela
- *   secundária (base)    borda fina sobre fundo afundado
- *   discreta  (--ghost)  SEM borda e sem fundo — nunca compete
- *
- * Antes daqui ele era `border: none` + `font: inherit` +
- * `rgba(255,255,255,.07)`: sem borda, em Inter caixa-mista e com um
- * clareado genérico no lugar de token. Desenhava como botão padrão de
- * navegador em 40 usos — a maioria deles dentro das janelas de
- * ferramenta, que é onde a identidade do chassi mais precisa aparecer.
- *
- * A tipografia é a mesma do `.pn-btn` (display, caixa alta, tracking),
- * que é o vocabulário que o painel e os cards já falam. O tamanho base
- * caiu de 11.5px para 10.5px porque caixa alta com tracking ocupa mais
- * largura, e estes botões vivem em janelas estreitas.
- * ───────────────────────────────────────────────────────────────── */
-.rv-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 11px;
-  border: 1px solid var(--rv-line-strong); border-radius: var(--rv-r);
-  background: var(--rv-sunken); color: var(--rv-ink-dim);
-  font-family: var(--rv-display);
-  font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
-  cursor: pointer;
-  transition: color .14s, border-color .14s, background .14s, scale 160ms var(--mo-ease-out, cubic-bezier(.16, 1, .3, 1));
-}
-.rv-btn:active:not(:disabled) { scale: .97; }
-@media (prefers-reduced-motion: reduce) {
-  .rv-btn:active:not(:disabled), .rv-ferr-btn:active:not(:disabled) { scale: none; }
-}
-.rv-btn:hover:not(:disabled) { color: var(--rv-ink); border-color: var(--rv-line-max); background: var(--rv-raise); }
-/* A classe repetida não é enfeite: `mesa.css` tem `.rm-root button {
-   font-family: inherit }`, que é classe+ELEMENTO e portanto vence
-   `.rv-btn` sozinho. O resultado era silencioso e generalizado — a
-   receita pedia o display e TODO botão do VTT saía em Inter. Duas
-   vezes a mesma classe empata em força e desempata pela ordem. */
-.rv-btn.rv-btn { font-family: var(--rv-display), sans-serif; }
-
-.rv-btn--pri {
-  border-color: color-mix(in srgb, var(--cy) 53%, transparent);
-  background: var(--rv-cy-soft); color: var(--cy); font-weight: 700;
-}
-.rv-btn--pri:hover:not(:disabled) { border-color: var(--cy); background: color-mix(in srgb, var(--cy) 14%, transparent); color: var(--cy); }
-
-/* Discreta: a ausência de borda É a hierarquia. */
-.rv-btn--ghost { border-color: transparent; background: transparent; color: var(--txt-dim); }
-.rv-btn--ghost:hover:not(:disabled) { border-color: transparent; background: transparent; color: var(--rv-ink); }
-.rv-btn:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
 
 /* ── HUD ─────────────────────────────────────────────────── */
 
@@ -1148,7 +735,7 @@
 @keyframes rv-spin { to { transform: rotate(360deg); } }
 
 /* `z-index: 90` explícito — alerta VERDADEIRAMENTE global, precisa ficar acima até da janela flutuante de token (45) e no mesmo patamar do backdrop de confirmação destrutiva (`.rv-modal-fundo`, 80). */
-.rv-erro-acao { bottom: 92px; left: 50%; transform: translateX(-50%); top: auto; padding: 9px 16px; border-radius: var(--rv-r-pill); background: var(--rv-dg-soft); border: 1px solid color-mix(in srgb, var(--dg) 30%, transparent); color: #ffd7dc; font-size: 12px; cursor: pointer; max-width: 70vw; text-align: center; z-index: 90; }
+.rv-erro-acao { bottom: 92px; left: var(--rv-ferr-centro, 50%); transform: translateX(-50%); top: auto; padding: 9px 16px; border-radius: var(--rv-r-pill); background: var(--rv-dg-soft); border: 1px solid color-mix(in srgb, var(--dg) 30%, transparent); color: #ffd7dc; font-size: 12px; cursor: pointer; max-width: 70vw; text-align: center; z-index: 90; }
 
 .rv-ferr-btn:disabled { opacity: .35; cursor: not-allowed; }
 
@@ -1178,80 +765,17 @@
 }
 .rv-tooltip-terreno span { font-size: 10.5px; line-height: 1.35; color: var(--txt-dim); }
 
-.rv-btn--perigo { border-color: color-mix(in srgb, var(--dg) 53%, transparent); background: var(--rv-dg-soft); color: var(--rv-dg); }
-.rv-btn--perigo:hover:not(:disabled) { border-color: var(--dg); background: color-mix(in srgb, var(--dg) 16%, transparent); color: #ffb3bd; }
-/* `:disabled` vivia declarado DUAS vezes nesta folha (.45 aqui e .4 mais
-   abaixo) e uma terceira em `globals.css`. Uma só, aqui. */
-.rv-btn:disabled { opacity: .45; cursor: not-allowed; }
-
 /* ── Menu contextual (clique direito no mapa) ────────────────────
    `position: fixed` — as coordenadas que `VttClient.tsx` passa já são
    de TELA (`clientX/clientY`), nunca relativas ao palco. */
-/* CHASSI DA JANELA DE FERRAMENTA, literalmente: o menu usa as mesmas
-   classes de bracket e espinha (`.rv-fp-canto`, `.rv-fp-espinha`) e a
-   mesma moldura dos cards do chat — fio de 1px em `--rv-line-2`, raio
-   de 2px e o gradiente vertical do painel. A espinha de 36px é
-   `position: absolute`, daí o `padding-left` aqui (mesma solução do
-   `.rv-fp`: um flex-row quebraria o alinhamento dos itens).
-   Havia DUAS declarações de `box-shadow` no bloco antigo — a primeira
-   nunca teve efeito. Uma só. */
-.rv-menu-contextual {
-  --jf-acento: var(--rv-cy, var(--cy));
-  position: fixed; z-index: 70; min-width: 216px; max-width: calc(100vw - 16px); padding: 6px 6px 6px 42px;
-  border: 1px solid var(--rv-line-2, var(--rv-line-2, #16233a)); border-radius: var(--rv-r);
-  background: linear-gradient(180deg, var(--fj-fundo-3, #0b1322), var(--fj-fundo-2, #080e19));
-  box-shadow: var(--sombra);
-  display: flex; flex-direction: column; gap: 1px;
-}
-/* Quando há mais itens que espaço, o menu compacto pode rolar. */
-.rv-menu-contextual--compacto:not(:has(.rv-menu-item-dica)) { max-height: calc(100dvh - 16px); overflow-y: auto; }
-/* Sem espinha (poucas opções): some também o recuo de 42px dela. */
-.rv-menu-contextual--compacto { padding-left: 6px; min-width: 180px; }
-/* Cabeçalho: sobre O QUE o menu age. Mesma régua dos cards do chat —
-   mono 8.5px, caixa alta, `letter-spacing: .12em`, em `--rv-ink-faint`. */
-.rv-menu-cab {
-  margin: 2px 2px 5px; padding-bottom: 6px;
-  border-bottom: 1px solid var(--rv-line-2, var(--rv-line-2, #16233a));
-  color: var(--rv-ink-faint); font: 8.5px var(--font-mono), monospace;
-  letter-spacing: .12em; text-transform: uppercase;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.rv-menu-sep { display: block; height: 1px; margin: 5px 2px; background: var(--rv-line-2, rgba(255,255,255,.08)); }
-.rv-menu-item {
-  display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
-  padding: 7px 9px; border: none; border-radius: var(--rv-r);
-  background: transparent; color: var(--rv-ink-dim, var(--txt));
-  font-family: var(--rv-display), sans-serif;
-  font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: none;
-  cursor: pointer;
-  transition: color .14s, border-color .14s, background .14s;
-}
-.rv-menu-item-icone {
-  display: flex; align-items: center; justify-content: center; flex: none;
-  width: 14px; height: 14px; color: var(--txt-dim);
-}
-.rv-menu-item:hover .rv-menu-item-icone, .rv-menu-item:focus-visible .rv-menu-item-icone { color: var(--jf-acento); }
-/* O ícone do item destrutivo segue o RÓTULO, nunca o acento do menu.
-   A regra de hover acima tem uma classe a mais (`:hover` conta), então
-   vencia esta e pintava a lixeira de ciano justamente no momento em que
-   o item está vermelho — por isso o par mirado/focado vem declarado
-   aqui também, e não só o estado de repouso. */
-.rv-menu-item--perigoso .rv-menu-item-icone,
-.rv-menu-item--perigoso:hover .rv-menu-item-icone,
-.rv-menu-item--perigoso:focus-visible .rv-menu-item-icone { color: inherit; }
-.rv-menu-item:disabled .rv-menu-item-icone { color: var(--txt-dim); }
-.rv-menu-item:hover:not(:disabled), .rv-menu-item:focus-visible {
-  background: color-mix(in srgb, var(--jf-acento) 12%, transparent);
-  color: var(--jf-acento);
-}
-.rv-menu-item:focus-visible { outline: 2px solid var(--jf-acento); outline-offset: -2px; }
-.rv-menu-item:disabled { opacity: .4; cursor: not-allowed; background: transparent; border-color: transparent; }
-.rv-menu-item:disabled:hover { background: transparent; border-color: transparent; color: var(--rv-ink-dim, var(--txt)); }
-.rv-menu-item--perigoso { color: #ff8a97; }
-.rv-menu-item--perigoso:hover, .rv-menu-item--perigoso:focus-visible {
-  background: var(--rv-dg-soft); color: #ffb3bd;
-}
-.rv-menu-item--perigoso:focus-visible { outline-color: var(--dg); }
+/* A caixa e as linhas são as dos cartões do combate (`.ctz` e `.lg`, em
+   `combate.css`); aqui, só o que é de menu: sem seta, sem ✕, e rola. */
+.rv-menu-contextual { position: fixed; z-index: 70; max-width: calc(100vw - 16px); }
+.cbt.rv-menu-contextual > .ctz.solto { width: max-content; min-width: 240px; max-width: 340px; }
+.rv-menu-item-icone { display: grid; place-items: center; }
+.cbt .rv-menu-item-icone > svg { width: 18px; height: 18px; stroke-width: 1.7; }
+.cbt .lg.pg .rv-menu-item-icone { color: #ff8a98; }
+.cbt .rv-menu-item[aria-checked="true"] { color: #00d4ff; }
 
 /* ── Modal (formulário de token, confirmação de remoção) ─────────── */
 .rv-modal-fundo {
@@ -1274,13 +798,12 @@
   .rv-gerenciador-token .rv-field--nome,
   .rv-gerenciador-token .rv-field--estreito { flex: 1 1 100%; }
   .rv-gerenciador-token .rv-modal-rodape { flex-wrap: wrap; }
-  .rv-gerenciador-token .rv-modal-rodape .rv-btn { flex: 1 1 auto; justify-content: center; min-width: 0; }
 }
 .rv-modal-descricao { margin: 0; padding: 10px 16px 0; font-size: 11.5px; color: var(--txt-dim); line-height: 1.4; }
 /* Cabeçalho/título/fechar/rodapé: MOLDURA ÚNICA
    (`styles/vtt-chassi.css`). Só o respiro do corpo é próprio do modal
    — um formulário precisa de mais ar que uma lista. */
-.rv-modal-corpo { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.rv-modal-corpo { padding: 14px 6px 14px 16px; display: flex; flex-direction: column; gap: 12px; }
 .rv-modal-corpo p { margin: 0; font-size: 12.5px; color: var(--txt); line-height: 1.5; font-family: var(--rv-body); }
 
 .rv-form-linha { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
@@ -1671,13 +1194,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   background: var(--fj-fundo-5, #101d31); border: 1px solid #2b405c; border-radius: 0;
   font: 12px var(--font-mono), monos; letter-spacing: .05em;
 }
-.rv-anotacoes-seletor-rodape button {
-  padding: 6px 10px; color: #041520; background: var(--rv-marca, #00d4ff); border: 0; border-radius: 0;
-  font: 700 11px var(--font-mono), monospace; cursor: pointer;
-}
-.rv-anotacoes-seletor-rodape button:hover { background: #6ee8ff; }
-.rv-anotacoes-seletor-rodape button:disabled { opacity: .45; cursor: not-allowed; }
-.rv-anotacoes-remover { color: #ff9bad !important; }
 
 /* Camadas usa a casca comum (`JanelaFerramenta`) desde a transcrição
    do estudo — posição, moldura e rodapé vêm de lá. O que resta aqui é
@@ -1692,6 +1208,10 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    propósito (maior que qualquer token/marca da mesa). */
 .rv-ping-anel { transform-origin: center; animation: rv-ping-expandir 1.1s ease-out infinite; filter: drop-shadow(0 0 6px currentColor); }
 .rv-ping-anel--2 { animation-delay: .35s; }
+/* Ruído no escuro: três ondas claras mais lentas e fracas, sem núcleo — algo se mexeu, não se sabe o quê. */
+.rv-ping--ruido .rv-ping-anel { animation-duration: 1.6s; filter: none; stroke-opacity: .7; }
+.rv-ping--ruido .rv-ping-anel--2 { animation-delay: .53s; }
+.rv-ping--ruido .rv-ping-anel--3 { animation-delay: 1.06s; }
 .rv-ping--proprio .rv-ping-anel { animation-duration: 1s; }
 .rv-ping-nucleo { animation: rv-ping-nucleo-pulso 1.1s ease-out infinite; filter: drop-shadow(0 0 8px currentColor); }
 @keyframes rv-ping-expandir {
@@ -1736,7 +1256,11 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-area--selecionada .rv-area-celula { stroke-opacity: .8; }
 .rv-area-alca circle, .rv-area-alca rect { pointer-events: none; }
 .rv-area-alca [role="slider"] { pointer-events: auto; }
-.rv-area-alca [role="slider"]:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+/* Alças do mapa: foco de teclado é um aro no formato da peça, nunca o
+   contorno quadrado do navegador (o clique nem dá foco, ver focoDoMapa.ts). */
+.rv-mapa :is([role="slider"], .rv-objeto):focus { outline: none; }
+.rv-mapa [role="slider"]:focus-visible { stroke: var(--cy); stroke-width: 1.5; }
+.rv-mapa .rv-objeto:focus-visible { filter: drop-shadow(0 0 3px var(--cy)); }
 .rv-area-contorno-alvo:hover { stroke: color-mix(in srgb, var(--cy) 22%, transparent); }
 
 /* Painel flutuante — nunca modal: a mesa continua clicável por baixo. */
@@ -1875,7 +1399,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-area-erro { margin: 0; font-size: 11px; color: var(--dg); }
 
 .rv-area-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
-.rv-area-acoes .rv-btn { font-size: 11px; padding: 5px 9px; display: inline-flex; align-items: center; gap: 5px; }
 
 .rv-area-lista { display: flex; flex-direction: column; gap: 3px; border-top: 1px solid var(--linha-2); padding-top: 8px; }
 .rv-area-lista-titulo { font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--txt-dim); }
@@ -1973,57 +1496,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
     var(--sombra);
   backdrop-filter: blur(9px);
 }
-/* Mesma receita tipográfica de `.rv-btn` (display, caixa alta, 10.5px):
-   é o que faz o card parecer parte do VTT e não um diálogo genérico.
-   O `rgba(255,255,255,.07)` de antes não era token nenhum — clareava
-   por cima do mapa em vez de pertencer à paleta. */
 .rv-area-acoes-botoes { display: flex; justify-content: center; gap: 6px; }
-.rv-area-acao-flutuante {
-  display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px;
-  border: 1px solid transparent; border-radius: var(--rv-r);
-  background: transparent; color: var(--rv-ink-dim, var(--txt-dim));
-  font-family: var(--rv-display), sans-serif;
-  font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
-  cursor: pointer; white-space: nowrap;
-  transition: color .14s, border-color .14s, background .14s;
-}
-.rv-area-acao-flutuante { position: relative; }
-.rv-area-acao-flutuante:disabled { cursor: not-allowed; }
-/* Esmaece só o ícone: opacity no botão levaria o balão junto. */
-.rv-area-acao-flutuante:disabled > svg { opacity: .45; }
-.rv-area-acao-flutuante:hover .rv-dica, .rv-area-acao-flutuante:focus-visible .rv-dica { opacity: 1; transition-delay: .35s; }
-.rv-area-acao-flutuante:focus-visible { outline: 2px solid var(--jf-acento); outline-offset: 2px; }
-/* Primária: borda + fundo no acento da ferramenta. */
-.rv-area-acao-flutuante--confirmar {
-  border-color: color-mix(in srgb, var(--jf-acento) 53%, transparent);
-  background: color-mix(in srgb, var(--jf-acento) 14%, transparent);
-  color: var(--jf-acento); font-weight: 700;
-}
-.rv-area-acao-flutuante--confirmar:hover:not(:disabled) {
-  border-color: var(--jf-acento);
-  background: color-mix(in srgb, var(--jf-acento) 22%, transparent);
-  color: #fff;
-}
-/* Discreta: sem borda e sem fundo em repouso — descartar nunca deve
-   pesar tanto quanto confirmar — e só vira perigo ao ser mirada. */
-.rv-area-acao-flutuante--descartar:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--dg) 45%, transparent);
-  background: var(--rv-dg-soft, color-mix(in srgb, var(--dg) 14%, transparent));
-  color: #ffb3bd;
-}
-/* Excluir: só a lixeira, separada do par Salvar/Cancelar por um fio —
-   é destrutiva e definitiva, então já nasce na cor de perigo (atenuada)
-   em vez de só avermelhar no hover como o Cancelar. */
-.rv-area-acao-flutuante--excluir {
-  margin-left: 4px;
-  color: color-mix(in srgb, var(--dg) 70%, var(--rv-ink-dim, #8aa));
-  box-shadow: -5px 0 0 -4px var(--rv-line-2, var(--rv-line-2, #16233a));
-}
-.rv-area-acao-flutuante--excluir:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--dg) 55%, transparent);
-  background: var(--rv-dg-soft, color-mix(in srgb, var(--dg) 14%, transparent));
-  color: #ffb3bd;
-}
 .rv-area-acao-erro {
   /* Fora da linha: o erro não pode alargar a barra. */
   position: absolute; top: calc(100% + 4px); left: 0; margin: 0; width: 220px; white-space: normal;
@@ -2134,10 +1607,8 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 
 .rv-fp-corpo {
   display: flex; flex-direction: column; gap: 12px;
-  padding: 11px 12px 12px; overflow-y: auto; min-height: 0;
+  padding: 11px 2px 12px 12px; overflow-y: auto; scrollbar-gutter: stable; min-height: 0;
 }
-.rv-fp-corpo::-webkit-scrollbar { width: 5px; }
-.rv-fp-corpo::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: var(--rv-r-pill); }
 
 /* Grupo rotulado — dá a hierarquia que a barra horizontal não tinha. */
 .rv-fp-grupo { display: flex; flex-direction: column; gap: 6px; }
@@ -2325,15 +1796,10 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   background: rgba(var(--fj-fundo-1-rgb, 9, 14, 20), .55);
 }
 .rv-fp-acoes { display: flex; gap: 6px; }
-.rv-fp-acoes .rv-btn { flex: 1 1 auto; justify-content: center; padding: 10px 12px; font-size: 12px; }
 .rv-fp-acoes--col { flex-direction: column; }
 /* Ação primária ocupa a linha inteira: é a resposta pra "qual é a
    próxima ação?" e nunca divide peso com uma secundária ao lado. */
-.rv-fp-primaria { width: 100%; justify-content: center; padding: 9px 12px; font-size: 12.5px; }
 .rv-fp-grade-acoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-.rv-fp-grade-acoes .rv-btn {
-  flex-direction: column; gap: 3px; padding: 8px 4px; font-size: 10.5px; justify-content: center;
-}
 /* Zona destrutiva — separada, e só ela usa vermelho. */
 .rv-fp-perigo { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--dg) 30%, transparent); }
 .rv-fp-confirmar {
@@ -2342,15 +1808,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 }
 .rv-fp-confirmar p { margin: 0; font-size: 11.5px; line-height: 1.35; color: #ffb3bd; }
 .rv-fp-confirmar-acoes { display: flex; gap: 6px; }
-.rv-fp-confirmar-acoes .rv-btn { flex: 1 1 auto; justify-content: center; }
-/* "Desmarcar" — discreta de propósito, nunca compete com a primária. */
-.rv-fp-discreta {
-  align-self: flex-start; border: none; background: none; padding: 4px 2px;
-  color: var(--txt-dim); font: inherit; font-size: 11px; cursor: pointer; text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.rv-fp-discreta:hover { color: var(--cy); }
-.rv-fp-discreta:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; border-radius: var(--rv-r); }
 
 /* Identidade do objeto selecionado / em movimento */
 .rv-fp-obj {
@@ -2391,7 +1848,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   color: var(--txt); font: inherit; font-size: 12px;
 }
 .rv-fp-dano input:focus-visible { outline: 2px solid var(--cy); outline-offset: 1px; }
-.rv-fp-dano .rv-btn { flex: 1 1 0; justify-content: center; }
 
 /* Formulário de edição — labels reais, campos empilhados. */
 .rv-fp-form { display: flex; flex-direction: column; gap: 9px; }
@@ -2421,7 +1877,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    informação — todos os controles e rótulos continuam presentes e com
    alvo clicável confortável; o que encolhe é padding e gap. */
 @media (max-height: 800px) {
-  .rv-fp-corpo { gap: 9px; padding: 9px 11px 11px; }
+  .rv-fp-corpo { gap: 9px; padding: 9px 1px 11px 11px; }
   .rv-fp-grupo { gap: 5px; }
   .rv-fp-opcao { padding: 6px 9px; gap: 8px; }
   .rv-fp-opcoes { gap: 3px; }
@@ -2456,89 +1912,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 
 .rv-girando { animation: rv-girar 1s linear infinite; }
 @keyframes rv-girar { to { transform: rotate(360deg); } }
-
-.rv-rodadas-erro { margin: 0; padding: 6px 8px; border-radius: var(--rv-r); background: var(--rv-dg-soft); color: #ffb3bd; font-size: 11px; }
-.rv-rodadas-vazio { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--txt-dim); }
-
-.rv-rodadas-secao { display: flex; flex-direction: column; gap: 7px; padding-top: 9px; border-top: 1px solid var(--linha-2); }
-.rv-rodadas-secao:first-child { padding-top: 0; border-top: 0; }
-.rv-rodadas-secao h3 {
-  margin: 0; display: flex; align-items: center; gap: 6px;
-  font-family: var(--font-mono), monospace; font-size: 10px; font-weight: 700;
-  letter-spacing: .14em; text-transform: uppercase; color: var(--txt-dim);
-}
-.rv-rodadas-massa { display: flex; gap: 4px; }
-.rv-rodadas-massa .rv-btn { padding: 3px 7px; font-size: 10px; }
-
-
-.rv-rodadas-item { display: flex; align-items: center; gap: 7px; padding: 3px 2px; border-radius: var(--rv-r); cursor: pointer; }
-.rv-rodadas-item:hover { background: rgba(255,255,255,.06); }
-.rv-rodadas-item input { accent-color: var(--cy); cursor: pointer; }
-.rv-rodadas-item input:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
-
-.rv-rodadas-sigla {
-  width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: var(--rv-r);
-  background: var(--fj-fundo-6, #16222d); color: #eef7fc; font: 700 10px var(--font-mono), monospace;
-  box-shadow: inset 0 0 0 1px var(--linha);
-}
-.rv-rodadas-sigla[data-vertente="energetica"] { box-shadow: inset 0 0 0 1px var(--cy); background: #0d2732; }
-.rv-rodadas-sigla[data-vertente="biotica"] { box-shadow: inset 0 0 0 1px var(--ok); background: #0d2620; }
-.rv-rodadas-sigla[data-vertente="cognitiva"] { box-shadow: inset 0 0 0 1px var(--ar); background: #1b1530; }
-.rv-rodadas-sigla[data-vertente="material"] { box-shadow: inset 0 0 0 1px var(--am); background: #2b1e08; }
-.rv-rodadas-nome {
-  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px;
-  font-size: 11.5px; color: var(--txt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.rv-rodadas-nome small { font-size: 10px; color: var(--txt-dim); overflow: hidden; text-overflow: ellipsis; }
-
-.rv-rodadas-modos { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-.rv-rodadas-modo {
-  display: flex; flex-direction: column; gap: 2px; padding: 7px 8px; text-align: left; cursor: pointer;
-  border: 1px solid var(--linha); border-radius: var(--rv-r); background: transparent; color: var(--txt-dim);
-  font: inherit; transition: border-color .14s, background .14s, color .14s;
-}
-.rv-rodadas-modo strong { font-size: 12px; font-weight: 600; color: var(--txt-forte); }
-.rv-rodadas-modo span { font-size: 10px; line-height: 1.3; }
-.rv-rodadas-modo:hover { background: var(--rv-raise); border-color: var(--linha-hover); }
-.rv-rodadas-modo:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
-.rv-rodadas-modo[aria-checked="true"] { border-color: var(--cy); background: var(--rv-cy-soft); color: var(--cy); }
-.rv-rodadas-modo[aria-checked="true"] strong { color: var(--cy); }
-
-.rv-rodadas-surpresa { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.rv-rodadas-rotulo { font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--am); }
-.rv-rodadas-lado {
-  padding: 4px 10px; cursor: pointer; border: 1px solid var(--linha); border-radius: var(--rv-r);
-  background: transparent; color: var(--txt-dim); font: inherit; font-size: 11px;
-}
-.rv-rodadas-lado:hover { background: rgba(255,255,255,.07); color: var(--txt-forte); }
-.rv-rodadas-lado:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
-.rv-rodadas-lado[aria-checked="true"][data-lado="pj"] { border-color: var(--cy); background: var(--rv-cy-soft); color: var(--cy); }
-.rv-rodadas-lado[aria-checked="true"][data-lado="pn"] { border-color: color-mix(in srgb, var(--dg) 30%, transparent); background: var(--rv-dg-soft); color: var(--dg); }
-
-.rv-rodadas-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.rv-rodadas-linha { display: flex; align-items: center; gap: 7px; padding: 4px 3px; border-radius: var(--rv-r); }
-.rv-rodadas-linha[data-agindo="true"] { background: var(--rv-am-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--am) 30%, transparent); }
-.rv-rodadas-acoes { display: flex; gap: 3px; flex: none; }
-.rv-rodadas-mini {
-  padding: 2px 6px; cursor: pointer; border: 1px solid var(--linha); border-radius: var(--rv-r);
-  background: transparent; color: var(--txt-dim); font: 600 10px var(--font-mono), monospace;
-  letter-spacing: .04em; text-transform: uppercase; transition: background .14s, color .14s, border-color .14s;
-}
-.rv-rodadas-mini:hover:not(:disabled) { background: var(--rv-raise); color: var(--txt-forte); border-color: var(--linha-hover); }
-.rv-rodadas-mini:focus-visible { outline: 2px solid var(--cy); outline-offset: 1px; }
-.rv-rodadas-mini:disabled { opacity: .35; cursor: not-allowed; }
-.rv-rodadas-mini[aria-pressed="true"] { border-color: color-mix(in srgb, var(--am) 30%, transparent); background: color-mix(in srgb, var(--am) 30%, transparent); color: var(--am); }
-.rv-rodadas-mini--perigo:hover:not(:disabled) { border-color: color-mix(in srgb, var(--dg) 30%, transparent); background: var(--rv-dg-soft); color: #ffb3bd; }
-
-.rv-rodadas-rodape { display: flex; flex-direction: column; gap: 6px; padding-top: 9px; border-top: 1px solid var(--linha-2); }
-.rv-rodadas-resumo { margin: 0; font-size: 11px; color: var(--txt-dim); }
-.rv-rodadas-resumo strong { color: var(--txt-forte); font-family: var(--font-mono), monospace; }
-.rv-rodadas-aviso { margin: 0; font-size: 10.5px; color: var(--am); }
-.rv-rodadas-iniciar, .rv-rodadas-encerrar { justify-content: center; padding: 7px 12px; font-size: 12px; }
-/* Encerrar é destrutivo e fica LONGE de "ocultar": as duas são as mais
-   fáceis de confundir deste painel, e a distância é parte da defesa. */
-.rv-rodadas-encerrar { margin-top: 6px; }
-
 /* ═══ PAINEL “ROLAR DADOS” — moldura do design `chat % dice tray` ═══
    O corpo (abas, paleta, mesa, resultado) é estilo inline no próprio
    componente: os valores são os do design, não uma tradução. Aqui fica
@@ -2556,7 +1929,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 
 /* brackets nos quatro cantos */
 .rv-fp-canto { position: absolute; z-index: 2; width: 11px; height: 11px; pointer-events: none; opacity: .55; border-color: var(--jf-acento); }
-/* Longhand, pelo mesmo motivo do `.rv-rodadas-canto`: `border-left:
+/* Longhand, de propósito: `border-left:
    1px solid` sem cor derruba o `border-color: var(--jf-acento)` da
    regra acima pro `currentColor`, e o colchete perde o acento da
    ferramenta. */
@@ -2616,34 +1989,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   width: min(470px, calc(100vw - 78px));
   max-height: min(660px, calc(100dvh - 32px));
 }
-.rv-dados-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
-
-/* MESA DE DADOS — os dados caem sobre o PALCO inteiro (Foundry), não
-   numa caixinha dentro do painel. z-index abaixo do HUD/trilho de
-   turnos (16) e das janelas de ferramenta (17): de propósito — os
-   dados nunca tampam um controle, só a leitura do mapa por um instante. */
-/* Confinada na faixa DIREITA do palco — a janela "Rolar Dados" (e
-   qualquer outra) abre encostada na barra de ferramentas, à ESQUERDA
-   (`ancoraPadraoJanela`, em `janelasPreferencias.ts`); sem isso um
-   dado podia assentar embaixo dela, sem jeito de ver mesmo com o
-   painel recolhido — não tinha scroll que resolvesse, porque não é
-   scroll, é sobreposição real. `clamp` porque o piso em px protege
-   telas estreitas (a janela tem até 470px de largura) e o teto em %
-   evita reservar espaço demais em telas bem largas. */
-.rv-mesa-dados-overlay {
-  /* DICE-01 — viewport inteira, acima de tudo, e atravessável.
-     A faixa à direita existia para o dado não assentar embaixo da
-     janela "Rolar Dados"; agora ele cai SOBRE ela, e a restrição
-     perdeu o motivo. `fixed` porque o overlay passou a ser filho do
-     `body` (portal), não mais do palco recortado.
-     900 fica acima do Console maximizado (520) e do cabeçalho de
-     /ficha (510). `pointer-events: none` é o que separa "cobrir por um
-     instante" de "impedir o clique": nada abaixo deixa de responder. */
-  position: fixed; inset: 0;
-  z-index: 900; pointer-events: none;
-}
-.rv-mesa-dados-overlay[data-saindo="true"] { animation: rv-dados-saida .32s ease forwards; }
-@keyframes rv-dados-saida { to { opacity: 0; } }
+.rv-dados-corpo { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 16px 6px 16px 16px; }
 
 /* Indicador de pool "esperando a mesa" — os ícones do conjunto pulsam
    em vez de rolar localmente, porque a rolagem de verdade acontece
@@ -2691,13 +2037,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rup-mesa-arena { position: relative; z-index: 2; }
 .rup-mesa-arena canvas { display: block; width: 100%; height: 100%; }
 
-/* barra de rolagem discreta, como no design */
-.rup-scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; }
-.rup-scroll::-webkit-scrollbar { width: 8px; }
-.rup-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: var(--rv-r); }
-.rup-scroll:hover { scrollbar-color: #2a3f5f transparent; }
-.rup-scroll:hover::-webkit-scrollbar-thumb { background: #223351; }
-
 /* ══════════════ JANELAS DE FERRAMENTA — TRANSCRIÇÃO DO ESTUDO ══════════════
    Valores COPIADOS de `charge dice/src/components/tools.tsx` (as
    primitivas `PanelShell`, `Section`, `OptionTile`, `Readout`,
@@ -2719,7 +2058,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    acima. Aqui entra só o que vai DENTRO do corpo. */
 
 /* ── Corpo (space-y-5, px-4 py-4) ── */
-.rv-fp-corpo { gap: 20px; padding: 16px; counter-reset: rvfpsec; }
+.rv-fp-corpo { gap: 20px; padding: 16px 6px 16px 16px; counter-reset: rvfpsec; }
 
 /* ── Section ── */
 .rv-fp-grupo { gap: 10px; counter-increment: rvfpsec; }
@@ -2917,19 +2256,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   font-family: var(--rv-display), sans-serif;
   font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .16em; color: var(--rv-ink-faint, #4f6285);
 }
-.rv-fp-rodape .rv-fp-primaria,
-.rv-fp-rodape .rv-btn.rv-fp-primaria {
-  margin-left: auto;
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 10px 20px; border-radius: var(--rv-r);
-  border: 1px solid color-mix(in srgb, var(--jf-acento, var(--rv-cy-texto, #35c7d8)) 53%, transparent);
-  background: color-mix(in srgb, var(--jf-acento, var(--rv-cy-texto, #35c7d8)) 9%, transparent);
-  color: var(--jf-acento, var(--rv-cy-texto, #35c7d8));
-  font-family: var(--rv-display), sans-serif;
-  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .22em;
-}
-.rv-fp-rodape .rv-fp-primaria::before { content: "▹"; opacity: .7; }
-.rv-fp-rodape .rv-fp-primaria:hover:not(:disabled) { border-color: var(--jf-acento, var(--rv-cy-texto, #35c7d8)); }
 
 /* ── Trechos (detalhe da régua) ── */
 .rv-fp-trechos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -3121,302 +2447,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    pior do que meio ponto a menos de tipo. */
 .rv-fp-preset-nome, .rv-area-nome { font-size: 10.5px; }
 
-/* ── RODADAS: a mesma transcrição, sobre a marcação própria do painel ──
-   Como Áreas, Rodadas tem classes só dela. Os valores abaixo são os
-   mesmos do estudo: `Section` nos títulos, `Readout` no estado do
-   combate, `Segmented` nos modos, `NoteRow` nos avisos, `MiniTag` nas
-   etiquetas. Nada de conteúdo muda — só a aparência. */
-.rv-fp--rodadas .rv-fp-corpo { counter-reset: rvfpsec; }
-
 /* Section */
-.rv-rodadas-secao { gap: 10px; padding-top: 0; border-top: none; counter-increment: rvfpsec; }
-.rv-rodadas-secao h3, .rv-rodadas-rotulo {
-  display: flex; align-items: center; gap: 10px;
-  font-family: var(--rv-display), sans-serif;
-  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .2em; color: var(--rv-ink-faint, #4f6285);
-}
-.rv-rodadas-secao h3::before {
-  content: counter(rvfpsec, decimal-leading-zero);
-  flex: none; font-family: var(--font-mono), monospace;
-  font-size: 10px; font-weight: 700; letter-spacing: .1em;
-  color: color-mix(in srgb, var(--jf-acento, var(--rv-cy-texto, #35c7d8)) 70%, transparent);
-}
-.rv-rodadas-secao h3::after {
-  content: ""; flex: 1; height: 1px;
-  background: linear-gradient(90deg, var(--fj-fundo-7, #18263f), transparent);
-}
-
-/* Segmented — modo do combate e lado que emboscou */
-.rv-rodadas-modos { gap: 8px; }
-.rv-rodadas-modo, .rv-rodadas-lado {
-  padding: 10px 12px; border: 1px solid var(--rv-line-2, #16233a); border-radius: var(--rv-r); background: transparent;
-  /* Sem o texto de apoio (virou dica flutuante) sobrou só o nome:
-     alinhado à esquerda ele ficava encostado numa borda de uma caixa
-     larga. Centralizado, os dois cards do par leem como um segmentado. */
-  align-items: center; justify-content: center; text-align: center;
-}
-.rv-rodadas-modo:hover, .rv-rodadas-lado:hover {
-  border-color: color-mix(in srgb, var(--jf-acento, var(--rv-cy-texto, #35c7d8)) 40%, transparent);
-  background: color-mix(in srgb, var(--jf-acento, var(--rv-cy-texto, #35c7d8)) 9%, transparent);
-}
-.rv-rodadas-modo strong {
-  font-family: var(--rv-display), sans-serif;
-  font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #c3d2e8;
-}
-/* A explicação do modo é uma DICA FLUTUANTE, não conteúdo do card: em
-   repouso o card mostra só o nome — em qualquer estado, inclusive
-   selecionado — e o texto aparece por cima ao passar o mouse ou ao
-   focar pelo teclado. Escolher entre dois modos é comparar dois nomes;
-   quem precisa da regra alcança sem o card mudar de tamanho.
-
-   Quem ancora é o INVÓLUCRO, não o botão: filho posicionado que
-   ultrapassa a caixa de um `<button>` não é pintado no Chromium. */
-/* ── RODADAS · configuração no desenho do estudo ──────────────────
-   Placas de contagem em cima, seções numeradas, lista PLANA com o lado
-   como etiqueta na linha, rodapé com a ação primária à direita. */
-/* Mais larga que as outras, como no estudo: as três placas de
-   contagem, a lista com nome + lado e o rodapé de duas peças não cabem
-   nos 400px padrão sem quebrar linha em tudo. */
-/* Especificidade de propósito: `.rv-fp { width: 400px }` mora mais
-   adiante neste arquivo e, com uma classe só de cada lado, ganhava por
-   ordem — a largura própria de Rodadas nunca chegava a valer. Com
-   combate aberto a janela tem três placas de rótulo longo ("PJ
-   RESTANTES") e linhas com três botões de ação: em 400px o rótulo
-   quebra em duas linhas e o nome trunca. */
-.rv-fp.rv-fp--rodadas { width: 500px; }
-.rv-fp--rodadas .rv-fp-placa[data-acento="dg"] { --rv-placa-cor: #e0455f; }
-/* A etiqueta da placa é uma palavra longa ("PARTICIPANTES") — com o
-   tracking de rótulo ela estourava a coluna. */
-.rv-fp--rodadas .rv-fp-placa-rot { letter-spacing: .1em; }
-/* A etiqueta da seção divide a linha com "Todos/Nenhum": sem isto o
-   título quebrava em duas linhas e empurrava os dois botões pra cima. */
-.rv-fp--rodadas .rv-fp-grupo > .rv-fp-rotulo { flex-wrap: nowrap; white-space: nowrap; }
-.rv-fp--rodadas .rv-fp-grupo > .rv-fp-rotulo::after { display: none; }
-
-/* Ações em massa moram na própria etiqueta da seção — o estudo não tem
-   uma barra separada só pra "todos/nenhum". */
-.rv-rodadas-massa { margin-left: auto; display: inline-flex; gap: 12px; }
-.rv-rodadas-massa-btn {
-  border: none; background: transparent; cursor: pointer;
-  font-family: var(--rv-display), sans-serif;
-  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .16em;
-  color: color-mix(in srgb, var(--jf-acento, var(--rv-cy-texto, #35c7d8)) 70%, transparent);
-}
-.rv-rodadas-massa-btn:hover { color: var(--jf-acento, var(--rv-cy-texto, #35c7d8)); }
-.rv-rodadas-massa-btn:focus-visible { outline: 2px solid var(--jf-acento, var(--rv-cy-texto, #35c7d8)); outline-offset: 2px; }
-
-.rv-rodadas-lista { display: flex; flex-direction: column; gap: 8px; }
-.rv-rodadas-item {
-  display: flex; align-items: center; gap: 12px;
-  padding: 10px 12px; border: 1px solid var(--rv-line-2, #16233a); border-radius: var(--rv-r);
-  background: transparent; cursor: pointer;
-  transition: border-color .14s, background .14s;
-}
-.rv-rodadas-item:hover { border-color: var(--rv-line-strong, #1c2b45); }
-/* O caixote de marcar CONTINUA caixote aqui: isto é escolha numa
-   lista, não uma configuração liga/desliga. */
-.rv-rodadas-item input[type="checkbox"] {
-  flex: none; width: 16px; height: 16px; margin: 0;
-  accent-color: var(--jf-acento, var(--rv-cy-texto, #35c7d8)); cursor: pointer;
-}
-.rv-rodadas-sigla {
-  flex: none; display: grid; place-items: center;
-  width: 30px; height: 30px; border-radius: var(--rv-r);
-  border: 1px solid color-mix(in srgb, var(--jf-acento, var(--rv-cy-texto, #35c7d8)) 30%, transparent);
-  background: color-mix(in srgb, var(--jf-acento, var(--rv-cy-texto, #35c7d8)) 8%, transparent);
-  font-family: var(--font-mono), monospace; font-size: 10px; font-weight: 700;
-  color: var(--jf-acento, var(--rv-cy-texto, #35c7d8));
-}
-.rv-rodadas-item-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 auto; }
-.rv-rodadas-nome {
-  font-family: var(--rv-display), sans-serif;
-  font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--rv-ink, #b9c9dc);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.rv-rodadas-item-sub {
-  font-family: var(--font-mono), monospace;
-  font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--rv-ink-faint, #4f6285);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-/* Etiqueta do lado — a cor é a do lado, não a da ferramenta. */
-.rv-rodadas-item-lado {
-  flex: none; padding: 3px 8px; border-radius: var(--rv-r);
-  border: 1px solid color-mix(in srgb, var(--rv-lado-cor) 45%, transparent);
-  font-family: var(--rv-display), sans-serif;
-  font-size: 10px; font-weight: 700; letter-spacing: .14em;
-  color: var(--rv-lado-cor);
-}
-.rv-rodadas-item-lado[data-lado="pj"] { --rv-lado-cor: #45b8c9; }
-.rv-rodadas-item-lado[data-lado="pn"] { --rv-lado-cor: #e0455f; }
-
-/* Rodapé: resumo à esquerda, ação primária à direita (o `.rv-fp-rodape`
-   comum já cuida da moldura e do botão). */
-.rv-rodadas-rodape { flex-direction: row; align-items: center; }
-/* Resumo em UMA linha e curto: as três placas no topo já dão os
-   números por extenso — aqui ele é só a confirmação do que vai ser
-   iniciado, ao lado do botão. */
-.rv-rodadas-resumo {
-  margin: 0; min-width: 0; flex: 1 1 auto;
-  font-family: var(--font-mono), monospace;
-  font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--rv-ink-faint, #4f6285);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.rv-rodadas-resumo strong { color: var(--rv-ink-dim, #7f95b3); }
-.rv-rodadas-rodape .rv-fp-primaria { white-space: nowrap; }
-
-.rv-rodadas-modo-caixa { position: relative; display: flex; }
-.rv-rodadas-modo { flex: 1 1 auto; }
-.rv-rodadas-modo-dica {
-  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 5;
-  padding: 8px 10px; border-radius: var(--rv-r);
-  border: 1px solid var(--rv-line-max, #2a3b58); background: var(--rv-panel, #0c1420);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, .55);
-  /* Frase, não etiqueta: caixa mista, sem tracking, na tipografia das
-     outras notas em prosa das janelas. */
-  font-size: 11px; line-height: 1.4; color: var(--rv-ink-dim, #7f95b3); text-align: left;
-  opacity: 0; visibility: hidden; transform: translateY(-3px);
-  transition: opacity .14s ease, transform .14s ease, visibility .14s;
-  pointer-events: none;
-}
-.rv-rodadas-modo-caixa:hover .rv-rodadas-modo-dica,
-.rv-rodadas-modo:focus-visible + .rv-rodadas-modo-dica {
-  opacity: 1; visibility: visible; transform: translateY(0);
-}
-.rv-rodadas-modo[aria-checked="true"], .rv-rodadas-lado[aria-checked="true"][data-lado="pj"] {
-  border-color: var(--jf-acento, var(--rv-cy-texto, #35c7d8));
-  background: color-mix(in srgb, var(--jf-acento, var(--rv-cy-texto, #35c7d8)) 9%, transparent);
-  color: var(--jf-acento, var(--rv-cy-texto, #35c7d8));
-}
-.rv-rodadas-modo[aria-checked="true"] strong { color: var(--jf-acento, var(--rv-cy-texto, #35c7d8)); }
-
-/* NoteRow */
-.rv-rodadas-vazio {
-  padding: 8px 12px; border-radius: var(--rv-r);
-  border: 1px solid color-mix(in srgb, var(--jf-acento, var(--rv-cy-texto, #35c7d8)) 16%, transparent);
-  border-left: 2px solid var(--jf-acento, var(--rv-cy-texto, #35c7d8));
-  background: color-mix(in srgb, var(--jf-acento, var(--rv-cy-texto, #35c7d8)) 6%, transparent);
-  font-size: 11px; line-height: 1.4; color: var(--rv-ink-dim, #7f95b3);
-}
-.rv-rodadas-aviso {
-  margin: 0; padding: 8px 12px; border-radius: var(--rv-r);
-  border: 1px solid rgba(224, 165, 58, .16); border-left: 2px solid #e0a53a;
-  background: rgba(224, 165, 58, .06); font-size: 11px; color: var(--rv-ink-dim, #7f95b3);
-}
-.rv-rodadas-erro {
-  padding: 8px 12px; border-radius: var(--rv-r);
-  border: 1px solid rgba(224, 69, 95, .16); border-left: 2px solid #e0455f;
-  background: rgba(224, 69, 95, .06); font-size: 11px; color: #e0455f;
-}
-
-.rv-rodadas-rodape { gap: 8px; padding-top: 12px; border-top: 1px solid var(--rv-line-2, #16233a); }
-
-/* ── COMBATE ATIVO ────────────────────────────────────────────────
-   O mesmo desenho da configuração, com o conteúdo do combate em curso:
-   placas (rodada e o que resta de cada lado), a REGRA da janela aberta
-   numa nota, a lista de participantes e o rodapé.
-
-   A diferença de linguagem entre os dois estados é a COR: a
-   configuração pergunta (ciano da ferramenta), o combate aberto está em
-   vigor (âmbar, o mesmo da trilha e do turno em aberto). */
-.rv-fp--rodadas-ativo { --jf-acento: #e0a53a; }
-
-/* Regra da janela — nota de duas linhas: o nome e o que ele permite. */
-.rv-rodadas-regra {
-  display: flex; flex-direction: column; gap: 4px;
-  padding: 12px 14px; border-radius: var(--rv-r);
-  border: 1px solid color-mix(in srgb, var(--jf-acento, #e0a53a) 22%, transparent);
-  background: color-mix(in srgb, var(--jf-acento, #e0a53a) 7%, transparent);
-}
-.rv-rodadas-regra-nome {
-  font-family: var(--rv-display), sans-serif;
-  font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em;
-  color: var(--jf-acento, #e0a53a);
-}
-.rv-rodadas-regra-valor {
-  font-family: var(--font-mono), monospace;
-  font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--rv-ink-dim, #7f95b3);
-}
-
-/* Linha de participante — a mesma ficha do item de configuração, mas
-   sem caixote de marcar: aqui não se escolhe elenco, se administra. */
-.rv-rodadas-linha {
-  display: flex; align-items: center; gap: 12px;
-  padding: 10px 12px; border-radius: var(--rv-r);
-  border: 1px solid color-mix(in srgb, var(--rv-lado-cor) 22%, transparent);
-  background: transparent;
-  transition: border-color .14s, background .14s;
-}
-.rv-rodadas-linha[data-lado="pj"] { --rv-lado-cor: #45b8c9; }
-.rv-rodadas-linha[data-lado="pn"] { --rv-lado-cor: #e0455f; }
-.rv-rodadas-linha:hover { border-color: color-mix(in srgb, var(--rv-lado-cor) 40%, transparent); }
-/* Quem não pode mais agir nesta janela recua — continua legível, mas
-   para de competir com quem ainda está na vez. */
-.rv-rodadas-linha[data-fora="true"] { opacity: .55; }
-/* O turno ABERTO é o único destaque forte da lista. */
-.rv-rodadas-linha[data-agindo="true"] {
-  opacity: 1;
-  border-color: color-mix(in srgb, #e0a53a 45%, transparent);
-  border-left: 2px solid #e0a53a;
-  background: rgba(224, 165, 58, .08);
-}
-.rv-rodadas-linha .rv-rodadas-sigla {
-  border-color: color-mix(in srgb, var(--rv-lado-cor) 32%, transparent);
-  background: color-mix(in srgb, var(--rv-lado-cor) 9%, transparent);
-  color: var(--rv-lado-cor);
-}
-
-/* Ações da linha — ícone, sem rótulo escrito. O quadrado de 26px é o
-   mesmo do X das janelas: alvo real de clique, não um glifo solto. */
-.rv-rodadas-acoes { display: flex; gap: 4px; flex: none; }
-.rv-rodadas-mini, .rv-rodadas-olho {
-  display: grid; place-items: center;
-  width: 26px; height: 26px; padding: 0;
-  border: 1px solid var(--rv-line-strong, #1c2b45); border-radius: var(--rv-r);
-  background: transparent; color: var(--rv-ink-faint, #4f6285); cursor: pointer;
-  transition: color .14s, border-color .14s, background .14s;
-}
-.rv-rodadas-mini:hover:not(:disabled),
-.rv-rodadas-olho:hover:not(:disabled) { color: var(--rv-ink, #b9c9dc); border-color: var(--rv-line-max, #2a3b58); background: rgba(255, 255, 255, .04); }
-.rv-rodadas-mini:focus-visible,
-.rv-rodadas-olho:focus-visible { outline: 2px solid var(--jf-acento, #e0a53a); outline-offset: 2px; }
-.rv-rodadas-mini:disabled, .rv-rodadas-olho:disabled { opacity: .35; cursor: not-allowed; }
-/* "Incapaz" é um estado LIGADO, não um clique que passa: quando vale,
-   o botão fica aceso como as outras coisas em vigor deste painel. */
-.rv-rodadas-mini[aria-pressed="true"],
-.rv-rodadas-olho[aria-pressed="true"] {
-  border-color: color-mix(in srgb, #e0a53a 45%, transparent);
-  background: rgba(224, 165, 58, .1); color: #e0a53a;
-}
-.rv-rodadas-mini--perigo:hover:not(:disabled) {
-  border-color: color-mix(in srgb, #e0455f 45%, transparent);
-  background: rgba(224, 69, 95, .1); color: #e0455f;
-}
-
-/* Dica dos botões de ícone. Sem rótulo escrito, o nome da ação PRECISA
-   estar a um hover/foco de distância — e o `title` do navegador demora
-   um segundo e meio e não segue o desenho. Mesma caixa da dica de modo;
-   a diferença é o posicionamento: `fixed`, com coordenadas medidas no
-   próprio botão, porque o corpo da janela rola e recorta. */
-.rv-rodadas-dica {
-  position: fixed; z-index: 60; pointer-events: none;
-  max-width: 220px; padding: 6px 9px; border-radius: var(--rv-r);
-  border: 1px solid var(--rv-line-max, #2a3b58); background: var(--rv-panel, #0c1420);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, .55);
-  font-size: 11px; line-height: 1.35; color: #c3d2e8; text-align: left;
-}
-
-/* Rodapé do combate: encerrar quieto à esquerda, ocultar à direita. */
-.rv-rodadas-rodape--ativo { justify-content: space-between; }
-.rv-rodadas-encerrar-vazio { flex: 1 1 auto; }
-.rv-rodadas-encerrar {
-  flex: 0 1 auto; padding: 0; border: 0; background: transparent; cursor: pointer;
-  font-family: var(--rv-display), sans-serif;
-  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .16em;
-  color: var(--rv-ink-faint, #4f6285); transition: color .14s;
-}
-.rv-rodadas-encerrar:hover:not(:disabled) { color: #e0455f; }
-.rv-rodadas-encerrar:focus-visible { outline: 2px solid #e0455f; outline-offset: 3px; }
-.rv-rodadas-encerrar:disabled { opacity: .4; cursor: not-allowed; }
 
 /* A largura tinha sido dimensionada para o conteúdo ANTIGO, mais
    apertado. As primitivas do estudo respiram — placa de 22px, ladrilho
@@ -3652,7 +2683,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 }
 /* Rótulo de `select` e de linha composta (Tamanho) — mesma etiqueta do
    `Field`, senão ele herda o corpo do formulário e vira título. */
-.rv-janela-token .rv-modal-corpo { padding: 16px; gap: 16px; }
+.rv-janela-token .rv-modal-corpo { padding: 16px 6px 16px 16px; gap: 16px; }
 
 /* Field / SelectField */
 .rv-janela-token .rv-field { gap: 0; }
@@ -3822,22 +2853,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   padding: 12px 16px; gap: 8px;
   border-top: 1px solid var(--rv-line-2, #16233a); background: rgba(255, 255, 255, .015);
 }
-.rv-janela-token .rv-modal-rodape .rv-btn--ghost {
-  border: none; background: transparent;
-  font-family: var(--rv-display), sans-serif;
-  font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .16em; color: var(--rv-ink-faint, #4f6285);
-}
-.rv-janela-token .rv-modal-rodape .rv-btn--ghost:hover { color: var(--rv-ink-dim, #7f95b3); background: transparent; }
-.rv-janela-token .rv-modal-rodape .rv-btn--pri {
-  margin-left: auto;
-  padding: 10px 20px; border-radius: var(--rv-r);
-  border: 1px solid rgba(69, 184, 201, .53); background: rgba(69, 184, 201, .09);
-  color: var(--rv-cy, #45b8c9);
-  font-family: var(--rv-display), sans-serif;
-  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .22em;
-}
-.rv-janela-token .rv-modal-rodape .rv-btn--pri::before { content: "▹"; opacity: .7; margin-right: 8px; }
-.rv-janela-token .rv-modal-rodape .rv-btn--pri:hover:not(:disabled) { border-color: var(--rv-cy, #45b8c9); }
 .rv-janela-token .rv-form-aviso {
   margin: 0; padding: 8px 12px; border-radius: var(--rv-r);
   border: 1px solid rgba(224, 165, 58, .16); border-left: 2px solid #e0a53a;
@@ -3858,11 +2873,13 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   font-family: var(--font-mono), monospace;
   font-size: 10px; text-transform: uppercase; letter-spacing: .14em; color: var(--rv-ink-faint, #4f6285);
 }
-/* `select` dentro de campo segue o mesmo tratamento do input. */
+/* `select` dentro de campo segue o mesmo tratamento do input. Sem a
+   aparência nativa, que soma 4px ao padding e cola a seta na borda. */
 .rv-fp-campo select {
+  appearance: none;
   width: 100%; min-width: 0; margin-top: 6px;
-  padding: 8px 12px; border: 1px solid var(--rv-line-2, #16233a); border-radius: var(--rv-r);
-  background: transparent; font: inherit; font-size: 12px; color: var(--rv-ink, #b9c9dc);
+  padding: 8px 32px 8px 12px; border: 1px solid var(--rv-line-2, #16233a); border-radius: var(--rv-r);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238fb0c2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; font: inherit; font-size: 12px; color: var(--rv-ink, #b9c9dc);
 }
 .rv-fp-campo select:focus-visible {
   outline: none; border-color: color-mix(in srgb, var(--jf-acento, var(--rv-cy, #45b8c9)) 55%, transparent);
@@ -3871,7 +2888,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 /* ── Editor de retrato (`_shell/EditorRetratoToken.tsx`) ─────────────
    Reescrito: a primeira versão deixava os botões SEM CLASSE, caindo no
    estilo padrão do navegador no meio de uma interface que tem um
-   sistema de botões próprio (`.rv-btn`). O preview era um quadrado
+   sistema de botões próprio. O preview era um quadrado
    quando o destino é um disco — escondendo justamente o corte que o
    mapa faria. */
 .rv-editor-retrato { display: flex; flex-direction: column; gap: 10px; }
@@ -3954,9 +2971,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    biblioteca é secundária. Ocupam a largura em partes iguais — duas
    caixas encolhidas no canto direito pareciam sobra de layout. */
 .rv-imagens-acoes { display: flex; align-items: stretch; gap: 6px; }
-/* O grupo já tem o gap de 10px do `.rv-fp-grupo`; a nota só precisa
-   não encostar nos botões, e a lista respira pelo corpo da janela. */
-.rv-imagens-acoes .rv-btn { flex: 1 1 0; justify-content: center; }
 /* A nota é rodapé de ajuda, alinhada à esquerda como todo texto de
    janela — centrada ela virava manchete de um aviso que não é. */
 .rv-imagens-nota {
@@ -4183,7 +3197,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 }
 .rv-colocar-imagem__chip:focus-visible { outline: 2px solid var(--jf-acento, var(--cy)); outline-offset: 2px; }
 .rv-colocar-imagem__chip:disabled { opacity: .4; cursor: not-allowed; }
-/* Mesma armadilha do `.rv-btn`: `.rm-root button` vence uma classe só. */
+/* Classe dobrada: `.rm-root button` vence uma classe só. */
 .rv-colocar-imagem__chip.rv-colocar-imagem__chip,
 .rv-biblioteca__chip.rv-biblioteca__chip { font-family: var(--rv-display), sans-serif; }
 
@@ -4485,8 +3499,8 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 
 .rv-biblioteca__grade {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 8px; margin: 0; padding: 2px; list-style: none;
-  overflow-y: auto; min-height: 0;
+  gap: 8px; margin: 0; padding: 2px 0 2px 2px; list-style: none;
+  overflow-y: auto; scrollbar-gutter: stable; min-height: 0;
 }
 /* O item inteiro é o botão: a miniatura é o alvo, e um "usar" ao lado
    dela seria um segundo clique para a mesma decisão. */
@@ -4540,8 +3554,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-gaveta {
   /* Os APELIDOS históricos (`--cy`, `--txt`, `--linha`…) são declarados
      em `.rv-mesa`, e a gaveta vive fora dela por portal. Sem repeti-los
-     aqui, `.rv-btn--pri` pedia `var(--cy)` e recebia nada: cor e borda
-     caíam no herdado, e todo botão da gaveta saía BRANCO. É a segunda
+     aqui, quem pede `var(--cy)` recebe nada e cai na cor herdada. É a segunda
      cara da mesma armadilha dos `--rv-*`, e some junto com ela. */
   --cy: var(--rv-cy);
   --am: var(--rv-am);
@@ -4569,22 +3582,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   box-shadow: 0 24px 64px rgba(0, 0, 0, .72);
   --jf-acento: #ff8a1f;
 }
-/* O BOTÃO PRINCIPAL DA GAVETA É ÂMBAR. `.rv-btn--pri` nasce ciano
-   porque ciano é a cor da mesa; aqui dentro a cor é `--jf-acento`, e
-   "Nova cena" e "Criar pasta" eram as duas únicas peças que ainda
-   falavam a língua de fora — bem no alto da janela, que é onde o tema
-   se declara. */
-.rv-gaveta .rv-btn--pri {
-  border-color: color-mix(in srgb, var(--jf-acento) 53%, transparent);
-  background: color-mix(in srgb, var(--jf-acento) 9%, transparent);
-  color: var(--jf-acento);
-}
-.rv-gaveta .rv-btn--pri:hover:not(:disabled) {
-  border-color: var(--jf-acento);
-  background: color-mix(in srgb, var(--jf-acento) 14%, transparent);
-  color: var(--jf-acento);
-}
-.rv-gaveta .rv-btn--pri:focus-visible { outline-color: var(--jf-acento); }
 
 .rv-gaveta[data-em-linha] {
   position: relative; z-index: 0; inset: auto;
@@ -4646,9 +3643,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-gav-espaco { flex: 1 1 auto; }
 .rv-gav-acoes { display: flex; align-items: center; gap: 6px; flex: none; }
 /* Os botões-ícone do cabeçalho também explicam o que são. */
-.rv-gav-cab .rv-btn, .rv-gav-fechar { position: relative; }
-.rv-gav-cab .rv-btn:hover .rv-dica,
-.rv-gav-cab .rv-btn:focus-visible .rv-dica,
+.rv-gav-fechar { position: relative; }
 .rv-gav-fechar:hover .rv-dica,
 .rv-gav-fechar:focus-visible .rv-dica { opacity: 1; transition-delay: .35s; }
 /* O FUNDO DAS PEÇAS (`#0c1526`) nos botões do cabeçalho — "Nova
@@ -4656,7 +3651,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    ao lado de uma busca e de cartões com superfície própria; no painel a
    regra já é essa (aba, cartão, busca e botão dividem a mesma
    superfície). */
-.rv-gav-cab .rv-btn:not(.rv-btn--pri) { background: var(--rv-peca, #0c1526); }
 .rv-gav-fechar {
   width: 28px; height: 28px; flex: none; padding: 0; display: grid; place-items: center;
   border: 1px solid var(--rv-line-strong); border-radius: var(--rv-r);
@@ -4681,36 +3675,15 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    nenhum outro sinal de que há mais coisa embaixo — e uma barra que só
    aparece quando o mouse já está lá dentro não avisa ninguém.
 
-   Fina (5px), no tom da ferramenta, e SEM TRILHO: o sulco cinza atrás
-   do polegar desenhava uma segunda coluna ao lado do conteúdo. */
-.rv-gav-trilho, .rv-gav-conteudo, .rv-pasta-cenas {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--jf-acento) 45%, transparent) transparent;
-}
-.rv-gav-trilho::-webkit-scrollbar,
-.rv-gav-conteudo::-webkit-scrollbar,
-.rv-pasta-cenas::-webkit-scrollbar { width: 5px; }
-.rv-gav-trilho::-webkit-scrollbar-track,
-.rv-gav-conteudo::-webkit-scrollbar-track,
-.rv-pasta-cenas::-webkit-scrollbar-track { background: transparent; }
-.rv-gav-trilho::-webkit-scrollbar-thumb,
-.rv-gav-conteudo::-webkit-scrollbar-thumb,
-.rv-pasta-cenas::-webkit-scrollbar-thumb {
-  border-radius: var(--rv-r-pill);
-  background: color-mix(in srgb, var(--jf-acento) 45%, transparent);
-}
-.rv-gav-trilho:hover::-webkit-scrollbar-thumb,
-.rv-gav-conteudo:hover::-webkit-scrollbar-thumb,
-.rv-pasta-cenas:hover::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--jf-acento) 70%, transparent);
-}
+   No tom da ferramenta; o desenho vem de `rolagem.css`. */
+.rv-gav-trilho, .rv-gav-conteudo, .rv-pasta-cenas { --rolagem-cor: var(--jf-acento); }
 
 .rv-gav-trilho {
-  flex: 0 0 230px; min-width: 0; overflow-y: auto;
+  flex: 0 0 230px; min-width: 0; overflow-y: auto; scrollbar-gutter: stable;
   display: flex; flex-direction: column; gap: 8px;
   /* Mais ar em cima e embaixo: as pastas viraram CARTÕES, e cartão
      encostado na borda da coluna parece cortado. */
-  padding: 20px 12px; border-right: 1px solid var(--rv-line-2);
+  padding: 20px 2px 20px 12px; border-right: 1px solid var(--rv-line-2);
 }
 /* 8px entre pastas — o mesmo vão que o painel usa entre cartões. Com 3
    elas se tocavam e o fio de uma parecia a borda de baixo da outra. */
@@ -4745,9 +3718,9 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 }
 
 .rv-gav-conteudo {
-  flex: 1 1 auto; min-width: 0; overflow-y: auto;
+  flex: 1 1 auto; min-width: 0; overflow-y: auto; scrollbar-gutter: stable;
   display: flex; flex-direction: column;
-  padding: 14px 16px;
+  padding: 14px 6px 14px 16px;
 }
 /* A ÁREA DA PASTA ABERTA como alvo: soltar no vazio entre os cartões
    põe a cena (ou a pasta) DENTRO da pasta que está aberta. Mesmo
@@ -5054,7 +4027,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    um grupo para o outro. "Cancelar" continua ao lado de "Criar pasta" —
    os dois SÃO a mesma decisão, em dois sentidos. */
 .rv-cena-nova { display: flex; align-items: center; gap: 12px; }
-.rv-cena-nova .rv-btn + .rv-btn { margin-left: -6px; }
 /* MESMA CAIXA DA BUSCA. O campo de nome usava o cinza dos campos de
    formulário e a fonte de display a 12px, do lado de uma busca em
    corpo 13,5px sobre `#0c1526` — dois campos de texto, na mesma
@@ -5121,7 +4093,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    arrastar e o fechar já são da janela. */
 
 /* O LIVRO — sumário e leitura, uma coluna que rola. */
-.rv-livro { display: flex; flex-direction: column; gap: 12px; min-height: 0; height: 100%; overflow-y: auto; padding: 14px 16px; }
+.rv-livro { display: flex; flex-direction: column; gap: 12px; min-height: 0; height: 100%; overflow-y: auto; scrollbar-gutter: stable; padding: 14px 6px 14px 16px; }
 .rv-livro-voltar {
   align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 8px; border: 1px solid transparent; border-radius: var(--rv-r);
@@ -5199,7 +4171,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 
 /* CONTEÚDO DA CAMPANHA — a tabela é a de antes (classes `rm-*`, que o
    `.rm-root` aqui dentro mantém vivas); o que é daqui é a moldura. */
-.rv-conteudo { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; height: 100%; min-height: 0; overflow-y: auto; }
+.rv-conteudo { display: flex; flex-direction: column; gap: 10px; padding: 14px 6px 14px 16px; height: 100%; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
 /* Dentro da janela, a raiz de tokens (`.rm-root`) não pinta o fundo preto da página nem estica até a altura da tela. */
 .rv-conteudo.rm-root { background: none; min-height: 0; }
 .rv-conteudo-nota { margin: 0; color: var(--txt-dim); font-size: 12.5px; line-height: 1.5; }
@@ -5228,53 +4200,14 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 /* ── MENU DA MESA ────────────────────────────────────────────────────
    `fixed` e posicionado por medição, como os outros menus do VTT: o
    trilho flutua sobre o mapa e nada aqui pode depender do fluxo. */
-.rv-menu-mesa {
-  position: fixed; z-index: 95;
-  display: flex; flex-direction: column; gap: 6px;
-  padding: 8px; border-radius: var(--rv-r-md);
-  background: var(--rv-panel-grad);
-  border: 1px solid var(--linha-forte);
-  box-shadow: var(--sombra);
-}
-/* O cabeçalho é IDENTIDADE, não ação: nome da mesa e papel, que
-   perderam o lugar junto com o cabeçalho da casca. */
-.rv-menu-mesa-cab {
-  display: flex; flex-direction: column; gap: 12px;
-  padding: 10px 8px 0;
-}
-.rv-menu-mesa-identidade { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.rv-menu-mesa-eyebrow, .rv-menu-mesa-section {
-  font-family: var(--rv-display), sans-serif; font-size: 11px; font-weight: 600;
-  letter-spacing: .14em; text-transform: uppercase; color: var(--txt-dim);
-}
-.rv-menu-mesa-section { padding: 10px 8px 3px; }
-.rv-menu-mesa-nome {
-  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-family: var(--rv-display), sans-serif; font-size: 20px; font-weight: 700;
-  letter-spacing: .1em; text-transform: uppercase; color: var(--txt-forte);
-}
-.rv-menu-mesa-papel {
-  flex: none; padding: 2px 7px; border-radius: var(--rv-r-pill);
-  border: 1px solid color-mix(in srgb, var(--cy) 40%, transparent);
-  color: var(--cy);
-  font-family: var(--font-mono), monospace; font-size: 8.5px;
-  letter-spacing: .1em; text-transform: uppercase;
-}
-.rv-menu-mesa-papel[data-papel="narrator"] {
-  border-color: color-mix(in srgb, var(--am) 45%, transparent); color: var(--am);
-}
-.rv-menu-mesa-grupo { display: flex; flex-direction: column; gap: 2px; }
-.rv-session { border-top: 1px solid var(--linha-2); border-bottom: 1px solid var(--linha-2); padding: 12px 0; }
+/* A caixa e as linhas são as dos cartões (`combate/Cartao.tsx`). */
+.rv-menu-mesa { position: fixed; z-index: 95; }
+.rv-session { padding: 2px 0 14px; }
 .rv-session-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .rv-session-status { display: flex; align-items: center; gap: 7px; font-family: var(--rv-display), sans-serif; font-size: 13px; font-weight: 600; letter-spacing: .06em; color: var(--txt-dim); }
 .rv-session-status[data-online="true"] { color: #77cdb5; }
 .rv-session-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
 .rv-session-time { margin: 4px 0 0 12px; color: var(--txt-dim); font-size: 11px; }
-.rv-session-toggle, .rv-session-button { font-family: var(--rv-display), sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; color: #a9b9cb; }
-.rv-session-toggle { display: flex; align-items: center; gap: 6px; border: 1px solid #3a4b60; background: transparent; padding: 7px 8px; border-radius: var(--rv-r); white-space: nowrap; }
-.rv-session-toggle:hover { color: #f5a5ad; border-color: #8a505c; }
-.rv-session-toggle--start { padding: 7px 8px; border-color: color-mix(in srgb, var(--am) 40%, transparent); background: color-mix(in srgb, var(--am) 12%, transparent); color: var(--am); }
-.rv-session-toggle--start:hover { color: var(--am); background: color-mix(in srgb, var(--am) 20%, transparent); }
 .rv-session-question { margin: 0 0 7px; color: var(--txt-forte); font-size: 14px; font-weight: 500; }
 /* Aviso de "aparecendo offline": informativo, não erro — cor de aviso
    sem o peso vermelho de uma falha, e ícone alinhado ao topo porque o
@@ -5288,53 +4221,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-session-aviso svg { flex: none; margin-top: 2px; }
 .rv-session-note { margin: 8px 0 12px; font-size: 12px; line-height: 1.6; color: var(--txt-dim); }
 .rv-session-actions { display: flex; gap: 8px; }
-.rv-session-button { padding: 8px; border: 1px solid var(--linha-forte); border-radius: var(--rv-r); background: var(--rv-panel-grad); white-space: nowrap; }
-.rv-session-actions .rv-session-button { flex: 1; }
-.rv-session-button:not(:disabled):hover { background: var(--fj-fundo-7, #1b2b3e); border-color: #647e9c; color: #dce6f3; }
-.rv-session-button--danger { background: #44262f; color: #ffd4db; border-color: #8a505c; }
-.rv-session-button--danger:not(:disabled):hover { background: #5b303c; border-color: #ba7383; color: #ffe5ea; }
-.rv-session button:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
-.rv-session button:disabled { opacity: .55; cursor: wait; }
-.rv-menu-mesa-sep { height: 1px; margin: 2px 6px; background: var(--linha-2); }
-.rv-menu-mesa-item {
-  width: 100%; display: flex; align-items: center; gap: 10px;
-  padding: 7px 8px; border-radius: var(--rv-r);
-  background: none; text-align: left;
-  color: var(--txt-dim); text-decoration: none; cursor: pointer;
-  font-family: var(--rv-display), sans-serif;
-  font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: none;
-  transition: background .14s, color .14s;
-}
-/* O QUE AINDA NÃO TEM JANELA aparece, apagado, com o selo. Esconder
-   daria a entender que aquilo não existe; linkar pra página velha
-   mandaria embora da mesa. Dizer "em breve" é a única das três
-   respostas que é verdade. */
-.rv-menu-mesa-item[data-por-vir] { cursor: default; color: var(--rv-ink-faint); }
-.rv-menu-mesa-item[data-por-vir]:hover { background: none; color: var(--rv-ink-faint); }
-.rv-menu-mesa-item[data-por-vir] svg { opacity: .55; }
-.rv-menu-mesa-selo {
-  margin-left: auto; flex: none;
-  font-family: var(--font-mono), monospace; font-size: 8px;
-  letter-spacing: .1em; text-transform: uppercase; color: var(--rv-ink-faint);
-  opacity: .8;
-}
-.rv-menu-mesa-item svg { flex: none; color: var(--txt-dim); transition: color .14s; }
-.rv-menu-mesa-item { border: 0; }
-.rv-menu-mesa-item:hover:not(:disabled):not([data-por-vir]) {
-  background: color-mix(in srgb, var(--cy) 12%, transparent);
-  color: var(--cy);
-}
-.rv-menu-mesa-item:hover svg { color: var(--cy); }
-.rv-menu-mesa-item:focus-visible { outline: 2px solid var(--cy); outline-offset: -2px; }
-/* A Mesa é onde já se está — marcada, e sem o convite de hover. */
-.rv-menu-mesa-item[aria-current="page"] { color: var(--cy); }
-.rv-menu-mesa-item[aria-current="page"] svg { color: var(--cy); }
-/* A nota é rodapé, não item: ela explica o preço dos itens acima. */
-.rv-menu-mesa-nota {
-  margin: 2px 2px 0; padding: 7px 6px 2px;
-  border-top: 1px solid var(--linha-2);
-  color: var(--rv-ink-faint); font-size: 10.5px; line-height: 1.45;
-}
 
 /* O AVISO DE SINCRONIZAÇÃO. Topo do palco, porque o rodapé já é do chip
    da cena e do aviso comum — e porque é pra cima que se olha quando
@@ -5355,21 +4241,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-aviso-sync[data-estado="precisa_login"] { --rv-aviso-cor: var(--dg); }
 .rv-aviso-sync > svg { flex: none; color: var(--rv-aviso-cor); }
 .rv-aviso-sync-txt { min-width: 0; }
-.rv-aviso-sync-acao {
-  flex: none; display: inline-flex; align-items: center; gap: 5px;
-  padding: 4px 10px; border-radius: var(--rv-r);
-  border: 1px solid color-mix(in srgb, var(--rv-aviso-cor) 50%, transparent);
-  background: color-mix(in srgb, var(--rv-aviso-cor) 12%, transparent);
-  color: var(--rv-aviso-cor); cursor: pointer;
-  font-family: var(--rv-display), sans-serif; font-size: 10.5px; font-weight: 700;
-  letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
-  transition: background .14s, border-color .14s;
-}
-.rv-aviso-sync-acao:hover {
-  border-color: var(--rv-aviso-cor);
-  background: color-mix(in srgb, var(--rv-aviso-cor) 20%, transparent);
-}
-.rv-aviso-sync-acao:focus-visible { outline: 2px solid var(--rv-aviso-cor); outline-offset: 2px; }
 
 /* ── Menu do ladrilho ────────────────────────────────────────────── */
 .rv-cena-menu-casca { position: relative; display: inline-flex; }
@@ -5705,7 +4576,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   background: color-mix(in srgb, var(--rv-dg) 10%, transparent);
 }
 .rv-pasta-confirma-acoes { display: flex; gap: 6px; }
-.rv-pasta-confirma-acoes .rv-btn { flex: 1 1 0; justify-content: center; }
 .rv-pasta-aviso {
   font-family: var(--font-mono), monospace; font-size: 9px; line-height: 1.4;
   letter-spacing: .06em; text-transform: uppercase; color: var(--rv-ink-dim);
@@ -5718,9 +4588,9 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 
 /* ── Trilho de jogadores ─────────────────────────────────────────── */
 .rv-gav-jogadores {
-  flex: 0 0 210px; min-width: 0; overflow-y: auto;
+  flex: 0 0 210px; min-width: 0; overflow-y: auto; scrollbar-gutter: stable;
   display: flex; flex-direction: column; gap: 8px;
-  padding: 14px 12px; border-left: 1px solid var(--rv-line-2);
+  padding: 14px 2px 14px 12px; border-left: 1px solid var(--rv-line-2);
 }
 .rv-gav-jogadores-lista { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .rv-gav-jogador {
@@ -5756,18 +4626,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   display: flex; align-items: flex-start; gap: 6px; margin: 0;
   font-family: var(--font-mono), monospace; font-size: 9px; line-height: 1.6;
   letter-spacing: .06em; text-transform: uppercase; color: var(--rv-ink-faint);
-}
-.rv-gav-jogadores .rv-btn { position: relative; justify-content: center; }
-.rv-gav-jogadores .rv-btn:hover .rv-dica,
-.rv-gav-jogadores .rv-btn:focus-visible .rv-dica { opacity: 1; transition-delay: .35s; }
-.rv-btn[data-tipo="reagrupar"] {
-  color: var(--rv-ok);
-  border-color: color-mix(in srgb, var(--rv-ok) 45%, transparent);
-  background: color-mix(in srgb, var(--rv-ok) 12%, transparent);
-}
-.rv-btn[data-tipo="reagrupar"]:hover:not(:disabled) {
-  color: var(--rv-ok); border-color: var(--rv-ok);
-  background: color-mix(in srgb, var(--rv-ok) 20%, transparent);
 }
 .rv-cena-jogador-opcao {
   display: inline-flex; align-items: center; gap: 5px;
@@ -5807,8 +4665,8 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   letter-spacing: .12em; text-transform: uppercase;
 }
 .rv-gav-folha-corpo {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 12px; padding: 14px;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
+  display: flex; flex-direction: column; gap: 12px; padding: 14px 4px 14px 14px;
 }
 .rv-gav-folha-secao {
   margin: 4px 0 0; color: var(--rv-ink-faint);
@@ -5994,24 +4852,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   color: var(--rv-ok);
 }
 .rv-gav-conta[data-encaixa] strong { color: var(--rv-ok); }
-/* A SAÍDA da conta é um botão SECUNDÁRIO, não um texto clicável. Como
-   `--ghost` (sem borda, sem fundo) ele lia como mais uma linha do
-   bloco, e a única ação que o aviso oferece ficava invisível até
-   alguém passar o mouse por cima. Borda e fundo próprios, mas sem
-   competir com "Criar cena" lá embaixo: a hierarquia continua sendo a
-   do rodapé. A caixa está em 9,5px monoespaçado — o botão volta pra
-   fonte de interface e pro seu próprio tamanho. */
-.rv-gav-conta-btn {
-  align-self: stretch; justify-content: center;
-  padding: 7px 10px;
-  border-color: var(--rv-line-strong); background: rgba(255,255,255,.03);
-  color: var(--rv-ink-dim);
-  font-size: 10px; letter-spacing: .06em; text-transform: none;
-}
-.rv-gav-conta-btn:hover:not(:disabled) {
-  border-color: var(--jf-acento); color: var(--rv-ink);
-  background: color-mix(in srgb, var(--jf-acento) 10%, transparent);
-}
 
 /* Recusa da leitura do arquivo — acontece ANTES de existir folha. */
 .rv-gav-erro-flutuante {
@@ -6033,16 +4873,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   color: var(--rv-am);
   font-family: var(--font-mono), monospace; font-size: 9px; line-height: 1.6;
   letter-spacing: .06em; text-transform: uppercase;
-}
-/* O botão do aviso herda o âmbar dele: é a saída DAQUELE problema, não
-   mais uma ação da folha. */
-.rv-gav-folha-ajuste .rv-btn {
-  color: var(--rv-am);
-  border-color: color-mix(in srgb, var(--rv-am) 45%, transparent);
-}
-.rv-gav-folha-ajuste .rv-btn:hover:not(:disabled) {
-  color: var(--rv-am); border-color: var(--rv-am);
-  background: color-mix(in srgb, var(--rv-am) 16%, transparent);
 }
 
 .rv-gav-folha-nota {
@@ -6094,22 +4924,9 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 }
 .rv-cena-jogador-opcao input { accent-color: var(--jf-acento, var(--cy)); }
 
-/* Reagrupar leva a cor de QUEM VOLTA — a mesma dos jogadores no selo —
-   e não o âmbar da janela: o gesto é sobre onde a mesa está. */
-.rv-btn[data-tipo="reagrupar"] {
-  color: var(--rv-ok);
-  border-color: color-mix(in srgb, var(--rv-ok) 45%, transparent);
-  background: color-mix(in srgb, var(--rv-ok) 12%, transparent);
-}
-.rv-btn[data-tipo="reagrupar"]:hover:not(:disabled) {
-  color: var(--rv-ok);
-  border-color: var(--rv-ok);
-  background: color-mix(in srgb, var(--rv-ok) 20%, transparent);
-}
-
-/* ── Cartão de hover do token (`_shell/CartaoTokenHover.tsx`) ────────
-   Substituiu o HUD de token selecionado (a faixa fixa na base do
-   palco). Geometria vinda do Figma (nó 478:1619); cores e tipografia
+/* ── Cartão do objeto com PD (`shell/CartaoObjeto.tsx`) ─────────────
+   Nasceu como o balão do token, que saiu: o token clicado aparece no
+   canto (`CartaoDeRecursos`). Geometria vinda do Figma (nó 478:1619); cores e tipografia
    NÃO — essas saem do chassi, e o design já tinha sido desenhado em
    cima dele: os glows do Figma são exatamente `--rv-dg`, `--rv-ar` e
    `--rv-cy`, o fundo é `--rv-panel-grad` e as bordas são
@@ -6245,95 +5062,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    antes faziam o trabalho que a linha faz melhor. */
 .rv-cartao-token__recursos { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
 
-/* CONDIÇÕES — parte do mesmo cartão, não um segundo tooltip em SVG.
-   Assim a escala, a casca e o ritmo permanecem idênticos aos Recursos
-   em qualquer zoom do mapa. */
-.rv-cartao-token__condicoes {
-  padding-top: 8px;
-}
-.rv-cartao-token__recursos + .rv-cartao-token__condicoes {
-  margin-top: 8px;
-  border-top: 1px solid var(--fj-fundo-7, #18263f);
-}
-.rv-cartao-token__secao-cab {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-family: var(--rv-display), sans-serif;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 15px;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: rgba(211, 244, 255, .72);
-  cursor: pointer;
-  transition: color .12s ease;
-}
-.rv-cartao-token__secao-cab:hover { color: var(--rv-ink); }
-.rv-cartao-token__secao-cab:focus-visible {
-  outline: 1px solid var(--rv-cy);
-  outline-offset: 4px;
-  border-radius: var(--rv-r);
-}
-.rv-cartao-token__secao-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-mono), monospace;
-  color: rgba(211, 244, 255, .47);
-}
-.rv-cartao-token__secao-meta svg {
-  width: 10px;
-  height: 10px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform .14s ease;
-}
-.rv-cartao-token__condicoes[data-expandida] .rv-cartao-token__secao-meta svg {
-  transform: rotate(180deg);
-}
-.rv-cartao-token__condicoes-lista {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 10px;
-  min-width: 199px;
-  padding-top: 8px;
-}
-.rv-cartao-token__condicao {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 7px;
-  color: var(--rv-ink-dim);
-  font-family: var(--rv-body), sans-serif;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 18px;
-}
-.rv-cartao-token__condicao-icone {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  flex: none;
-  border: 1px solid color-mix(in srgb, var(--am) 30%, var(--fj-fundo-7, #18263f));
-  border-radius: var(--rv-r);
-  background: color-mix(in srgb, var(--am) 7%, var(--fj-fundo-4, #0d182a));
-  color: var(--am);
-  font-family: var(--font-mono), monospace;
-  font-size: 10px;
-}
-
 .rv-cartao-token__linha {
   display: grid; align-items: center; gap: 8px;
   /* 26 pro rótulo e 72 pro grupo de controle (16 + 40 + 16) — FIXOS,
@@ -6356,7 +5084,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 /* Cada linha carrega o próprio acento; o resto da folha lê só as duas
    variáveis, então acrescentar um recurso novo é uma regra de três
    linhas, não uma cascata paralela. */
-.rv-cartao-token__linha[data-recurso="pv"] { --rec: #ab3141; --rec-glow: rgba(209, 80, 104, .47); --rec-txt: var(--rv-dg); }
+.rv-cartao-token__linha:is([data-recurso="pv"], [data-recurso="pd"]) { --rec: #ab3141; --rec-glow: rgba(209, 80, 104, .47); --rec-txt: var(--rv-dg); }
 .rv-cartao-token__linha[data-recurso="pe"] { --rec: #6a49bc; --rec-glow: rgba(136, 120, 214, .47); --rec-txt: var(--rv-ar); }
 .rv-cartao-token__linha[data-recurso="mana"] { --rec: #05a1c3; --rec-glow: rgba(69, 184, 201, .47); --rec-txt: var(--rv-cy); }
 
@@ -6491,9 +5219,9 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 /* Lista de nomes na confirmação de remoção em lote (TOK-04). "Remover 7
    tokens" não deixa conferir se a seleção é a que se pensava. */
 .rv-modal-lista {
-  margin: 8px 0 0; padding: 8px 10px; border-radius: var(--rv-r);
+  margin: 8px 0 0; padding: 8px 0 8px 10px; border-radius: var(--rv-r);
   background: rgba(255, 255, 255, .04); font-size: 12px; line-height: 1.5;
-  color: var(--txt-dim); max-height: 140px; overflow-y: auto;
+  color: var(--txt-dim); max-height: 140px; overflow-y: auto; scrollbar-gutter: stable;
 }
 
 /* ── Chanfro real das cascas de seleção ─────────────────────────────
@@ -6534,10 +5262,7 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
     ) bottom left / var(--rv-selecao-chanfro) var(--rv-selecao-chanfro) no-repeat;
 }
 
-:is(#rv-gaveta-retangular, .rv-gaveta) .rv-gav-cab .rv-cena-busca-casca,
-:is(#rv-gaveta-retangular, .rv-gaveta) .rv-gav-cab :is(.rv-btn--pri, .rv-btn[data-tipo="arquivo"]),
-:is(#rv-gaveta-retangular, .rv-gaveta) .rv-gav-linha-nova .rv-cena-nova :is(.rv-cena-campo, .rv-btn),
-:is(#rv-gaveta-retangular, .rv-gaveta) .rv-gav-folha[data-testid="cena-nova-folha"] :is(.rv-cena-campo, .rv-gav-folha-pe .rv-btn) {
+:is(#rv-gaveta-retangular, .rv-gaveta) .rv-gav-cab .rv-cena-busca-casca, :is(#rv-gaveta-retangular, .rv-gaveta) .rv-gav-linha-nova .rv-cena-nova :is(.rv-cena-campo), :is(#rv-gaveta-retangular, .rv-gaveta) .rv-gav-folha[data-testid="cena-nova-folha"] :is(.rv-cena-campo) {
   border-radius: 0 !important;
   corner-shape: round;
   clip-path: none;
@@ -6638,7 +5363,6 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 .rv-conv-form .rv-pn-campo { margin-top: 0; gap: 6px; }
 .rv-conv-fila { display: flex; align-items: stretch; gap: 8px; }
 .rv-conv .rv-pn-input.rv-pn-input { flex: 1; min-width: 0; min-height: 32px; padding: 6px 10px; font-size: 12px; }
-.rv-conv-fila .pn-btn.pn-btn { flex: none; width: auto; min-height: 32px; padding: 0 16px; }
 .rv-conv-nota { margin: 0; font-family: var(--rv-body); font-size: 11.5px; line-height: 1.45; color: var(--rv-ink-dim, #8aa0b8); }
 .rv-conv-resultado {
   --conv-a: var(--rv-ok, #3ddc9a);
@@ -6678,15 +5402,23 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 .rv-dica-portal { --cy: var(--rv-cy); --sombra: 0 10px 28px rgba(0, 0, 0, .5); }
 /* Abaixo do alvo — pra controles no TOPO da tela (núcleo da rodada). */
 .rv-dica--portal[data-lado="abaixo"] { transform: translate(-50%, 8px); }
+.rv-dica-portal .rv-dica--portal[data-no-inicio][data-lado="abaixo"] { transform: translate(0, 8px); }
 /* À direita do alvo, centrada na altura (o "quem vê" do Rolar Dados). */
 .rv-dica--portal[data-lado="direita"] { transform: translate(8px, -50%); }
-
-/* Atalho do item do menu de contexto: a `.rv-dica` de sempre, ao lado
-   do menu, só no hover/foco do item. */
-.rv-menu-item { position: relative; }
-.rv-menu-item-dica { left: calc(100% + 14px); }
-.rv-menu-item:hover .rv-menu-item-dica,
-.rv-menu-item:focus-visible .rv-menu-item-dica { opacity: 1; transition-delay: .35s; }
+/* A mesma dica com uma frase dentro: texto corrido, que quebra linha. A caixa vem de `dica.css`. */
+.rv-dica-frase {
+  position: fixed; z-index: 600; box-sizing: border-box; width: max-content; max-width: 236px; padding: 9px 12px; pointer-events: none;
+  color: #d5e6f0; font: 500 12px/1.45 var(--font-corpo), sans-serif; text-wrap: pretty;
+  transform: translate(-50%, calc(-100% - 8px));
+}
+.rv-dica-frase[data-lado="abaixo"] { transform: translate(-50%, 8px); }
+.rv-dica-frase[data-lado="direita"] { transform: translate(8px, -50%); }
+/* Mais de uma frase: o que faz e, mais apagado, como acaba. */
+.rv-dica-frase[data-no-inicio][data-lado="abaixo"] { transform: translate(0, 8px); }
+.rv-dica-frase:has(> .rv-dica-linhas) { max-width: 380px; }
+.rv-dica-linhas { display: grid; gap: 6px; }
+.rv-dica-linhas b { font-weight: 700; color: #fff; }
+.rv-dica-linhas small { font-size: inherit; color: #8fa9bb; }
 
 /* ── "Rolando como": cartões de personagem (gatilho + lista) ──────────
    Mesmo desenho do cartão de alvo da ação do token (`.rv-alvo-cartao`,
@@ -6783,7 +5515,7 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 @keyframes rv-mk-fade { from { opacity: 0; } }
 
 /* ── Faixa ─────────────────────────────────────────────────────────── */
-/* Centro do PALCO, o mesmo eixo de `.rv-rodadas` (left 50% + translate). */
+/* Centro do PALCO (left 50% + translate). */
 .rv-mk-faixa {
   position: absolute; left: 50%; top: 20px; z-index: 11;
   display: flex; justify-content: center; align-items: flex-start; gap: 8px;
@@ -6897,12 +5629,6 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
   font: 500 12px var(--rv-body); color: var(--rv-ink);
   animation: rv-mk-entra 160ms var(--mo-ease-out, cubic-bezier(.16, 1, .3, 1)) backwards;
 }
-.rv-mk-aviso-desfazer {
-  padding: 4px 8px; cursor: pointer; border: 1px solid var(--rv-line); background: transparent;
-  font: 600 11px var(--rv-display); letter-spacing: .12em; text-transform: uppercase; color: var(--rv-cy);
-  transition: background 120ms ease-out, border-color 120ms ease-out;
-}
-.rv-mk-aviso-desfazer:hover { background: var(--rv-cy-soft); border-color: var(--rv-cy); }
 
 /* ── Criação ───────────────────────────────────────────────────────── */
 .rv-fp--f .rv-fp-corpo.rv-mk-form { gap: 24px; }
@@ -6971,20 +5697,6 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 .rv-mk-input:hover { border-color: var(--rv-line-hover); }
 .rv-mk-input:focus { border-color: var(--rv-cy); }
 
-/* Chanfro do botão de 46px: ~¼ da altura, como os controles do chassi. */
-.rv-mk-criar {
-  height: 46px; margin-top: 4px; border: 0; cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--mk-cor); color: var(--rv-ground);
-  font: 800 13px var(--rv-display); letter-spacing: .2em;
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
-  transition: filter 120ms ease-out, transform 80ms ease-out;
-}
-.rv-mk-criar .rv-mk-caps { margin-right: -.2em; }
-.rv-mk-criar:hover { filter: brightness(1.12); }
-.rv-mk-criar:active { transform: scale(.985); filter: brightness(.95); }
-.rv-mk-criar:disabled { cursor: progress; filter: saturate(.6); }
-
 .rv-mk-form button:focus-visible { outline: 1px solid var(--rv-cy); outline-offset: 2px; }
 
 /* Caixa alta em Oxanium: recorta a caixa na altura da maiúscula (mesmo
@@ -6996,19 +5708,25 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rv-mk-faixa, .rv-mk-item, .rv-mk-anel, .rv-mk-dica, .rv-mk-selo,
-  .rv-mk-tipo, .rv-mk-chip, .rv-mk-passo, .rv-mk-input, .rv-mk-criar {
+  .rv-mk-faixa, .rv-mk-item, .rv-mk-anel, .rv-mk-dica, .rv-mk-selo, .rv-mk-tipo, .rv-mk-chip, .rv-mk-passo, .rv-mk-input {
     animation: none !important; transition: none !important;
   }
 }
 
-/* Marca persistida: o hex da vitrine da janela Marcar (`.jmar-hx-on`), no mapa. */
+/* Marca no mapa (`mapa/DesenhoMarca.tsx`): o sinal manda, o contorno só
+   diz qual é a célula. */
 .rv-marca-hex {
-  fill: color-mix(in srgb, var(--mk) 14%, transparent);
-  stroke: var(--mk); stroke-width: 1.4;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mk) 45%, transparent));
+  fill: color-mix(in srgb, var(--mk) 14%, rgba(7, 15, 22, .9));
+  stroke: color-mix(in srgb, var(--mk) 75%, transparent); stroke-width: 1.1;
 }
 .rv-marca-hex[data-privada] { stroke-dasharray: 4 3; }
+.rv-marca-glifo { color: var(--mk); }
+.rv-marca-plaqueta rect { fill: rgba(7, 15, 22, .9); }
+.rv-marca-plaqueta text { fill: #eaf6ff; font-weight: 700; }
+
+/* Prévia da marca antes do clique (`mapa/PreviaMarcacao.tsx`). */
+.rv-previa-marca[data-estado="marcar"] { opacity: .55; }
+.rv-previa-marca-veu { fill: rgba(8, 16, 24, .82); }
 
 /* Os atalhos de contexto também ficam disponíveis por toque e teclado. */
 .rv-minicena { position: relative; }
@@ -7032,8 +5750,7 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 /* ── Tela de erro da mesa (`error.tsx` do segmento) ─────────────────
    Uma janela da linha F centrada no fundo da mesa. Autocontida: não
    depende de `janelas-f.css`, que vem com o `VttClient` — e é ele que
-   pode ter falhado. Valores copiados da linha F (moldura, título,
-   `.jf-prim`, `.jf-cancelar`). */
+   pode ter falhado. Valores copiados da linha F (moldura, título). */
 .rv-mesa--erro {
   display: flex; align-items: center; justify-content: center;
   padding: 24px;
@@ -7067,25 +5784,17 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 .rv-erro-mesa__texto { margin: 0; font: 13px/1.55 var(--rv-body), sans-serif; color: #9fbccd; }
 
 .rv-erro-mesa__acoes { display: flex; gap: 6px; padding-top: 14px; border-top: 1px solid #122a38; }
-.rv-erro-mesa__prim,
-.rv-erro-mesa__sec {
-  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 44px; border: 0; cursor: pointer; text-decoration: none; white-space: nowrap;
-  transition: filter 120ms ease-out, background 120ms ease-out, color 120ms ease-out;
-}
-.rv-erro-mesa__prim {
-  flex: 1; padding: 0 16px; background: var(--jf-acento); color: #041018;
-  font: 800 12px var(--rv-display), sans-serif; letter-spacing: .2em; text-transform: uppercase;
-}
-.rv-erro-mesa__prim:hover { filter: brightness(1.12); }
-.rv-erro-mesa__sec {
-  padding: 0 16px; background: transparent; color: #4f7086;
-  font: 700 10.5px var(--rv-display), sans-serif; letter-spacing: .18em; text-transform: uppercase;
-}
-.rv-erro-mesa__sec:hover { background: #112a39; color: #eaf6ff; }
-.rv-erro-mesa__prim:focus-visible,
-.rv-erro-mesa__sec:focus-visible { outline: 1px solid var(--jf-acento); outline-offset: 2px; }
+.rv-erro-mesa__acoes .botao { flex: 1; text-decoration: none; }
 /* "Não encontrado" da campanha (`not-found.tsx`): mesma janela, fio e
    ícone em ciano — endereço vazio não é falha. */
 .rv-erro-mesa--aviso { border-top-color: var(--rv-cy, #45b8c9); }
 .rv-erro-mesa--aviso .rv-erro-mesa__icone { color: var(--rv-cy, #45b8c9); }
+
+/* ── Pack de botões na mesa: só lugar e cor; o desenho é de `src/styles/botoes.css` ── */
+:is(.jf-acao, .rv-tok-acao) > .botao--solid, .rv-anot-prim,
+:is(.rv-fp-confirmar-acoes, .rv-fp-dano, .rv-session-actions, .rv-pasta-confirma-acoes) > .botao { flex: 1 1 auto; }
+.botao.botao[data-tipo="reagrupar"] { --botao-cor: var(--rv-ok); }
+.botao.rv-aviso-sync-acao { --botao-cor: var(--rv-aviso-cor); flex: none; text-decoration: none; }
+.botao.rv-area-manter { --botao-cor: var(--jf-acento); }
+.botao.rv-area-compacta__concluir { --botao-cor: var(--rv-area-acento, #a58af0); }
+.botao.rv-mk-criar { --botao-cor: var(--mk-cor); margin-top: 4px; }

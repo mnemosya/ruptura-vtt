@@ -28,6 +28,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, RotateCw, TriangleAlert } from "lucide-react";
+import { SemCortina } from "@/features/campanhas/global/EntradaNaMesa";
 import { logError } from "@/lib/logger";
 import { eErroDeChunk } from "@/components/layout/boundaries/erroDeChunk";
 
@@ -41,6 +42,7 @@ export default function VttError({ error, reset }: { error: Error & { digest?: s
 
   return (
     <div className="rv-mesa rv-mesa--erro" role="alert">
+      <SemCortina />
       <section className="rv-erro-mesa" aria-labelledby="rv-erro-mesa-titulo">
         <header className="rv-erro-mesa__cab">
           <TriangleAlert className="rv-erro-mesa__icone" size={16} strokeWidth={2} aria-hidden />
@@ -53,11 +55,11 @@ export default function VttError({ error, reset }: { error: Error & { digest?: s
               : "Mapa, cenas e tokens continuam salvos."}
           </p>
           <div className="rv-erro-mesa__acoes">
-            <Link href="/mesas" className="rv-erro-mesa__sec">
+            <Link href="/mesas" className="botao botao--neutro botao--ghost">
               <ArrowLeft size={14} strokeWidth={2} aria-hidden />
               Minhas campanhas
             </Link>
-            <button type="button" className="rv-erro-mesa__prim" onClick={tentar}>
+            <button type="button" className="botao botao--solid" onClick={tentar}>
               <RotateCw size={14} strokeWidth={2.2} aria-hidden />
               {deChunk ? "Recarregar" : "Tentar de novo"}
             </button>

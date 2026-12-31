@@ -37,7 +37,7 @@ begin
   if p_payload ? '__carteira_rpi_esperada'
      and p_payload->'__carteira_rpi_esperada' is distinct from
        coalesce(v_existing #> '{metadados,carteira_rpi}', 'null'::jsonb) then
-    raise exception 'rpi_conflito' using errcode = '40001';
+    raise exception 'rpi_conflito' using errcode = 'check_violation';
   end if;
 
   v_final_payload := p_payload - '__carteira_rpi_esperada';

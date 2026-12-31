@@ -3,14 +3,14 @@
  * `recarregarTokensAutorizados` (VttClient.tsx) NUNCA sobrescreve
  * terreno/marcações/metadados da cena, mesmo quando outra sessão
  * escreve terreno/marca ENQUANTO a releitura de tokens está em voo.
- * Também cobre: duas invalidações sobrepostas (só a resposta mais
- * recente é aplicada, sequenciamento por `tokensReadSeqRef`) e
+ * Também cobre: duas invalidações sobrepostas (uma
+ * leitura por vez, `dominio/avisosJuntos.ts`) e
  * desmontagem do componente com uma releitura pendente (sem erro).
  *
  * Método: as janelas de corrida são construídas com TIMING REAL (sem
  * interceptar/atrasar a rede) — o disparo do evento `tokens_changed` e
  * a escrita concorrente de terreno/marca acontecem em sequência sem
- * `await` entre eles, e a releitura de `lerCenaAtiva` (Server Action,
+ * `await` entre eles, e a releitura de `lerTokensDaCenaAction` (Server Action,
  * ida-e-volta de rede real) tipicamente leva 150-350ms neste ambiente,
  * folga suficiente pra escrita concorrente (INSERT direto via service
  * role, praticamente instantâneo) entrar nessa janela. Não é uma

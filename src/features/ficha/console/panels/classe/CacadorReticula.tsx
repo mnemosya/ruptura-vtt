@@ -280,25 +280,25 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
   const extras: ReactNode[] = [];
   if (subclassId === "atirador_de_elite" && reached(rank, "E")) {
     if (mira) {
-      if (reached(rank, "C")) extras.push(<button key="janela" type="button" className="cr-extra" data-cheio="true" disabled={locked || !!bloqueio("janela") || usos("janela", "round") > 0} onClick={() => usar("janela")}>ATIRAR PELA JANELA <small>REAÇÃO · 1 PA DA RESERVA</small></button>);
-      extras.push(<button key="soltar" type="button" className="cr-extra" disabled={locked} onClick={() => send?.({ type: "select", key: "mira", value: "" })}>SOLTAR A MIRA <small>+{mira}</small></button>);
+      if (reached(rank, "C")) extras.push(<button key="janela" type="button" className="botao" disabled={locked || !!bloqueio("janela") || usos("janela", "round") > 0} onClick={() => usar("janela")}>ATIRAR PELA JANELA <small>REAÇÃO · 1 PA DA RESERVA</small></button>);
+      extras.push(<button key="soltar" type="button" className="botao botao--outline" disabled={locked} onClick={() => send?.({ type: "select", key: "mira", value: "" })}>SOLTAR A MIRA <small>+{mira}</small></button>);
     } else if (mirando || !reached(rank, "C")) {
-      ([[1, "FALHA"], [2, "SUCESSO"], [3, "CRÍTICO"]] as const).forEach(([valor, rotulo]) => extras.push(<button key={valor} type="button" className="cr-extra" disabled={locked} onClick={() => { send?.({ type: "select", key: "mira", value: String(valor) }); setMirando(false); }}>{rotulo} <small>+{valor} NA MIRA</small></button>));
-    } else extras.push(<button key="mirar" type="button" className="cr-extra" disabled={locked} onClick={() => setMirando(true)}>REGISTRAR MIRA <small>RESULTADO DO TESTE</small></button>);
+      ([[1, "FALHA"], [2, "SUCESSO"], [3, "CRÍTICO"]] as const).forEach(([valor, rotulo]) => extras.push(<button key={valor} type="button" className="botao botao--outline" disabled={locked} onClick={() => { send?.({ type: "select", key: "mira", value: String(valor) }); setMirando(false); }}>{rotulo} <small>+{valor} NA MIRA</small></button>));
+    } else extras.push(<button key="mirar" type="button" className="botao botao--outline" disabled={locked} onClick={() => setMirando(true)}>REGISTRAR MIRA <small>RESULTADO DO TESTE</small></button>);
   }
-  if (subclassId === "assassino" && acao("executar")) extras.push(<button key="executar" type="button" className="cr-extra" disabled={locked || usos("executar") > 0} onClick={() => usar("executar")}>{usos("executar") ? "EXECUÇÃO USADA" : "EXECUTAR"} <small>1× CENA</small></button>);
+  if (subclassId === "assassino" && acao("executar")) extras.push(<button key="executar" type="button" className="botao botao--outline" disabled={locked || usos("executar") > 0} onClick={() => usar("executar")}>{usos("executar") ? "EXECUÇÃO USADA" : "EXECUTAR"} <small>1× CENA</small></button>);
   if (subclassId === "domador" && companheiro) {
-    if (companheiro.commanded) extras.push(<button key="comandado" type="button" className="cr-extra" disabled>COMANDADO NESTA RODADA</button>);
+    if (companheiro.commanded) extras.push(<button key="comandado" type="button" className="botao botao--outline" disabled>COMANDADO NESTA RODADA</button>);
     else {
-      extras.push(<button key="comandar" type="button" className="cr-extra" disabled={locked || companheiro.hp === 0} onClick={() => send?.({ type: "companion", operation: "command", reserve: false })}>COMANDAR {companheiro.name.toUpperCase()} <small>1 PA</small></button>);
-      if (state.resource > 0) extras.push(<button key="comandarR" type="button" className="cr-extra" disabled={locked || companheiro.hp === 0} onClick={() => send?.({ type: "companion", operation: "command", reserve: true })}>COMANDAR <small>1 PA DA RESERVA</small></button>);
+      extras.push(<button key="comandar" type="button" className="botao botao--outline" disabled={locked || companheiro.hp === 0} onClick={() => send?.({ type: "companion", operation: "command", reserve: false })}>COMANDAR {companheiro.name.toUpperCase()} <small>1 PA</small></button>);
+      if (state.resource > 0) extras.push(<button key="comandarR" type="button" className="botao botao--outline" disabled={locked || companheiro.hp === 0} onClick={() => send?.({ type: "companion", operation: "command", reserve: true })}>COMANDAR <small>1 PA DA RESERVA</small></button>);
     }
-    if (acao("conjunto")) extras.push(<button key="conjunto" type="button" className="cr-extra" disabled={locked || usos("conjunto") > 0} onClick={() => usar("conjunto")}>ATAQUE CONJUNTO <small>1× CENA</small></button>);
+    if (acao("conjunto")) extras.push(<button key="conjunto" type="button" className="botao botao--outline" disabled={locked || usos("conjunto") > 0} onClick={() => usar("conjunto")}>ATAQUE CONJUNTO <small>1× CENA</small></button>);
   }
-  if (subclassId === "perito" && acao("caso")) extras.push(<button key="caso" type="button" className="cr-extra" disabled={locked || deducoes < 3 || usos("caso") > 0} title={deducoes < 3 ? "Exige 3 Deduções" : undefined} onClick={() => usar("caso")}>CASO ENCERRADO <small>{deducoes < 3 ? "EXIGE 3 DEDUÇÕES" : "1× CENA"}</small></button>);
+  if (subclassId === "perito" && acao("caso")) extras.push(<button key="caso" type="button" className="botao botao--outline" disabled={locked || deducoes < 3 || usos("caso") > 0} title={deducoes < 3 ? "Exige 3 Deduções" : undefined} onClick={() => usar("caso")}>CASO ENCERRADO <small>{deducoes < 3 ? "EXIGE 3 DEDUÇÕES" : "1× CENA"}</small></button>);
   if (S && reached(rank, "D")) {
-    extras.push(<button key="fora" type="button" className="cr-extra" disabled={locked || !foraLivre} onClick={() => { setModoPreparo("fora"); setPainel("preparos"); }}>PREPARO FORA DA LISTA <small>1× CENA</small></button>);
-    extras.push(<button key="repete" type="button" className="cr-extra" aria-pressed={repetindo} data-cheio={repetindo} disabled={locked || !repeteLivre || !equipados.some(n => usos(idPreparo(n)) === 1)} onClick={() => setRepetindo(r => !r)}>{repetindo ? "CLIQUE NO PREPARO" : "REPETIR UM PREPARO"} <small>1× CENA</small></button>);
+    extras.push(<button key="fora" type="button" className="botao botao--outline" disabled={locked || !foraLivre} onClick={() => { setModoPreparo("fora"); setPainel("preparos"); }}>PREPARO FORA DA LISTA <small>1× CENA</small></button>);
+    extras.push(<button key="repete" type="button" className="botao botao--outline" aria-pressed={repetindo} disabled={locked || !repeteLivre || !equipados.some(n => usos(idPreparo(n)) === 1)} onClick={() => setRepetindo(r => !r)}>{repetindo ? "CLIQUE NO PREPARO" : "REPETIR UM PREPARO"} <small>1× CENA</small></button>);
   }
 
   const meuRotulo = sub && reached(rank, "E") ? `${sub.nome.toUpperCase()} · ${rank}` : `RANKING ${rank}`;
@@ -356,10 +356,10 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
     </div>
 
     <div className="cr-acoes">
-      {faixa && <span key={`${ultimaId}-${state.last}`} className="cr-faixa"><i /><span>{faixa}</span><button type="button" className="ar-link" disabled={locked} onClick={() => send?.({ type: "undo" })}>DESFAZER</button></span>}
+      {faixa && <span key={`${ultimaId}-${state.last}`} className="cr-faixa"><i /><span>{faixa}</span><button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={() => send?.({ type: "undo" })}>DESFAZER</button></span>}
       <span className="cr-info">
         <span>{paLivres} PA LIVRES</span><span>·</span>
-        {state.resource > 0 ? <><b>{state.resource} NA RESERVA</b>{!pagouReserva && <button type="button" className="ar-link" disabled={locked} onClick={() => send?.({ type: "spend" })}>USAR NESTA AÇÃO</button>}</> : <b>RESERVA VAZIA</b>}
+        {state.resource > 0 ? <><b>{state.resource} NA RESERVA</b>{!pagouReserva && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={() => send?.({ type: "spend" })}>USAR NESTA AÇÃO</button>}</> : <b>RESERVA VAZIA</b>}
       </span>
       {extras.length > 0 && <div className="cr-extras">{extras}</div>}
       <div className="cr-passo">
@@ -372,8 +372,8 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
     </div>
 
     <footer className="ar-rodape">
-      {reached(rank, "D") ? <button type="button" onClick={() => { setModoPreparo("equipar"); setPainel("preparos"); }}>TROCAR PREPAROS</button> : <span>RANKING {rank}</span>}
-      <button type="button" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
+      {reached(rank, "D") ? <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => { setModoPreparo("equipar"); setPainel("preparos"); }}>TROCAR PREPAROS</button> : <span>RANKING {rank}</span>}
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={fecharPainel}>
@@ -439,7 +439,7 @@ function TrocarPreparos({ max, equipados, usos, fora, locked, salvar, usarFora, 
       <TextoRegra texto={regraPreparo(foco)} glossario={glossario} />
     </div>
     </div>
-    {!fora && <div className="cr-fim"><span>{cheio ? "PRONTO PARA A PRÓXIMA CENA" : `FALTA ESCOLHER ${max - equipados.length}`}</span><button type="button" className="cr-primario" onClick={sair}>CONFIRMAR</button></div>}
+    {!fora && <div className="cr-fim"><span>{cheio ? "PRONTO PARA A PRÓXIMA CENA" : `FALTA ESCOLHER ${max - equipados.length}`}</span><button type="button" className="botao" onClick={sair}>CONFIRMAR</button></div>}
   </div>;
 }
 
@@ -468,9 +468,9 @@ function PainelDossie({ dossie, locked, salvar, sair }: { dossie: Dossie; locked
     </div>
     </div>
     <div className="cr-fim">
-      <button type="button" className="cr-perigo" disabled={locked} onClick={() => { if (!confirmarNovo) { setConfirmarNovo(true); return; } salvar({ objeto: "", deducoes: [] }); setObjeto(""); setTextos([]); setVagas(1); setConfirmarNovo(false); }}>{confirmarNovo ? "CONFIRMAR · APAGA AS DEDUÇÕES" : "ABRIR NOVO DOSSIÊ · APAGA AS DEDUÇÕES"}</button>
+      <button type="button" className="botao botao--outline botao--vermelho botao--m" disabled={locked} onClick={() => { if (!confirmarNovo) { setConfirmarNovo(true); return; } salvar({ objeto: "", deducoes: [] }); setObjeto(""); setTextos([]); setVagas(1); setConfirmarNovo(false); }}>{confirmarNovo ? "CONFIRMAR · APAGA AS DEDUÇÕES" : "ABRIR NOVO DOSSIÊ · APAGA AS DEDUÇÕES"}</button>
       <span>{total} DE 3 DEDUÇÕES</span>
-      <button type="button" className="cr-primario" onClick={() => { if (objeto !== dossie.objeto || deducoes.some((d, i) => d.texto !== (dossie.deducoes[i]?.texto ?? ""))) gravar({}); sair(); }}>SALVAR</button>
+      <button type="button" className="botao" onClick={() => { if (objeto !== dossie.objeto || deducoes.some((d, i) => d.texto !== (dossie.deducoes[i]?.texto ?? ""))) gravar({}); sair(); }}>SALVAR</button>
     </div>
   </div>;
 }
@@ -506,7 +506,7 @@ function EscolherCompanheiro({ modelos, rank, locked, criar }: { modelos: Huntin
     </div>
     <div className="cr-fim">
       <label className="cr-nome">NOME<input type="text" maxLength={60} disabled={locked} placeholder="Como você chama seu companheiro?" value={nome} onChange={e => setNome(e.target.value)} /></label>
-      <button type="button" className="cr-primario" disabled={locked || !nome.trim()} onClick={() => criar(perfil, nome.trim())}>ESTABELECER VÍNCULO</button>
+      <button type="button" className="botao" disabled={locked || !nome.trim()} onClick={() => criar(perfil, nome.trim())}>ESTABELECER VÍNCULO</button>
     </div>
   </div>;
 }
@@ -542,7 +542,7 @@ function FichaCompanheiro({ companheiro: c, modelo, rank, locked, send, recente,
       </button>
       <div className="cr-heroi-dados">
         <span className="cr-rotulo" style={{ color: "var(--cr-suave)", letterSpacing: ".16em" }}>{modelo.name.toUpperCase()} · {modelo.role.toUpperCase()}</span>
-        <div className="cr-heroi-nome"><strong>{c.name}</strong><button type="button" className="ar-link ar-link-neutro" disabled={locked} onClick={() => { setEditando(e => !e); setNome(c.name); setAparencia(c.appearance); }}>EDITAR IDENTIDADE</button></div>
+        <div className="cr-heroi-nome"><strong>{c.name}</strong><button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => { setEditando(e => !e); setNome(c.name); setAparencia(c.appearance); }}>EDITAR IDENTIDADE</button></div>
         {c.appearance && <p>{c.appearance}</p>}
         <div className="cr-vida">
           <span><span><small>VITALIDADE</small><strong>{c.hp}<span> / {modelo.hp} PV</span></strong></span><i style={{ "--cr-pv": `${Math.round(c.hp / modelo.hp * 100)}%` } as React.CSSProperties} /></span>
@@ -557,17 +557,17 @@ function FichaCompanheiro({ companheiro: c, modelo, rank, locked, send, recente,
     {editando && <div className="cr-identidade">
       <label className="cr-nome">NOME<input type="text" maxLength={60} value={nome} onChange={e => setNome(e.target.value)} /></label>
       <label className="cr-nome">ESPÉCIE, APARÊNCIA E ORIGEM<textarea rows={2} value={aparencia} onChange={e => setAparencia(e.target.value)} /></label>
-      <button type="button" className="cr-primario" disabled={locked || !nome.trim()} onClick={() => { send({ type: "companion", operation: "identity", name: nome, appearance: aparencia }); setEditando(false); }}>SALVAR IDENTIDADE</button>
+      <button type="button" className="botao" disabled={locked || !nome.trim()} onClick={() => { send({ type: "companion", operation: "identity", name: nome, appearance: aparencia }); setEditando(false); }}>SALVAR IDENTIDADE</button>
     </div>}
     <div className="cr-turno">
       <span className="cr-turno-pa"><small>TURNO DELE</small><span className="cr-turno-pips">{[0, 1].map(i => {
         const alvo = c.pa === i + 1 ? i : i + 1;
         return <button key={i} type="button" data-cheio={i < c.pa} data-fora={i >= maxPa} disabled={locked || i >= maxPa} aria-label={i >= maxPa ? "Só com comando" : `Deixar ${alvo} PA`} title={i >= maxPa ? "Só com comando" : `Deixar ${alvo} PA`} onClick={() => send({ type: "companion", operation: "pa", value: alvo })}><i /></button>;
       })}</span></span>
-      <button type="button" className="ar-link ar-link-neutro cr-turno-fim" disabled={locked} onClick={() => send({ type: "companion", operation: "turn" })}>ENCERRAR TURNO</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--p cr-turno-fim" disabled={locked} onClick={() => send({ type: "companion", operation: "turn" })}>ENCERRAR TURNO</button>
       <span className="cr-turno-botoes">
-        {!c.commanded && <button type="button" className="cr-comandar" disabled={locked || colapso} onClick={() => send({ type: "companion", operation: "command", reserve: false })}>COMANDAR · 1 PA SEU</button>}
-        {!c.commanded && reserva > 0 && <button type="button" className="cr-marca" disabled={locked || colapso} onClick={() => send({ type: "companion", operation: "command", reserve: true })}><i />COMANDAR · 1 PA DA RESERVA</button>}
+        {!c.commanded && <button type="button" className="botao botao--m" disabled={locked || colapso} onClick={() => send({ type: "companion", operation: "command", reserve: false })}>COMANDAR · 1 PA SEU</button>}
+        {!c.commanded && reserva > 0 && <button type="button" className="botao botao--outline botao--m" disabled={locked || colapso} onClick={() => send({ type: "companion", operation: "command", reserve: true })}>COMANDAR · 1 PA DA RESERVA</button>}
         <button type="button" className="cr-marca" aria-pressed={!c.reaction} disabled={locked} onClick={() => send({ type: "companion", operation: "reaction" })}><i />{c.reaction ? "REAÇÃO" : "REAÇÃO USADA"}</button>
         <button type="button" className="cr-marca" aria-pressed={c.attacked} disabled={locked} onClick={() => send({ type: "companion", operation: "attack" })}><i />{c.attacked ? "ATAQUE NATURAL FEITO" : "ATAQUE NATURAL"}</button>
       </span>
@@ -582,8 +582,8 @@ function FichaCompanheiro({ companheiro: c, modelo, rank, locked, send, recente,
         <header><strong>{sel.name}</strong><span>{custoSel} PA{sel.attack ? " · ATAQUE NATURAL" : ""}</span></header>
         <p>{sel.description}</p>
         <div>
-          <button type="button" className="cr-primario" disabled={locked || !!motivo(sel)} onClick={() => send({ type: "companion", operation: "action", name: sel.name })}>{motivo(sel) || `USAR ${sel.name.toUpperCase()} · ${custoSel} PA`}</button>
-          {desfazivel && <span className="cr-desfeito">{desfazivel.toUpperCase()} · −{modelo.actions.find(a => a.name === desfazivel)?.cost ?? 0} PA<button type="button" className="ar-link" disabled={locked} onClick={() => send({ type: "undo" })}>DESFAZER</button></span>}
+          <button type="button" className="botao" disabled={locked || !!motivo(sel)} onClick={() => send({ type: "companion", operation: "action", name: sel.name })}>{motivo(sel) || `USAR ${sel.name.toUpperCase()} · ${custoSel} PA`}</button>
+          {desfazivel && <span className="cr-desfeito">{desfazivel.toUpperCase()} · −{modelo.actions.find(a => a.name === desfazivel)?.cost ?? 0} PA<button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={() => send({ type: "undo" })}>DESFAZER</button></span>}
         </div>
       </div>
       <p className="cr-nota">Age logo depois de você, na mesma ativação. Comandado: 2 PA. Sem comando: 1 PA para o Instinto, vir até você, buscar abrigo ou se afastar de uma ameaça. Um ataque natural por turno; os PA não se fragmentam.</p>
@@ -598,8 +598,8 @@ function FichaCompanheiro({ companheiro: c, modelo, rank, locked, send, recente,
       </div>
       <div className="cr-encerrar">
         <span>Encerrar o vínculo arquiva esta ficha e libera um novo companheiro.</span>
-        <button type="button" className="cr-perigo" disabled={locked} onClick={() => { send({ type: "companion", operation: "retire", reason: "Dispensado" }); aoEncerrar(); }}>DISPENSAR</button>
-        <button type="button" className="cr-perigo" disabled={locked} onClick={() => { send({ type: "companion", operation: "retire", reason: "Morto" }); aoEncerrar(); }}>REGISTRAR MORTE</button>
+        <button type="button" className="botao botao--outline botao--vermelho botao--m" disabled={locked} onClick={() => { send({ type: "companion", operation: "retire", reason: "Dispensado" }); aoEncerrar(); }}>DISPENSAR</button>
+        <button type="button" className="botao botao--outline botao--vermelho botao--m" disabled={locked} onClick={() => { send({ type: "companion", operation: "retire", reason: "Morto" }); aoEncerrar(); }}>REGISTRAR MORTE</button>
       </div>
     </div>}
   </>;

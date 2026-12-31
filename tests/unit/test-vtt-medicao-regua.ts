@@ -226,8 +226,10 @@ function medindo(atual: Hex, pontos: Hex[] = [h(0, 0)], livre = false): EstadoMe
   ok("21 (cena de outra sessão é rejeitada)",
     validarPayloadRegua({ ...valido, sceneId: "44444444-4444-4444-8444-444444444444" }, esperado) === null, "ok");
   ok("22 (autor que não é UUID é rejeitado)", validarPayloadRegua({ ...valido, autorId: "eu" }, esperado) === null, "ok");
-  ok("23 (ponto com coordenada fracionária é rejeitado)",
-    validarPayloadRegua({ ...valido, pontos: [{ q: 0, r: 0 }, { q: 1.5, r: 2 }] }, esperado) === null, "ok");
+  ok("23 (ponto fracionário passa — na cena sem grade a régua é exata)",
+    validarPayloadRegua({ ...valido, pontos: [{ q: 0, r: 0 }, { q: 1.5, r: 2 }] }, esperado)?.pontos[1].q === 1.5, "ok");
+  ok("23b (coordenada que não é número é rejeitada)",
+    validarPayloadRegua({ ...valido, pontos: [{ q: 0, r: 0 }, { q: NaN, r: 2 }] }, esperado) === null, "ok");
   ok("24 (ponto malformado é rejeitado)",
     validarPayloadRegua({ ...valido, pontos: [{ q: 0, r: 0 }, { x: 1 }] }, esperado) === null, "ok");
   ok("25 (régua com mais de 64 pontos é rejeitada — mesmo teto do banco)",

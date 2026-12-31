@@ -49,6 +49,7 @@ import type { ConsoleMessage } from "playwright";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
 import { continuarParaPosicionar } from "../../scripts/dev/gerenciadorDeToken";
+import { abrirFerramentasNarrador } from "../fixtures/ferramentasNarrador";
 
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {
@@ -173,6 +174,7 @@ async function main() {
   await page.waitForSelector(".rv-ferramentas", { timeout: 15000 });
 
   async function abrirPorBotaoBarra() {
+    await abrirFerramentasNarrador(page);
     await page.locator('.rv-ferr-btn[aria-label^="Adicionar token"]').click();
     await page.waitForSelector(".rv-gerenciador-token", { timeout: 5000 });
   }
@@ -388,7 +390,7 @@ async function main() {
   {
     await abrirPorBotaoBarra();
     await continuarParaPosicionar(page, "Volta Editar Fecha");
-    const semVoltar = (await page.locator(".rv-btn", { hasText: "Voltar para editar" }).count()) === 0;
+    const semVoltar = (await page.locator(".botao", { hasText: "Voltar para editar" }).count()) === 0;
     registrar(
       "G1 (posicionando: a única saída hoje é Esc — TOK-06 é a decisão pendente)",
       semVoltar,
@@ -425,6 +427,7 @@ async function main() {
 
   // --- I: duplo clique no botão da barra ---
   {
+    await abrirFerramentasNarrador(page);
     const botaoAbrir = page.locator('.rv-ferr-btn[aria-label^="Adicionar token"]');
     await botaoAbrir.evaluate((el) => { (el as HTMLButtonElement).click(); (el as HTMLButtonElement).click(); });
     await page.waitForSelector(".rv-gerenciador-token", { timeout: 5000 });
@@ -521,7 +524,7 @@ async function main() {
     const abortou = await pararDeAbortar();
     registrar("N1 (falha de rede ao criar: fase vira 'erro', nunca fica presa em 'enviando')", abortou && virouErro, `abortou=${abortou}, virouErro=${virouErro}`);
 
-    const cancelarHabilitado = !(await page.locator(".rv-btn", { hasText: "Cancelar (Esc)" }).isDisabled());
+    const cancelarHabilitado = !(await page.locator(".botao", { hasText: "Cancelar (Esc)" }).isDisabled());
     registrar("N2 (depois da falha de rede, 'Cancelar' volta a ficar habilitado)", cancelarHabilitado, `habilitado=${cancelarHabilitado}`);
 
     await page.keyboard.press("Escape");

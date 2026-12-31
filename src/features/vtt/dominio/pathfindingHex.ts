@@ -40,8 +40,9 @@
  * flag — ela afeta só a exclusão por `pegadaBloqueada`.
  */
 
-import { type Hex, hexDistancia, hexIguais, hexKey, hexVizinhos } from "@/lib/vtt/hex";
+import { type Hex, hexDistancia, hexIguais, hexKey, hexLinha, hexVizinhos } from "@/lib/vtt/hex";
 import { CUSTO_NORMAL, type MapaTerreno, custoDePassoPegada, dentroDoMapa, estaBloqueada, pegadaBloqueada } from "./movimento";
+import { type BarreirasHex, passagemFechada } from "./paredes";
 import { type Pegada, pegadaPadrao, projetarPegada } from "./pegada";
 
 const PEGADA_UMA_CELULA: Pegada = pegadaPadrao("medio");
@@ -62,14 +63,22 @@ export interface BloqueiosNaRota {
   /** Paralelo a `hexes` — `passos[i]` é `true` quando a pegada projetada em `hexes[i]` toca alguma célula bloqueada. `passos[0]` é sempre `false` (a origem nunca conta). */
   passos: boolean[];
 }
-export function bloqueiosNaRota(hexes: Hex[], pegada: Pegada, terreno: MapaTerreno): BloqueiosNaRota {
+/** Um passo atravessa parede quando alguma célula da pegada cruza uma passagem fechada. */
+export function passoCruzaParede(de: Hex, para: Hex, pegada: Pegada, barreiras: BarreirasHex | undefined): Hex[] {
+  if (!barreiras || barreiras.size === 0) return [];
+  const antes = projetarPegada(de, pegada);
+  return projetarPegada(para, pegada).filter((c, i) => antes[i] && passagemFechada(barreiras, antes[i], c));
+}
+
+export function bloqueiosNaRota(hexes: Hex[], pegada: Pegada, terreno: MapaTerreno, barreiras?: BarreirasHex): BloqueiosNaRota {
   const vistas = new Set<string>();
   const celulas: Hex[] = [];
   const passos: boolean[] = hexes.map(() => false);
   for (let i = 1; i < hexes.length; i++) {
     let passoBloqueado = false;
+    const cruzadas = passoCruzaParede(hexes[i - 1], hexes[i], pegada, barreiras);
     for (const c of projetarPegada(hexes[i], pegada)) {
-      if (!estaBloqueada(terreno, c)) continue;
+      if (!estaBloqueada(terreno, c) && !cruzadas.some((x) => hexIguais(x, c))) continue;
       passoBloqueado = true;
       const k = hexKey(c);
       if (vistas.has(k)) continue;
@@ -102,6 +111,8 @@ interface ParametrosCaminho {
    * TERRENO. Omitido/`false` = comportamento de sempre (não atravessa).
    */
   ignorarBloqueioTerreno?: boolean;
+  /** Passagens fechadas por paredes: nunca atravessadas, nem com `ignorarBloqueioTerreno`. */
+  barreiras?: BarreirasHex;
 }
 
 /** Uma posição de âncora só é válida se a pegada INTEIRA projetada ali couber: dentro do mapa, sem sobrepor outro token — bloqueio de terreno só exclui quando `ignorarBloqueioTerreno` não está ativo (ver `ParametrosCaminho`). */
@@ -139,7 +150,7 @@ interface NoAberto {
  * ocupados sempre produz exatamente o mesmo caminho.
  */
 export function encontrarMenorCaminhoHex(params: ParametrosCaminho): ResultadoCaminho {
-  const { origem, destino, terreno, ocupados, largura, altura, pegada = PEGADA_UMA_CELULA, ignorarBloqueioTerreno = false } = params;
+  const { origem, destino, terreno, ocupados, largura, altura, pegada = PEGADA_UMA_CELULA, ignorarBloqueioTerreno = false, barreiras } = params;
 
   if (hexIguais(origem, destino)) {
     return { encontrado: true, hexes: [origem], custoTotal: 0, celulasBloqueadas: [] };
@@ -181,7 +192,7 @@ export function encontrarMenorCaminhoHex(params: ParametrosCaminho): ResultadoCa
       }
       return {
         encontrado: true, hexes, custoTotal: gScore.get(atualKey) ?? atual.g,
-        celulasBloqueadas: ignorarBloqueioTerreno ? bloqueiosNaRota(hexes, pegada, terreno).celulas : [],
+        celulasBloqueadas: ignorarBloqueioTerreno ? bloqueiosNaRota(hexes, pegada, terreno, barreiras).celulas : [],
       };
     }
 
@@ -194,6 +205,7 @@ export function encontrarMenorCaminhoHex(params: ParametrosCaminho): ResultadoCa
       // pegada nunca é atravessável, mesmo que a ÂNCORA sozinha coubesse.
       const posicao = posicaoDaPegadaValida(viz, pegada, terreno, ocupados, largura, altura, ignorarBloqueioTerreno);
       if (!posicao.valido) continue;
+      if (passoCruzaParede(atual.hex, viz, pegada, barreiras).length) continue;
 
       const gTentativo = (gScore.get(atualKey) ?? Infinity) + custoDePassoPegada(terreno, posicao.celulas);
       const gExistente = gScore.get(vizKey);
@@ -210,4 +222,28 @@ export function encontrarMenorCaminhoHex(params: ParametrosCaminho): ResultadoCa
   }
 
   return { encontrado: false, hexes: [], custoTotal: null, celulasBloqueadas: [] };
+}
+
+/**
+ * Rota de um arrasto, partindo de onde o token está AGORA. Se ele mudou de
+ * lugar durante o gesto, o destino escolhido continua valendo: aproveita o
+ * trecho que falta quando a posição atual está na rota; senão traça outra,
+ * contornando as paredes. Com uma parede no meio e sem volta possível, fica
+ * onde está — a não ser que a rota original já atravessasse uma (o narrador
+ * passou de propósito, ou é um desfazer).
+ */
+export function rotaDaPosicaoAtual(
+  rota: Hex[], atual: Hex,
+  ctx: { terreno: MapaTerreno; largura: number; altura: number; barreiras?: BarreirasHex },
+): Hex[] {
+  if (rota.length === 0 || hexIguais(rota[0], atual)) return rota;
+  const destino = rota[rota.length - 1];
+  for (let i = rota.length - 1; i >= 0; i--) if (hexIguais(rota[i], atual)) return rota.slice(i);
+  for (const ignorarBloqueioTerreno of [false, true]) {
+    const caminho = encontrarMenorCaminhoHex({ origem: atual, destino, ocupados: new Set(), ...ctx, ignorarBloqueioTerreno });
+    if (caminho.encontrado) return caminho.hexes;
+  }
+  const cruza = (r: Hex[]) => r.some((h, i) => i > 0 && passagemFechada(ctx.barreiras, r[i - 1], h));
+  const reta = hexLinha(atual, destino);
+  return cruza(reta) && !cruza(rota) ? [atual] : reta;
 }

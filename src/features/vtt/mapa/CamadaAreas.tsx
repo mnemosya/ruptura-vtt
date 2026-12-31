@@ -27,12 +27,16 @@
  */
 
 import { type Hex, hexKey, hexParaPixel, hexPath } from "@/lib/vtt/hex";
+import { semFocoNoClique } from "./focoDoMapa";
 import { type RegiaoArea, type TipoArea, caminhoDaRegiao } from "../dominio/areaEfeito";
 import { type PontoAxial, axialParaMundo, metrosParaMundo, mundoParaAxial } from "../dominio/escalaMapa";
+import type { Corpo } from "../dominio/semGrade";
 
 export type EstadoVisualArea = "persistida" | "previa" | "selecionada" | "editando" | "oculta" | "erro";
 
 export interface AreaDesenhavel {
+  /** Fumaça ou névoa: só o contorno do que ela ocupa, já parado nas paredes. */
+  noAr?: string;
   /** `vtt_areas.id`, ou a chave sintética da prévia local. */
   id: string;
   tipo: TipoArea;
@@ -45,6 +49,8 @@ export interface AreaDesenhavel {
   celulasAfetadas: readonly Hex[];
   /** Pegada (células absolutas) de cada token que cumpre a regra dos 50% — nunca a lista de "tokens numa célula afetada". */
   pegadasAfetadas: readonly (readonly Hex[])[];
+  /** Cena sem grade: o círculo de cada atingido, no lugar das células. */
+  corposAfetados?: readonly Corpo[];
 }
 
 interface PropsCamadaAreas {
@@ -91,6 +97,13 @@ function ancoraDoRotulo(regiao: RegiaoArea): { x: number; y: number } {
 }
 
 function Forma({ area, contorno }: { area: AreaDesenhavel; contorno: boolean }) {
+  if (area.noAr !== undefined && area.estado !== "erro") {
+    const viva = area.estado !== "persistida" && area.estado !== "oculta";
+    return contorno ? (
+      <path d={area.noAr} fill="none" stroke={viva ? "#c9b8ff" : "#d6e8f0"} strokeOpacity={viva ? 1 : area.estado === "oculta" ? 0.35 : 0.5}
+        strokeWidth={viva ? 1.8 : 1.3} strokeDasharray={viva ? undefined : "5 5"} />
+    ) : null;
+  }
   const t = TRACO[area.estado];
   const d = caminhoDaRegiao(area.regiao);
   const corTraco = area.estado === "erro" ? "#ff5f74" : area.cor;
@@ -136,6 +149,15 @@ export function ContornoAtingidos({ areas, tamanhoCelula }: { areas: readonly Ar
   const d = hexPath(tamanhoCelula - 1);
   return (
     <g className="rv-camada-atingidos" pointerEvents="none">
+      {areas.flatMap((area) => (area.corposAfetados ?? []).map((c, i) => {
+        const p = axialParaMundo(c.centro, tamanhoCelula), r = c.raio * Math.sqrt(3) * tamanhoCelula;
+        return (
+          <g key={`${area.id}-${i}`} transform={`translate(${p.x} ${p.y})`}>
+            <circle r={r} fill="none" stroke="#04070b" strokeWidth={5} strokeOpacity={0.7} />
+            <circle r={r} fill="none" stroke={area.cor} strokeWidth={2.4} />
+          </g>
+        );
+      }))}
       {areas.flatMap((area) => area.pegadasAfetadas.flatMap((pegada, i) => pegada.map((c) => {
         const p = hexParaPixel(c, tamanhoCelula);
         return (
@@ -160,7 +182,7 @@ export function CamadaAreas({ areas, tamanhoCelula, mostrarCelulas, mostrarHalos
     <g className="rv-camada-areas" pointerEvents="none">
       {areas.map((area) => (
         <g key={area.id} className={`rv-area rv-area--${area.estado}`} data-area-id={area.id} data-area-tipo={area.tipo}
-          data-celulas-afetadas={area.celulasAfetadas.length} data-tokens-afetados={area.pegadasAfetadas.length}>
+          data-celulas-afetadas={area.celulasAfetadas.length} data-tokens-afetados={area.corposAfetados?.length ?? area.pegadasAfetadas.length}>
           <Forma area={area} contorno={false} />
 
           {/* Hexes que cumprem a regra dos 50% — destaque SECUNDÁRIO:
@@ -182,6 +204,11 @@ export function CamadaAreas({ areas, tamanhoCelula, mostrarCelulas, mostrarHalos
               da camada de tokens (esta camada inteira está abaixo dela),
               então nunca cobre retrato, sigla, PV, condições, orientação
               nem alça de rotação. */}
+          {mostrarHalos && area.corposAfetados?.map((c, i) => {
+            const p = axialParaMundo(c.centro, tamanhoCelula);
+            return <circle key={`${area.id}-c-${i}`} className="rv-area-halo-token" cx={p.x} cy={p.y} r={c.raio * Math.sqrt(3) * tamanhoCelula}
+              fill={area.cor} fillOpacity={0.14} stroke={area.cor} strokeWidth={2.2} strokeOpacity={0.9} />;
+          })}
           {mostrarHalos && area.pegadasAfetadas.map((pegada, i) => (
             <g key={`${area.id}-h-${i}`} className="rv-area-halo-token">
               {pegada.map((c) => {
@@ -194,7 +221,7 @@ export function CamadaAreas({ areas, tamanhoCelula, mostrarCelulas, mostrarHalos
             </g>
           ))}
 
-          {(area.rotulo || area.estado === "oculta" || area.estado === "erro") && (() => {
+          {(area.rotulo || (area.estado === "oculta" && area.noAr === undefined) || area.estado === "erro") && (() => {
             const ancora = ancoraDoRotulo(area.regiao);
             const texto = area.estado === "erro"
               ? `${area.rotulo ?? "Área"} — não salva`
@@ -429,6 +456,7 @@ export function CapturaAreas({
               r={13} fill="transparent" role="slider" tabIndex={0}
               aria-label={a.rotulo} aria-valuetext={a.rotulo}
               style={{ cursor: "grab" }}
+              onMouseDown={semFocoNoClique}
               onPointerDown={(e) => { if (e.button === 0) { e.stopPropagation(); onAlcaPointerDown(a.id, e); } }}
               onPointerMove={onAlcaPointerMove}
               onPointerUp={onAlcaPointerUp}

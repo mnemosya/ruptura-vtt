@@ -33,6 +33,7 @@ import { listCampaignRoster, listLogsForViewer, type CampaignRosterEntry } from 
 import type { TableLogEntry } from "@/lib/table";
 import { CampaignRealtimeProvider } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
 import { CampaignShell } from "@/features/campanhas/sessao/CampaignShell";
+import { CortinaDaCampanha, SemCortina } from "@/features/campanhas/global/EntradaNaMesa";
 
 // Margem vertical no <main> atravessava o `.rm-root` (sem padding nem borda)
 // e deixava 80px do fundo do body no topo, mais 80px de rolagem à toa: por
@@ -60,6 +61,7 @@ export default async function CampaignLayout({ children, params }: LayoutProps) 
       // deste escopo — sem ele, as classes abaixo cairiam pro valor
       // inicial do CSS, não pra cor nenhuma.
       <div className="rm-root">
+        <SemCortina />
         <main className="rm-page" style={{ maxWidth: 560, margin: "0 auto", padding: "80px 20px", textAlign: "center" }}>
           <h1 className="rm-page-title" style={{ marginBottom: 12 }}>Campanha não encontrada</h1>
           <p className="rm-faint" style={{ marginBottom: 20 }}>Esta campanha não existe ou foi removida.</p>
@@ -72,6 +74,7 @@ export default async function CampaignLayout({ children, params }: LayoutProps) 
   if (access.kind === "no_access") {
     return (
       <div className="rm-root">
+        <SemCortina />
         <main className="rm-page" style={{ maxWidth: 560, margin: "0 auto", padding: "80px 20px", textAlign: "center" }} role="alert">
           <h1 className="rm-page-title" style={{ marginBottom: 12 }}>Sem acesso a esta campanha</h1>
           <p className="rm-faint" style={{ marginBottom: 20 }}>
@@ -122,6 +125,7 @@ export default async function CampaignLayout({ children, params }: LayoutProps) 
     initialErrors.roster = rosterResult.reason instanceof Error ? rosterResult.reason.message : "Erro ao carregar os participantes.";
   }
 
+  const { id, name, regiao, cover_path } = access.campaign;
   return (
     <CampaignRealtimeProvider
       campaignId={access.campaign.id}
@@ -141,6 +145,7 @@ export default async function CampaignLayout({ children, params }: LayoutProps) 
       <CampaignShell campaignId={access.campaign.id}>
         {children}
       </CampaignShell>
+      <CortinaDaCampanha campanha={{ id, name, regiao, cover_path }} papel={access.role} />
     </CampaignRealtimeProvider>
   );
 }

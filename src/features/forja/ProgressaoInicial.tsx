@@ -135,8 +135,8 @@ export function ProgressaoInicial({ campaignId, characterId, alvo, onConcluir }:
         ) : null}
         {erro && <p className="fj-progressao__erro" role="alert">{erro}</p>}
         <footer className="fj-progressao__footer">
-          {erro && !pacote && <button type="button" onClick={() => void carregar()}>Tentar novamente</button>}
-          <button type="button" disabled={!completo || ocupado || carregando} onClick={() => void confirmar()}>
+          {erro && !pacote && <button type="button" className="botao botao--outline botao--neutro" onClick={() => void carregar()}>Tentar novamente</button>}
+          <button type="button" className="botao botao--solid" disabled={!completo || ocupado || carregando} onClick={() => void confirmar()}>
             {ocupado ? "Aplicando…" : pacote?.para === alvo ? `Concluir no Rank ${alvo}` : `Avançar para ${pacote?.para ?? "…"}`}
           </button>
         </footer>

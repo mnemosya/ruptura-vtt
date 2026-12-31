@@ -10,6 +10,7 @@
  * removido sem levar lógica junto.
  */
 
+import type { TipoDeColapso } from "@/lib/character/collapse";
 import type { WalletId } from "@/lib/character/inventory";
 import type { ComponentProps } from "react";
 import type { SpellsTab } from "@/features/ficha/character-sheet/components/SpellsTab";
@@ -69,6 +70,8 @@ export interface ConsoleApi {
   magias: ComponentProps<typeof SpellsTab>;
   /** Estado atual do personagem (fonte única — vem do client). */
   character: Character;
+  /** Visibilidade marcada no token deste personagem no mapa; a rolagem sugere a partir dela. */
+  visibilidadeDoToken?: readonly import("@/lib/vtt/visibilidade").MarcaVisibilidade[];
   /** Derivados já calculados por `computeDerivedStats`. */
   derivados: DerivedStats;
   regras: CharacterRulesPayload | null;
@@ -153,21 +156,21 @@ export interface ConsoleApi {
   }) => RupturaRollResult;
 
   /** Grava PV/PE/Mana — passa por `updateRecursoAtual` (cura automática + colapso). */
-  editarRecurso: (id: RecursoEditavel, valor: number, opcoes?: { confirmarRetorno?: boolean }) => void;
+  /** `temporario`: quanto sobra do PV ou da Mana temporária, quando o gasto passou por ele. */
+  editarRecurso: (id: RecursoEditavel, valor: number, opcoes?: { confirmarRetorno?: boolean; temporario?: number }) => void;
   /** Idem, para a trilha de Integridade (mesmo `updateRecursoAtual`, chave "integridade"). */
   editarIntegridade: (valor: number) => void;
   /** Escolhe uma distorção de identidade do capítulo 19; vazio deixa a vaga por registrar. */
   editarDistorcaoIdentidade: (indice: number, id: string) => void;
-  /** Grava moldura, cor e brilho do token (payload `token_moldura`). */
-  definirEstiloToken: (estilo: { moldura: string; cor: string; brilho: boolean }) => void;
+  /** Grava moldura, cor, brilho e olhos do token (payload `token_moldura`). */
+  definirEstiloToken: (estilo: { moldura: string; cor: string; brilho: boolean; olhos?: [number, number] }) => void;
 
   /** Delta em PA gastos / Reações usadas (`adjustEstadoJogo`). `ajustarPa` devolve o quanto o contador mudou de fato: o gasto além do PA da rodada não acumula. */
   ajustarPa: (delta: number) => number;
   ajustarReacoes: (delta: number) => void;
 
   /** Aplica um surto de Sobrecarga pelo fluxo existente (inclui Ruptura no 3º). */
-  /** `danoRolado`: total dos dados 3D da mesa; sem ele, o dano é sorteado. */
-  usarSobrecarga: (tipo: string, danosRolados?: number[], pontos?: number) => void;
+  usarSobrecarga: (tipo: string, pontos?: number) => void;
   /** Fórmula do dano psíquico do surto (ex.: "1d4"), da regra canônica. */
   dadoDoSurto: string;
   /** Desfaz o último surto do dia (só o contador; não mexe em Ruptura pendente). */
@@ -185,19 +188,22 @@ export interface ConsoleApi {
   /** Resolve a Ruptura pendente (RUPTURA 1.2): preço + Marca + Traço de uma vez. Devolve o erro, ou `null`. */
   ruptura?: { resolver: (escolha: EscolhaRuptura) => string | null };
 
-  avancarColapso: () => void;
-  aplicarTesteDecisivoColapso: (dados: number[]) => void;
-  estabilizarColapso: () => void;
+  /** Sem `tipo`, o Colapso principal: os dois podem valer ao mesmo tempo. */
+  avancarColapso: (tipo?: TipoDeColapso) => void;
+  /** `d4`: o dado é o de Sobrecarga, e a troca custa 1 ponto (com os d4 de Integridade além do limite). */
+  aplicarTesteDeColapso: (tipo: TipoDeColapso, dado: number, d4?: number[]) => void;
+  estabilizarColapso: (tipo?: TipoDeColapso) => void;
   /** Desfaz o Estabilizar (o dano da mesma dimensão também retoma sozinho). */
-  retomarColapso: () => void;
+  retomarColapso: (tipo?: TipoDeColapso) => void;
 
   /** Move um item entre mochila/equipado/empunhado/acesso rápido. */
   equiparNoSlot: (instanceId: string, slot: BodySlotId) => void;
   reordenarInventario?: (id: string, targetId: string, side: "antes" | "depois") => void;
-  desequipar: (instanceId: string) => void;
+  /** Com `slot`, esvazia só aquele encaixe: o kit que está nas duas mãos fica na outra. */
+  desequipar: (instanceId: string, slot?: BodySlotId) => void;
   /** MIT (armadura) e PD (escudo) atuais da instância. */
-  definirModoAtaque?: (instanceId: string, modo: string) => void;
-  definirMit: (instanceId: string, valor: number) => void;
+  /** Com `regiao`, a MIT só daquela região (armadura que cobre mais de uma). */
+  definirMit: (instanceId: string, valor: number, regiao?: string) => void;
   /** Munição carregada na arma (0..municao_max) — edição direta, como os recursos. */
   definirMunicao: (instanceId: string, valor: number) => void;
   definirPd: (instanceId: string, valor: number) => void;
@@ -231,6 +237,8 @@ export interface ConsoleApi {
   usarItem: (instanceId: string) => void;
   /** Ajusta a quantidade da pilha. Nunca abaixo de 1 — para zerar, `descartarItem`. */
   ajustarQuantidade: (instanceId: string, delta: number) => void;
+  /** Preço por unidade desta instância; `null` volta ao preço do modelo. */
+  definirPrecoDoItem?: (instanceId: string, preco: number | null) => void;
   /** Remove a instância inteira do inventário. */
   descartarItem: (instanceId: string) => void;
   /** Espaços ocupados e capacidade — a regra vive em `lib/character/carga.ts`. */

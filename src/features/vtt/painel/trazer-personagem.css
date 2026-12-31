@@ -44,7 +44,6 @@
 .rv-tp .rv-tp-ghost:disabled { cursor: default; opacity: .4; }
 .rv-tp .rv-tp-fechar { width: 28px; height: 28px; margin-left: auto; }
 .rv-tp .rv-tp-seta { width: 32px; height: 32px; }
-.rv-tp .rv-tp-cancelar { height: 44px; padding: 0 16px; font: 700 10.5px var(--font-oxanium), sans-serif; letter-spacing: .18em; text-transform: uppercase; }
 
 /* Abas de origem — bloco ciano cheio na ativa */
 .rv-tp .rv-tp-abas { display: flex; align-items: center; gap: 4px; padding: 18px 24px 0; }
@@ -72,14 +71,8 @@
 .rv-tp .rv-tp-trilho {
   flex: 1; min-height: 0; display: flex; align-items: center; gap: 14px;
   padding: 18px 24px 4px; overflow-x: auto; scroll-behavior: smooth;
+  --rolagem-caixa: 14px; /* alvo de clique maior, fio igual */
 }
-/* Barra de 4px à vista, mas 14px de alvo: os 10px de cima são borda
-   transparente do polegar (fora do fundo), então o clique pega e o
-   desenho continua fino, no mesmo lugar. */
-.rv-tp .rv-tp-trilho::-webkit-scrollbar { height: 14px; }
-.rv-tp .rv-tp-trilho::-webkit-scrollbar-track { background: transparent; }
-.rv-tp .rv-tp-trilho::-webkit-scrollbar-thumb { background: #1a3a4b; background-clip: padding-box; border: solid transparent; border-width: 10px 0 0; }
-.rv-tp .rv-tp-trilho::-webkit-scrollbar-thumb:hover { background-color: #2a5a70; }
 .rv-tp .rv-tp-estado { flex: 1; text-align: center; font: 12px var(--font-corpo), sans-serif; color: #7f95b3; }
 
 .rv-tp .rv-tp-card {
@@ -131,19 +124,5 @@
 .rv-tp .rv-tp-rota-destino { color: #00d4ff; }
 .rv-tp .rv-tp-erro { font: 12px var(--font-corpo), sans-serif; color: #ff8a98; }
 .rv-tp .rv-tp-acoes { margin-left: auto; display: flex; gap: 6px; }
-.rv-tp .rv-tp-prim {
-  height: 44px; margin: 0; padding: 0 22px; border: 0; border-radius: 0; background: #00d4ff; color: #041018;
-  display: flex; align-items: center; gap: 12px; cursor: pointer;
-  font: 800 11.5px var(--font-oxanium), sans-serif; letter-spacing: .2em; text-transform: uppercase;
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-  transition: filter .12s;
-}
-.rv-tp .rv-tp-prim:hover:not(:disabled) { filter: brightness(1.12); }
-.rv-tp .rv-tp-prim:disabled { cursor: default; filter: saturate(.2) brightness(.55); }
-.rv-tp .rv-tp-kbd {
-  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
-  font: 600 10px var(--font-mono), monospace;
-  background: rgba(4, 16, 24, .16); border: 1px solid rgba(4, 16, 24, .35); color: #041018;
-}
 .rv-tp button:focus-visible { outline: 1px solid #00d4ff; outline-offset: 2px; }
 .rv-tp:focus { outline: none; }

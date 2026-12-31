@@ -104,7 +104,7 @@ export function CabecalhoPersonagem({
             </div>
           )}
           <div style={{ marginTop: 8 }}>
-            <button type="button" className="og-cab-btn" style={{ color: "var(--og-cy)" }} onClick={() => onAbrirFicha(ficha.id)} data-testid="organizador-abrir-ficha">
+            <button type="button" className="botao botao--tonal botao--m" onClick={() => onAbrirFicha(ficha.id)} data-testid="organizador-abrir-ficha">
               <FileUser size={15} aria-hidden="true" />Abrir ficha
             </button>
           </div>
@@ -124,7 +124,7 @@ export function CabecalhoPersonagem({
         </div>
         {!temFicha && (
           <div style={{ marginTop: 6 }}>
-            <button type="button" className="og-cab-btn" style={{ color: "var(--og-am)" }} onClick={() => setEscolhendo((e) => !e)}
+            <button type="button" className="botao botao--laranja botao--tonal botao--m" onClick={() => setEscolhendo((e) => !e)}
               disabled={!livres.length} data-testid="organizador-associar">
               <Link2 size={15} aria-hidden="true" />Associar ficha
             </button>

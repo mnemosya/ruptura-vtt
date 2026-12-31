@@ -18,7 +18,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import {
   Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudRainWind, CloudSnow, CloudSun, CloudSunRain,
-  CalendarSearch, Gem, Maximize2, Minimize2, Pencil, Trash2, Snowflake, Sun, Wind, Zap, type LucideIcon,
+  CalendarSearch, Maximize2, Minimize2, Pencil, Trash2, Snowflake, Sun, Wind, Zap, type LucideIcon,
 } from "lucide-react";
 import {
   MESES_IMPERIAIS, REGIOES, VENTOS, NOMES_VENTO, condicaoEspecial, diaDaSemanaImperial, estacaoDoMes,
@@ -65,8 +65,9 @@ const dotBorda = (t: TipoMarcacao) => (t === "memoria" ? `1px solid ${APAGADO}` 
 const ICONE: Record<Condicao, LucideIcon> = {
   ceu_limpo: Sun, parcialmente_nublado: CloudSun, nublado: Cloud, neblina: CloudFog, chuva_leve: CloudDrizzle,
   chuva: CloudRain, chuva_forte: CloudRainWind, tempestade: CloudLightning, neve_leve: Snowflake, neve: CloudSnow,
-  nevasca: Wind, chuva_iridescente: CloudSunRain, nevoeiro_cristalino: Gem, tempestade_arcana: Zap,
+  nevasca: Wind, chuva_iridescente: CloudSunRain, nevoeiro_cristalino: CloudFog, tempestade_arcana: Zap,
 };
+const nomeEstacao = (mes: number) => estacaoDoMes(mes).replace("verao", "verão").toUpperCase();
 const MIN_MAX = 10000 * 360 * 1440 - 1;
 type Data = { ano: number; mes: number; dia: number };
 type Aba = "calendario" | "clima" | "agenda";
@@ -192,16 +193,16 @@ export function JanelaTempo(p: PropsJanelaTempo) {
   const duracao = t.climaAteMinuto === null || !temData ? "" : Math.max(0, Math.round((t.climaAteMinuto - minutoImperial(t)!) / 60));
   const mud = p.temMudancas;
   const avisoClima = !p.existeEstado ? ""
-    : t.condicao === "tempestade_arcana" ? "Saturação atmosférica · criaturas expostas ficam Saturado"
+    : t.condicao === "tempestade_arcana" ? "Criaturas expostas ficam Saturado"
     : t.aurora ? "Aurora visível no céu"
-    : esp ? "Condição anômala · fenômeno arcano no clima" : "";
+    : esp && t.condicao !== "nevoeiro_cristalino" ? "Condição anômala · fenômeno arcano no clima" : "";
   const eventos = p.marcacoes
     .map((m) => ({ m, dias: diasEntre(hoje, { ano: m.ano, mes: m.mes, dia: m.dia }) }))
     .sort((a, b) => { const fa = a.dias < 0 ? 1 : 0, fb = b.dias < 0 ? 1 : 0; return fa !== fb ? fa - fb : Math.abs(a.dias) - Math.abs(b.dias); });
   const proximo = eventos.find((e) => e.dias >= 0) ?? null;
   const IconeCond = ICONE[t.condicao];
   const heroBg = esp ? "linear-gradient(135deg,rgba(0,212,255,.06),rgba(196,139,255,.1)),#06121c" : "#06121c";
-  const tag = esp ? "◇ ANÔMALA" : estacaoDoMes(t.mes ?? 1).toUpperCase();
+  const tag = esp ? "◇ ANÔMALA" : nomeEstacao(t.mes ?? 1);
   const tagCor = esp ? ROXO : APAGADO;
   const condCor = esp ? ROXO : CY;
   const condBorda = esp ? "rgba(196,139,255,.3)" : "rgba(0,212,255,.25)";
@@ -232,9 +233,9 @@ export function JanelaTempo(p: PropsJanelaTempo) {
   const aviso = avisoClima && <p style={css("flex:none;margin:0;padding:9px 11px;background:rgba(196,139,255,.08);border:1px solid rgba(196,139,255,.3);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.04em;color:var(--roxo)")}>{avisoClima}</p>;
   const atalhos = ehNarrador && (
     <div style={css("flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:7px")}>
-      <button type="button" className="rv-btn tb-acao" disabled={p.salvando} onClick={() => avancar(10, "+10 minutos")} style={css("cursor:pointer")}>+10 MIN</button>
-      <button type="button" className="rv-btn tb-acao" disabled={p.salvando} onClick={() => avancar(60, "+1 hora")} style={css("cursor:pointer")}>+1 HORA</button>
-      <button type="button" className="rv-btn tb-acao" disabled={p.salvando} onClick={() => avancar(1440, "+1 dia")} style={css("cursor:pointer")}>+1 DIA</button>
+      <button type="button" className="botao botao--neutro botao--m" disabled={p.salvando} onClick={() => avancar(10, "+10 minutos")}>+10 MIN</button>
+      <button type="button" className="botao botao--neutro botao--m" disabled={p.salvando} onClick={() => avancar(60, "+1 hora")}>+1 HORA</button>
+      <button type="button" className="botao botao--neutro botao--m" disabled={p.salvando} onClick={() => avancar(1440, "+1 dia")}>+1 DIA</button>
     </div>
   );
   const linhaEvento = ({ m, dias: dd }: { m: MarcacaoCalendario; dias: number }, aoClicar: () => void) => (
@@ -252,7 +253,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
   );
   const irParaMes = (m: MarcacaoCalendario) => { setMesNav(m.ano === t.ano && m.mes === t.mes ? null : { ano: m.ano, mes: m.mes }); setMenu(null); };
   const publicar = (
-    <button type="button" className="rv-btn rv-btn--pri" disabled={p.salvando || (p.existeEstado && !mud)}
+    <button type="button" className="botao botao--tonal botao--m" disabled={p.salvando || (p.existeEstado && !mud)}
       onClick={async () => { if (await p.aoPublicar()) avisar("Alterações publicadas"); }}>Publicar</button>
   );
   const barraPublicar = (
@@ -271,7 +272,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
       <div style={css("flex:none;display:flex;align-items:flex-end;justify-content:space-between")}>
         <div style={css("display:flex;flex-direction:column;gap:2px")}>
           <span style={css("display:flex;align-items:baseline;gap:8px")}><span style={css("font-family:Teko,sans-serif;font-weight:600;font-size:30px;line-height:.8;color:var(--gelo);letter-spacing:.02em")}>{MESES_IMPERIAIS[mes - 1].toUpperCase()}</span><span style={css("font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--cy)")}>({String(mes).padStart(2, "0")})</span></span>
-          <span className="idlab" style={css("color:var(--apagado)")}>{ano} CI · {estacaoDoMes(mes).toUpperCase()}</span>
+          <span className="idlab" style={css("color:var(--apagado)")}>{ano} CI · {nomeEstacao(mes)}</span>
         </div>
         <div style={css("display:flex;align-items:center;gap:6px")}>
           {foraDoMes && <button type="button" className="u hojeb" onClick={() => setMesNav(null)} style={css("cursor:pointer")}>HOJE</button>}
@@ -313,12 +314,12 @@ export function JanelaTempo(p: PropsJanelaTempo) {
 
   /* ── clima (aba) ───────────────────────────────────────────────── */
   const clima = (
-    <div className="colD-rol" style={css("flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px")}>
+    <div className="colD-rol" style={css("flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:12px 2px 12px 12px;display:flex;flex-direction:column;gap:12px")}>
       {hero(true)}
       {aviso}
       {!ehNarrador && p.existeEstado && t.descricao && <p style={css("margin:0;font-family:'Exo 2',sans-serif;font-size:13px;line-height:1.5;color:var(--texto)")}>{t.descricao}</p>}
       {ehNarrador && <>
-        <button type="button" className="rv-btn rv-btn--pri tb-acao" disabled={p.salvando} onClick={sortear}>{iconeDado}Sortear clima</button>
+        <button type="button" className="botao botao--tonal botao--m" disabled={p.salvando} onClick={sortear}>{iconeDado}Sortear clima</button>
         <div className="editwrap" style={css("flex:none;display:flex;flex-direction:column;gap:13px")}>
           <div style={css("display:flex;flex-direction:column;gap:6px")}>
             <span className="idlab" style={css("color:var(--cy)")}>CONDIÇÃO</span>
@@ -362,14 +363,14 @@ export function JanelaTempo(p: PropsJanelaTempo) {
   const doDia = destaque && eventos.filter(({ m }) => m.ano === destaque.ano && m.mes === destaque.mes && m.dia === destaque.dia);
   const listaAgenda = doDia && doDia.length > 0 ? doDia : eventos;
   const agenda = (
-    <div className="colD-rol" style={css("flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:7px")}>
+    <div className="colD-rol" style={css("flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:12px 2px 12px 12px;display:flex;flex-direction:column;gap:7px")}>
       {doDia && doDia.length > 0 && destaque && (
         <div style={css("flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px 5px")}>
           <span style={css("display:flex;flex-direction:column;gap:3px;min-width:0")}>
             <span className="idlab" style={css("color:var(--cy)")}>D{diaDaSemanaImperial(destaque.mes, destaque.dia)} · {destaque.dia} {MESES_IMPERIAIS[destaque.mes - 1].toUpperCase()} · {destaque.ano} CI</span>
             <span style={css("font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.04em;color:var(--apagado)")}>{doDia.length} {doDia.length === 1 ? "evento" : "eventos"} · {distanciaRelativa(diasEntre(hoje, destaque))}</span>
           </span>
-          <button type="button" className="rv-btn" onClick={() => setDestaque(null)}>Ver todos</button>
+          <button type="button" className="botao botao--neutro botao--m" onClick={() => setDestaque(null)}>Ver todos</button>
         </div>
       )}
       {listaAgenda.map((e) => linhaEvento(e, () => { irParaMes(e.m); setAba("calendario"); }))}
@@ -397,7 +398,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
       </div>
 
       {/* COMPACTO */}
-      {!completo && <div style={css("position:relative;padding:12px;display:flex;flex-direction:column;gap:10px")}>
+      {!completo && <div className="colD-rol" style={css("position:relative;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:12px 2px 12px 12px;display:flex;flex-direction:column;gap:10px")}>
         {hero(false)}
         {aviso}
         <div style={css("display:flex;align-items:center;justify-content:space-between;padding:2px 2px 0")}>
@@ -410,11 +411,11 @@ export function JanelaTempo(p: PropsJanelaTempo) {
         </div>}
         {atalhos}
         <div style={css(ehNarrador ? "display:grid;grid-template-columns:1fr 1fr;gap:10px" : "display:grid;grid-template-columns:1fr;gap:10px")}>
-          {ehNarrador && <button type="button" className="rv-btn rv-btn--pri tb-acao" disabled={p.salvando} onClick={sortear}>{iconeDado}Sortear clima</button>}
-          <button type="button" className="rv-btn tb-acao" onClick={() => abrir("calendario")}>Calendário</button>
+          {ehNarrador && <button type="button" className="botao botao--tonal botao--m" disabled={p.salvando} onClick={sortear}>{iconeDado}Sortear clima</button>}
+          <button type="button" className="botao botao--neutro botao--m" onClick={() => abrir("calendario")}>Calendário</button>
         </div>
       </div>}
-      {!completo && ehNarrador && <div style={css("position:relative")}>{barraPublicar}</div>}
+      {!completo && ehNarrador && <div style={css("position:relative;flex:none")}>{barraPublicar}</div>}
 
       {/* COMPLETO · abas */}
       {completo && <>
@@ -486,7 +487,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
           </div>
           <div style={css("display:flex;align-items:center;justify-content:space-between;padding-top:2px")}>
             <span style={css("font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--apagado)")}>Enter salva · Esc fecha</span>
-            <button type="submit" className="rv-btn rv-btn--pri" disabled={!novaTitulo.trim()}>{compondo.id ? "Salvar alterações" : "Salvar marcação"}</button>
+            <button type="submit" className="botao botao--tonal botao--m" disabled={!novaTitulo.trim()}>{compondo.id ? "Salvar alterações" : "Salvar marcação"}</button>
           </div>
         </form>
       </div>}

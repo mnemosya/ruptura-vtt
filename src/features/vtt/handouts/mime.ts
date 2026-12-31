@@ -1,9 +1,9 @@
 /** Arrastar um handout da lista do Organizador até a cena (pino no mapa). */
 export const MIME_HANDOUT = "application/x-ruptura-handout";
 
-/** Abrir o Organizador numa página (do pino no mapa: "Abrir no Organizador"). */
+/** Abrir o Organizador numa página (do pino no mapa e do botão direito no Arquivo), já com a entrega aberta se pedida. */
 export const EVENTO_ABRIR_ORGANIZADOR = "rv:abrir-organizador";
-export type AlvoOrganizador = { menu: "handout"; id: string };
+export type AlvoOrganizador = { menu: "handout" | "npc" | "lugar" | "anotacao"; id: string; acao?: "pessoas" | "confirma" };
 /** O pedido fica guardado até a janela montar e ler. */
 let pendente: AlvoOrganizador | null = null;
 export function pedirOrganizador(alvo: AlvoOrganizador) {
@@ -22,6 +22,9 @@ export function lerNaMesa(entryId: string, como: ComoChegou) {
 }
 
 /** Fechar o handout aberto na tela (outra leitura do Arquivo vai abrir no lugar). */
+/** Um handout abriu na tela: a faixa de resultado que ainda estava ali sai da frente. */
+export const EVENTO_HANDOUT_NA_TELA = "rv:handout-na-tela";
+
 export const EVENTO_FECHAR_HANDOUT = "rv:fechar-handout";
 export function fecharHandoutNaMesa() {
   window.dispatchEvent(new CustomEvent(EVENTO_FECHAR_HANDOUT));

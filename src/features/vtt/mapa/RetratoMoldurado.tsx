@@ -17,6 +17,26 @@ import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 
 const MEIA_CAIXA = 44 / (42 * 0.82);
 
+/** O corado do golpe e o aro que acende. Apagados: quem mexe aqui é o `pintorDoCombate`. */
+export function MarcaDoGolpe({ raio, moldura }: { raio: number; moldura: string | null }) {
+  return (
+    <g className="rv-token-golpe" display="none" pointerEvents="none" aria-hidden="true">
+      {moldura ? <GolpeNaMoldura raio={raio} moldura={moldura} /> : <><circle r={raio - 1} fill={CORADO} /><circle r={raio} fill="none" stroke="currentColor" /></>}
+    </g>
+  );
+}
+const CORADO = "rgb(255,107,125)";
+/** Com moldura, quem acende é ela, no próprio desenho. */
+function GolpeNaMoldura({ raio, moldura }: { raio: number; moldura: string }) {
+  const h = raio * MEIA_CAIXA, svg = useSvgMoldura(moldura), caixa = { x: -h, y: -h, width: h * 2, height: h * 2, viewBox: "0 0 200 200", overflow: "visible" };
+  return (
+    <>
+      <svg {...caixa}><rect width="200" height="200" fill={CORADO} style={{ clipPath: molduraPorId(moldura).clip }} /></svg>
+      <svg {...caixa} dangerouslySetInnerHTML={{ __html: svg }} />
+    </>
+  );
+}
+
 export function RetratoMoldurado({ token, raio, cor }: { token: TokenApresentacao; raio: number; cor: string }) {
   const estilo = token.estilo!;
   const m = molduraPorId(estilo.moldura);

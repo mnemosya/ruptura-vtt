@@ -135,14 +135,10 @@
 .rv-fp--f .rv-rf-visib .jf-tile,
 .rv-fp--f .rv-rf-comb .jf-tile { height: 40px; }
 
-/* ── Botão de rolar: largura inteira, chanfro no wrapper ── */
+/* ── Botão de rolar: largura inteira ── */
 .rv-fp--f .rv-rolar-f {
   margin-top: -4px;
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
 }
-.rv-fp--f .rv-rolar-f .jf-prim { min-height: 50px; font-size: 13px; letter-spacing: .22em; }
-.rv-fp--f .rv-rolar-f .jf-prim.is-carga { color: #08111c; }
-.rv-fp--f .rv-rolar-f .jf-prim:focus-visible { outline: 1px solid #eaf6ff; outline-offset: -3px; }
 
 @media (prefers-reduced-motion: reduce) {
   .rv-fp--f .rv-dados-treme,

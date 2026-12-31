@@ -215,9 +215,8 @@ async function main() {
     //
     //   1 e 2 — o dock lendo `vtt_turn_tracks` em vez do `turn_track`
     //           fantasma. A trilha continua existindo e continua sendo
-    //           a mesma tabela; quem a mostra agora é a ferramenta
-    //           Rodadas do VTT, coberta por `check-vtt-rodadas` (40
-    //           critérios, verde).
+    //           a mesma tabela; quem a mostra agora é o combate
+    //           do VTT, coberto por `check-vtt-combate`.
     //   5 e 6 — instância única do provider e estado preservado ao
     //           NAVEGAR entre as sub-rotas. Sem sub-rotas não há
     //           navegação que possa remontar o provider: o risco que

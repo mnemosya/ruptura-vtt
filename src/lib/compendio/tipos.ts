@@ -8,6 +8,8 @@
  * Ver docs/product/PLANO_COMPENDIO_NOTION.md §4.1.
  */
 
+export const VERSAO_ATUAL_COMPENDIO = "1.5" as const;
+
 /** Trecho de texto com marcas. `termo` é o código inline do Notion (`Lento`, `1 PA`). */
 export interface TrechoCompendio {
   texto: string;

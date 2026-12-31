@@ -34,7 +34,7 @@ export function DescansoJanela({ character, derivados, onDescansar, onFechar }: 
       largura={440}
       classe="pf-descanso"
       onFechar={onFechar}
-      rodape={<button type="button" className="pf-rolar" onClick={() => { onFechar(); onDescansar(tipo); }} data-testid="console-descanso-aplicar">Descansar</button>}
+      rodape={<button type="button" className="botao botao--neutro" onClick={() => { onFechar(); onDescansar(tipo); }} data-testid="console-descanso-aplicar">Descansar</button>}
     >
       <div className="pf-escolha" role="group" aria-label="Tipo de descanso">
         <button type="button" className="pf-opcao" aria-pressed={tipo === "curto"} onClick={() => setTipo("curto")} data-testid="console-descanso-curto"><span>Curto</span><b>30 min</b></button>

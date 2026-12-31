@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Check, Eye, EyeOff, Minus, Plus, Settings2, Undo2, X } from "lucide-react";
+import { Check, Eye, EyeOff, Maximize, Minus, Plus, Settings2, Undo2, X } from "lucide-react";
 import {
   type CorArea, type TipoArea, CORES_AREA, HEX_COR_AREA,
   MAXIMO_LARGURA_M, META_AREA, TIPOS_AREA,
@@ -12,6 +12,8 @@ import { SwitchVtt } from "@/features/campanhas/global/SwitchVtt";
 import "@/styles/botao-ajuste.css";
 
 interface PropsPainelAreas {
+  /** Cena sem grade: não oferece encaixe em célula. */
+  semGrade?: boolean;
   config: ConfigAreas;
   onConfig: (patch: Partial<ConfigAreas>) => void;
   estado: EstadoAreas;
@@ -20,6 +22,11 @@ interface PropsPainelAreas {
   onDescartar: () => void;
   motivoNaoConclui: string | null;
   erro: string | null;
+  /** Desenho de fumaça ou névoa, na ferramenta Ambiente: os mesmos formatos, sem cor, rótulo nem visibilidade de área. */
+  efeito?: {
+    /** Cobre a cena toda, sem desenhar. */
+    onCenaInteira?: () => void;
+  };
 }
 
 /* Os mesmos pictogramas da janela antiga, agora em uma faixa compacta. */
@@ -39,7 +46,7 @@ const NOME_COR_AREA: Record<CorArea, string> = {
   verde: "Biótica", ciano: "Sináptica", roxo: "Cognitiva", branco: "Branco",
 };
 
-function IconeTipo({ tipo }: { tipo: TipoArea }) {
+export function IconeTipo({ tipo }: { tipo: TipoArea }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -122,7 +129,7 @@ function CampoLarguraFaixa({ ancora, valor, desabilitado, onValor }: {
   );
 }
 
-export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesfazerPonto, onDescartar, motivoNaoConclui, erro }: PropsPainelAreas) {
+export function PainelAreas({ config, semGrade, onConfig, estado, onConcluirPontos, onDesfazerPonto, onDescartar, motivoNaoConclui, erro, efeito }: PropsPainelAreas) {
   const [configAberta, setConfigAberta] = useState(false);
   const raizRef = useRef<HTMLElement>(null);
   const botaoFaixaRef = useRef<HTMLButtonElement>(null);
@@ -148,7 +155,7 @@ export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesf
   };
 
   return (
-    <section ref={raizRef} className="rv-area-compacta" aria-label="Ferramenta Áreas"
+    <section ref={raizRef} className={efeito ? "rv-area-compacta rv-area-compacta--efeito" : "rv-area-compacta"} aria-label={efeito ? "Formato" : "Ferramenta Áreas"}
       data-testid="painel-areas" data-fase={estado.fase}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
@@ -160,13 +167,13 @@ export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesf
       }}>
       {configAberta && (
         <div className="rv-area-compacta__config" id="rv-area-config"
-          role="group" aria-label="Configurações da área" data-testid="area-configuracoes">
+          role="group" aria-label={efeito ? "Configurações do desenho" : "Configurações da área"} data-testid="area-configuracoes">
           <div className="rv-area-compacta__config-cab">
-            <strong>CONFIGURAÇÕES DA ÁREA</strong>
+            <strong>{efeito ? "CONFIGURAÇÕES DO DESENHO" : "CONFIGURAÇÕES DA ÁREA"}</strong>
             <button type="button" className="jf-mini" aria-label="Fechar configurações" onClick={() => setConfigAberta(false)}><X size={15} /></button>
           </div>
 
-          <div className="jf-grupo">
+          {!efeito && <><div className="jf-grupo">
             <span className="jf-rot" id="rv-area-quem-ve">Quem vê</span>
             <div className="jf-tiles" role="group" aria-labelledby="rv-area-quem-ve">
               <button type="button" className="jf-tile" aria-pressed={!config.visivel} data-testid="area-campo-oculta"
@@ -202,18 +209,18 @@ export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesf
                 onChange={(e) => onConfig({ opacidade: Number(e.target.value) })} />
               <b>{Math.round(config.opacidade * 100)}%</b>
             </label>
-          </div>
+          </div></>}
 
           <div className="jf-grupo">
-            <span className="jf-rot">Avançado</span>
+            {!efeito && <span className="jf-rot">Avançado</span>}
             {config.tipo === "aura" ? (
               <p className="rv-area-compacta__nota">A Aura fica presa ao token escolhido no mapa.</p>
             ) : (
               <>
-                <SwitchVtt quadrado rotulo="Centro da célula" sub="Fixa a origem no hexágono"
+                {!semGrade && <SwitchVtt quadrado rotulo="Centro da célula" sub="Fixa a origem no hexágono"
                   checked={config.snapOrigemCelula} testId="area-campo-snap-celula"
-                  onChange={(snapOrigemCelula) => onConfig({ snapOrigemCelula })} />
-                <SwitchVtt quadrado rotulo="Token mais próximo" sub="Prioridade sobre a célula"
+                  onChange={(snapOrigemCelula) => onConfig({ snapOrigemCelula })} />}
+                <SwitchVtt quadrado rotulo="Token mais próximo" sub={semGrade ? "Fixa a origem no token" : "Prioridade sobre a célula"}
                   checked={config.snapOrigemToken} testId="area-campo-snap-token"
                   onChange={(snapOrigemToken) => onConfig({ snapOrigemToken })} />
               </>
@@ -238,10 +245,18 @@ export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesf
               <span>{META_AREA[tipo].rotulo}</span>
             </button>
           ))}
+          {efeito?.onCenaInteira && (
+            <>
+              <span className="rv-area-compacta__separador" aria-hidden="true" />
+              <button type="button" className="rv-area-compacta__tipo rv-area-compacta__tipo--cena" data-testid="area-cena-inteira" onClick={efeito.onCenaInteira}>
+                <Maximize size={20} strokeWidth={1.7} aria-hidden /><span>Cena inteira</span>
+              </button>
+            </>
+          )}
         </div>
         <span className="rv-area-compacta__separador" aria-hidden="true" />
         <button type="button" className="rv-area-compacta__config-botao"
-          aria-label="Configurações da área" aria-expanded={configAberta}
+          aria-label={efeito ? "Configurações do desenho" : "Configurações da área"} aria-expanded={configAberta}
           aria-controls="rv-area-config" data-testid="area-abrir-configuracoes"
           onClick={() => setConfigAberta((v) => !v)}>
           <Settings2 size={19} />
@@ -256,13 +271,13 @@ export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesf
       {emPontos && (
         <div className="rv-area-compacta__acoes" role="group" aria-label="Desenho por pontos">
           <span>{estado.pontos.length} ponto{estado.pontos.length === 1 ? "" : "s"}</span>
-          <button type="button" data-testid="area-desfazer-ponto" onClick={onDesfazerPonto}>
+          <button type="button" className="botao botao--neutro botao--p" data-testid="area-desfazer-ponto" onClick={onDesfazerPonto}>
             <Undo2 size={14} /> Desfazer
           </button>
-          <button type="button" data-testid="area-cancelar" onClick={onDescartar}>
+          <button type="button" className="botao botao--neutro botao--outline botao--p" data-testid="area-cancelar" onClick={onDescartar}>
             <X size={14} /> Cancelar
           </button>
-          <button type="button" className="rv-area-compacta__concluir"
+          <button type="button" className="botao botao--solid botao--p rv-area-compacta__concluir"
             data-testid="area-concluir" disabled={!!motivoNaoConclui}
             title={motivoNaoConclui ?? undefined} onClick={onConcluirPontos}>
             <Check size={14} /> Concluir
@@ -275,6 +290,7 @@ export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesf
       {config.tipo === "aura" && estado.fase === "definindo_raio_da_aura" && (
         <p className="rv-area-compacta__estado" role="status">Arraste no mapa para definir o raio</p>
       )}
+      {efeito && estado.fase === "ociosa" && <p className="rv-area-compacta__dica">{META_AREA[config.tipo].instrucao}</p>}
       {erro && <p className="rv-area-compacta__erro" role="alert" data-testid="area-erro">{erro}</p>}
     </section>
   );

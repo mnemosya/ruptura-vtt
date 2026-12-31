@@ -4,10 +4,9 @@
  * O que sobrou aqui, e por quê: este arquivo já foi o motor inteiro de
  * um SEGUNDO sistema de turnos, persistido em `campaigns.turn_track`
  * (migration 0036). O combate de verdade da mesa passou a viver em
- * `vtt_turn_tracks` (migration 0088) com `vtt/_turnos/modelo.ts` — que
- * tem elenco escolhido, declaração por janela, PA comprometido,
- * alternância entre lados e fragmentação, coisas que o motor daqui
- * nunca teve. Os dois conviveram por um tempo e discordavam na mesma
+ * `vtt_turn_tracks` (migration 0088) com `vtt/combate/modelo.ts` — que
+ * tem elenco escolhido, vários turnos abertos e fragmentação, coisas
+ * que o motor daqui nunca teve. Os dois conviveram por um tempo e discordavam na mesma
  * tela: o dock da casca mostrava um, os trilhos do mapa mostravam
  * outro, e a ficha lia o que ninguém escrevia.
  *

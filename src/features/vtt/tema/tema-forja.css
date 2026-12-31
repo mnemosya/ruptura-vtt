@@ -109,16 +109,6 @@
   background: linear-gradient(180deg, rgba(12, 31, 43, .94), rgba(6, 18, 28, .96));
   box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
 }
-/* A coluna de vidro é mais larga que o botão solto (36 + 2×6 de
-   margem + 2×1 de fio = 50px): a coluna de jogadores, que o VTT põe a
-   `8 + 36 + 10`, encostava nela. Mesmo respiro de 10px, a partir da
-   borda nova. Abaixo de 1040px o VTT já reposiciona a facção. */
-@media (min-width: 1041px) {
-  :root[data-tema="forja"] .rv-faccao--pj { left: calc(8px + 50px + 10px); }
-  /* O chip de cena desceu para o relógio (ver "Pilha de contexto"):
-     o topo ficou livre e as facções sobem, mantendo um respiro da borda. */
-  :root[data-tema="forja"] .rv-faccao { top: 32px; }
-}
 :root[data-tema="forja"] .rv-ferr-btn {
   border-color: transparent; background: transparent;
   border-radius: 0 10px !important; corner-shape: round bevel !important;
@@ -173,20 +163,6 @@
     rgba(16, 42, 58, .92);
 }
 :root[data-tema="forja"] .pn-cartao::before { width: 3px; box-shadow: 0 0 8px var(--pn-a); }
-
-/* ── Placa de rodadas · Borda em degradê + varredura ──────────── */
-:root[data-tema="forja"] .rv-rodadas {
-  border-color: transparent;
-  background:
-    repeating-linear-gradient(0deg, rgba(0, 212, 255, .04) 0 1px, transparent 1px 3px) padding-box,
-    linear-gradient(180deg, #0c1f2b, #06121c) padding-box,
-    linear-gradient(135deg,
-      color-mix(in srgb, var(--rv-rod-cor) 75%, transparent),
-      color-mix(in srgb, var(--rv-rod-cor) 12%, transparent) 40%,
-      color-mix(in srgb, var(--rv-rod-cor) 12%, transparent) 70%,
-      color-mix(in srgb, var(--rv-rod-cor) 60%, transparent)) border-box;
-}
-:root[data-tema="forja"] .rv-rodadas-canto { display: none; }
 
 /* ── Caixa do chat · Listrado ─────────────────────────────────── */
 :root[data-tema="forja"] .pn-composer {
@@ -270,9 +246,117 @@
 /* Nome escondido dos jogadores: só o narrador vê o chip, e com o aviso. */
 :root[data-tema="forja"] .rv-contexto-cena__oculto { flex: none; color: var(--rv-am); }
 
+/* Chip "Visão" ao lado do nome da cena (prancheta Tela-Porta, `.chip.vis`):
+   apagado com a visão desligada, aceso em ciano com ela ligada. */
+.rv-contexto-linha { display: flex; align-items: center; gap: 8px; min-width: 0; }
+:root[data-tema="forja"] .rv-contexto-visao.rv-contexto-visao {
+  display: inline-flex; align-items: center; gap: 9px; flex: none; height: 34px; padding: 0 12px;
+  border: 0; background: #081925; box-shadow: inset 0 0 0 1px #1a3a4b; color: #7f95b3; cursor: pointer;
+  font: 700 10.5px var(--rv-display); letter-spacing: .16em; text-transform: uppercase;
+  transition: background .14s, color .14s, box-shadow .14s;
+}
+:root[data-tema="forja"] .rv-contexto-visao.rv-contexto-visao:hover { background: #0f2735; }
+:root[data-tema="forja"] .rv-contexto-visao.rv-contexto-visao:focus-visible { outline: 2px solid #00d4ff; outline-offset: 2px; }
+:root[data-tema="forja"] .rv-contexto-visao.rv-contexto-visao[aria-pressed="true"] {
+  color: #eaf6ff; background: #06222e; box-shadow: inset 0 0 0 1px #00d4ff, inset 0 0 14px rgba(0, 212, 255, .18);
+}
+:root[data-tema="forja"] .rv-contexto-visao.rv-contexto-visao[aria-pressed="true"] svg { color: #00d4ff; }
+:root[data-tema="forja"] .rv-contexto-visao.rv-contexto-visao[aria-pressed="true"]:hover { background: #0a2c3a; }
+
+/* "Vendo como": faixa no alto do palco enquanto o narrador vê pelos olhos
+   de um personagem. Âmbar, como tudo que é estado do narrador. Clique ou Esc volta. */
+:root[data-tema="forja"] .rv-vendo-como.rv-vendo-como {
+  position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 15;
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 12px;
+  border: 0; background: #0c1f2b; color: #cfeff4; cursor: pointer;
+  box-shadow: inset 0 0 0 1px #1a3a4b, inset 2px 0 0 #ff8a1f, 0 8px 22px rgba(0, 0, 0, .55);
+  font: 600 10.5px var(--rv-display); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
+}
+:root[data-tema="forja"] .rv-vendo-como.rv-vendo-como:hover { background: #0f2735; }
+:root[data-tema="forja"] .rv-vendo-como svg { color: #ff8a1f; }
+:root[data-tema="forja"] .rv-vendo-como b { color: #ff8a1f; font-weight: 700; }
+:root[data-tema="forja"] .rv-vendo-como__ap { color: #7f95b3; }
+:root[data-tema="forja"] .rv-vendo-como kbd {
+  font: 700 10px var(--font-mono), "JetBrains Mono", monospace; letter-spacing: 0; text-transform: none;
+  padding: 1px 5px; border: 1px solid #1a3a4b; background: #050f17; color: #00d4ff;
+}
+
 /* Painel lateral ABERTO no mesmo vidro das janelas da forja (Rolar
    Dados, trilho de ferramentas) — antes era um quase-preto à parte. */
 :root[data-tema="forja"] .rv-painel[data-aberto="true"] {
   background: linear-gradient(160deg, #0c1f2b, #06121c);
   border-color: #1a3a4b;
 }
+
+/* ── Portas no jogo ────────────────────────────────────────────────
+   Botão redondo no meio da porta. Trancada balança e avisa. */
+.rv-porta .rv-porta__aro { transition: stroke 120ms ease-out, fill 120ms ease-out; }
+.rv-porta:hover .rv-porta__aro { stroke: #00d4ff; fill: #0c1f2b; }
+.rv-porta.is-balanca { transform-box: fill-box; transform-origin: center; animation: rv-porta-balanca 280ms ease-out; }
+@keyframes rv-porta-balanca {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2.5px); }
+  60% { transform: translateX(2px); }
+}
+/* Interruptor: a lâmpada sai de trás do botão da porta. */
+.rv-interruptor { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 38px; height: 24px; margin: 0; padding: 0 0 0 13px; border: 0; border-radius: 0 12px 12px 0; background: #0c1f2b; box-shadow: inset 0 0 0 1.5px #1a3a4b; color: #00d4ff; cursor: pointer; pointer-events: auto; animation: rv-interruptor-sai 180ms cubic-bezier(.2, .8, .2, 1); transition: background 120ms ease-out, box-shadow 120ms ease-out, color 120ms ease-out; }
+.rv-interruptor.is-ligada { color: var(--k); }
+.rv-interruptor:hover, .rv-interruptor:focus-visible { background: #143044; box-shadow: inset 0 0 0 1.5px #00d4ff; outline: none; }
+.rv-interruptor.is-balanca { animation: rv-porta-balanca 280ms ease-out; }
+@keyframes rv-interruptor-sai { from { transform: translateX(-24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rv-porta.is-balanca, .rv-interruptor, .rv-interruptor.is-balanca { animation: none; } }
+.rv-mt-dica.is-ambar { box-shadow: inset 0 0 0 1px #1a3a4b, inset 2px 0 0 #ff8a1f, 0 8px 22px rgba(0, 0, 0, .55); }
+
+/* ── Aliado fora da tela ───────────────────────────────────────────
+   Disco com a sigla preso à borda; a ponta gira para onde ele está. */
+.rv-contorno-opaco { fill: none; stroke: #00d4ff; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(0, 212, 255, .55)); }
+.rv-anel-aliado circle { fill: rgba(53, 199, 216, .06); stroke: #35c7d8; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.rv-anel-aliado text { fill: #8fd8ea; font: 700 11px var(--rv-title), sans-serif; letter-spacing: .5px; }
+.rv-seta-aliado {
+  position: fixed; z-index: 30; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0;
+  display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer;
+  background: #06121c; box-shadow: inset 0 0 0 1.5px rgba(0, 212, 255, .7), 0 6px 16px rgba(0, 0, 0, .55);
+  transition: transform 140ms ease-out, box-shadow 140ms ease-out;
+}
+.rv-seta-aliado:hover { transform: scale(1.08); box-shadow: inset 0 0 0 1.5px #00d4ff, 0 0 0 4px rgba(0, 212, 255, .16), 0 6px 16px rgba(0, 0, 0, .55); }
+.rv-seta-aliado:focus-visible { outline: 2px solid #00d4ff; outline-offset: 2px; }
+.rv-seta-aliado__sigla { font: 700 10px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .06em; color: #cfeff4; }
+.rv-seta-aliado__ponta { position: absolute; inset: 0; pointer-events: none; }
+.rv-seta-aliado__ponta::after {
+  content: ""; position: absolute; top: 50%; right: -7px; margin-top: -5px;
+  border: 5px solid transparent; border-left: 7px solid #00d4ff; border-right: 0;
+}
+.rv-seta-aliado__dica {
+  position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  padding: 5px 9px; background: #0c1f2b; box-shadow: inset 0 0 0 1px #1a3a4b, 0 8px 22px rgba(0, 0, 0, .55);
+  font: 600 10px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .1em; text-transform: uppercase;
+  color: #cfeff4; white-space: nowrap; pointer-events: none; visibility: hidden;
+}
+.rv-seta-aliado:hover .rv-seta-aliado__dica, .rv-seta-aliado:focus-visible .rv-seta-aliado__dica { visibility: visible; }
+
+/* Quem vê quem: o cartão ao lado do token sob o mouse. */
+.rv-camada-visao, .rv-mapa .rv-token { transition: opacity .14s; }
+.rv-quem-ve { animation: rv-qv-entra .14s ease-out; }
+.rv-qv {
+  position: absolute; left: 0; top: 0; z-index: 3; box-sizing: border-box; width: max-content; min-width: 208px; max-width: 272px; padding: 0 0 6px; pointer-events: none;
+  background: #0c1f2b; box-shadow: 0 0 0 1px #1a3a4b, 0 14px 30px rgba(0, 0, 0, .5);
+  font-family: var(--font-corpo), "Exo 2", sans-serif; animation: rv-qv-entra .14s ease-out;
+}
+.rv-qv > b { display: block; padding: 11px 12px 10px; color: #eaf6ff; font: 700 12px/16px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .03em; }
+.rv-qv__linha { display: flex; align-items: center; gap: 9px; height: 28px; padding: 0 12px; color: #8fa8c0; font-size: 13px; line-height: 1; }
+.rv-qv__linha > i { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #33566b; color: #a9c2d6; font: 700 8.5px/1 var(--font-oxanium), "Oxanium", sans-serif; }
+.rv-qv__linha > span { flex: 1; min-width: 0; overflow: hidden; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.rv-qv__linha > em { flex: none; font-style: normal; white-space: nowrap; }
+.rv-qv__linha > svg { flex: none; color: #7f95b3; }
+.rv-qv__linha[data-ve] { color: #eaf6ff; }
+.rv-qv__linha[data-ve] > i { box-shadow: inset 0 0 0 1.5px #00d4ff; color: #eaf6ff; }
+.rv-qv__linha[data-ve] > svg { color: #00d4ff; }
+/* Última posição: a silhueta de quem saiu de vista. */
+.rv-ultima__marca { animation: rv-qv-entra .16s ease-out; }
+.rv-ultima__marca.is-saindo { opacity: 0; animation: rv-ultima-sai .18s ease-out; }
+.rv-ultima__retrato { filter: grayscale(1) brightness(.85); opacity: .55; }
+.rv-ultima__nome { opacity: 0; fill: #cfeff4; font: 700 9px var(--font-mono), monospace; letter-spacing: .12em; paint-order: stroke; stroke: rgba(0, 0, 0, .8); stroke-width: 2px; transition: opacity .14s ease; }
+.rv-ultima__nome.is-perto { opacity: 1; }
+@keyframes rv-ultima-sai { from { opacity: 1; } }
+@keyframes rv-qv-entra { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rv-quem-ve, .rv-qv, .rv-ultima__marca { animation: none; } }

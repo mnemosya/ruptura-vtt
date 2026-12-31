@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   characterDerivedFormulas,
   computeDerivedStats,
+  dadosDoSurto,
   limiteSobrecarga,
   previaRuptura,
   removerUltimoSurto,
@@ -12,6 +13,7 @@ import {
   useOverloadSurge,
   type Character,
 } from "../../src/lib/character";
+import { cobrarSurto, devolverSurto, lerSurto } from "../../src/lib/character/surtoCobranca";
 import { MARCAS_RUPTURA, TIPOS_TRACO, tracoPorDados } from "../../src/lib/rulesetV12/ruptura";
 
 const formula = (c: number, attr: string) => ({ op: "+" as const, args: [{ const: c }, { ref: "atributo" as const, id: attr }] });
@@ -41,10 +43,29 @@ const semSobrecarga = { ...base, sobrecarga_usada_dia: 0, ruptura_pendente: fals
 assert.equal(useOverloadSurge(semSobrecarga, "Surto de Proteção", nowIso, () => 0).surge, null);
 const comPelícula = { ...semSobrecarga, historico_ruptura: [{ marcaId: "pelicula_arcana" }] } as Character;
 const protecao = useOverloadSurge(comPelícula, "Surto de Proteção", nowIso, () => 0);
-assert.equal(protecao.surge?.pvTemporarios, 3);
-assert.equal(protecao.character.recursos_atuais?.pv_temporario, 3);
+assert.equal(protecao.surge?.pvTemporarios, 2);
+assert.equal(protecao.character.recursos_atuais?.pv_temporario, 2);
+assert.deepEqual(dadosDoSurto("Surto de Proteção", null), ["1d4", "2d4"]);
 const comReserva = { ...semSobrecarga, historico_ruptura: [{ marcaId: "reserva_excedente" }] } as Character;
 assert.equal(useOverloadSurge(comReserva, "Surto de Energia", nowIso, () => 0).character.recursos_atuais?.mana_temporaria, 7);
+// A Mana temporária deste Surto não acumula além de 5, nem tira a que veio de outro lugar.
+const comMana = (m: number) => ({ ...semSobrecarga, recursos_atuais: { ...semSobrecarga.recursos_atuais!, mana_temporaria: m } }) as Character;
+assert.deepEqual([0, 3, 5, 9].map((m) => useOverloadSurge(comMana(m), "Surto de Energia", nowIso, () => 0).character.recursos_atuais?.mana_temporaria), [5, 5, 5, 9]);
+
+// Válvula de Escape: 1 a menos no primeiro Surto da cena, e volta no descanso.
+const comValvula = { ...semSobrecarga, historico_ruptura: [{ marcaId: "valvula_de_escape" }] } as Character;
+const v1 = useOverloadSurge(comValvula, "Surto de Discrição", nowIso, undefined, null, null, 3), v2 = useOverloadSurge(v1.character, "Surto de Discrição", nowIso, undefined, null, null, 3);
+assert.deepEqual([v1.surge?.danoPsiquico, v2.surge?.danoPsiquico], [2, 3]);
+assert.equal(useOverloadSurge(resetOverloadForLongRest(v2.character), "Surto de Discrição", nowIso, undefined, null, null, 1).surge?.danoPsiquico, 0);
+
+// Cobrar um Surto e devolver: ponto, PE, Integridade e Válvula voltam; o que mudou depois fica.
+const derivadosBase = computeDerivedStats(base.atributos, null, 0, characterDerivedFormulas(base));
+const cobrar = (c: Character, psiquico: number, d4?: number[]) => { const r = cobrarSurto(c, { tipo: "Surto de Desequilíbrio", limite: 3, psiquico, d4, derivados: derivadosBase, regras: null, nowIso }); if ("erro" in r) throw new Error(r.erro); return r; };
+const cobrado = cobrar({ ...comValvula, sobrecarga_usada_dia: 3, ruptura_desde_descanso: true } as Character, 3, [2]);
+assert.deepEqual([cobrado.character.sobrecarga_usada_dia, cobrado.character.recursos_atuais?.pe, cobrado.character.recursos_atuais?.integridade, cobrado.surto.danoPsiquico], [4, 12, 12, 2]);
+const ferido = { ...cobrado.character, recursos_atuais: { ...cobrado.character.recursos_atuais!, pv: 5 } } as Character;
+const devolvido = devolverSurto(ferido, lerSurto(JSON.parse(JSON.stringify(cobrado.surto)))!);
+assert.deepEqual([devolvido.sobrecarga_usada_dia, devolvido.recursos_atuais?.pe, devolvido.recursos_atuais?.integridade, devolvido.recursos_atuais?.pv, devolvido.valvula_de_escape_usada], [3, 14, 14, 5, false]);
 
 // 1ª Ruptura: −1 Integridade, Mana + 1d4, limite 3 → 4 só depois do descanso longo.
 const p1 = previaRuptura(base);

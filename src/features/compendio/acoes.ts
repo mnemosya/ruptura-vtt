@@ -13,8 +13,10 @@
  * cliente público da Biblioteca: a RLS só entrega documentos publicados.
  */
 
+import { unstable_cache } from "next/cache";
 import { after } from "next/server";
 import { getContentAdminStatus } from "@/lib/auth/contentAdmin";
+import { esquecerCatalogosOficiais, TAG_OFICIAIS, VALIDADE_S } from "@/lib/console/catalogosGuardados";
 import { getContentClient } from "@/lib/content/client";
 import { sincronizarAgora, talvezSincronizar } from "@/lib/compendio/sincronizacaoAutomatica";
 import { blocosEmOrdem } from "@/lib/compendio/converter";
@@ -37,7 +39,7 @@ async function exigirLeitor(campaignId: string | null): Promise<{ ok: true } | {
   if (campaignId) return exigirAcessoPainel(campaignId);
   return { ok: true };
 }
-import { conteudoDoTrecho, rotuloCapitulo, textoPlanoDosBlocos, type LinhaCapitulo } from "./modelo";
+import { conteudoDoTrecho, rotuloCapitulo, textoPlanoDosBlocos, trechosBuscaDosBlocos, type LinhaCapitulo, type TrechoBuscaLivro } from "./modelo";
 
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
 
@@ -69,24 +71,33 @@ async function consultarPagina(pageId: string, versao?: "1.2") {
   return consultaBase().eq("slug", pageId).maybeSingle();
 }
 
-export async function listarCapitulosAction(campaignId: string | null, versao?: "1.2"): Promise<ResultadoPainel<LinhaCapitulo[]>> {
-  const v = await exigirLeitor(campaignId);
-  if (!v.ok) return { ok: false, erro: v.erro };
-  try {
-    const { data, error } = await consultaBase(await pacoteAtual(versao));
+/** A lista é leve, mas montá-la lê o livro inteiro do banco: fica guardada no servidor. */
+const linhasGuardadas = unstable_cache(
+  async (pacote: string): Promise<LinhaCapitulo[]> => {
+    const { data, error } = await consultaBase(pacote);
     if (error) throw new Error(error.message);
-    const linhas = (data ?? []).map(({ payload }) => {
+    return (data ?? []).map(({ payload }) => {
       const p = payload as CapituloCompendio;
       const arteSumario = p.versaoLivro === "1.5" && !p.paiPageId && (p.numero === 1 || p.numero === 31 || p.numero === 40)
         ? p.capa?.url ?? Array.from(blocosEmOrdem(p.blocos)).find(b => b.tipo === "imagem")?.url
         : undefined;
       return { arteSumario, pageId: p.notionPageId, numero: p.numero, titulo: p.titulo, secao: p.secao, ordem: p.ordem, verbetes: p.verbetes, editadoEm: p.notionEditadoEm, paiPageId: p.paiPageId ?? null, versaoLivro: p.versaoLivro, categoriaReferencia: p.categoriaReferencia, referencias: p.referencias, correspondencias: p.correspondencias };
-    });
+    }).sort((a, b) => a.ordem - b.ordem);
+  },
+  ["linhas-do-livro"],
+  { tags: [TAG_OFICIAIS], revalidate: VALIDADE_S },
+);
+
+export async function listarCapitulosAction(campaignId: string | null, versao?: "1.2"): Promise<ResultadoPainel<LinhaCapitulo[]>> {
+  const v = await exigirLeitor(campaignId);
+  if (!v.ok) return { ok: false, erro: v.erro };
+  try {
+    const linhas = await linhasGuardadas(await pacoteAtual(versao));
     // Usar o Compêndio é o que mantém o livro em dia: checa o Notion em segundo
     // plano, no máximo a cada 12 horas (Fase 3, sincronizacaoAutomatica.ts).
     // Só quem tem conta dispara a checagem; a leitura da tela de acesso, não.
     if (!versao && sincronizacaoCompendioPermitida() && (campaignId || (await getCurrentUser()))) after(() => talvezSincronizar());
-    return { ok: true, dados: linhas.sort((a, b) => a.ordem - b.ordem) };
+    return { ok: true, dados: linhas };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Não foi possível carregar o Compêndio.") };
   }
@@ -105,7 +116,7 @@ export async function abrirCapituloAction(campaignId: string | null, pageId: str
   }
 }
 
-export async function textosDoLivroAction(campaignId: string | null, versao?: "1.2"): Promise<ResultadoPainel<[string, string][]>> {
+export async function textosDoLivroAction(campaignId: string | null, versao?: "1.2"): Promise<ResultadoPainel<[string, TrechoBuscaLivro[]][]>> {
   const v = await exigirLeitor(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   try {
@@ -115,7 +126,7 @@ export async function textosDoLivroAction(campaignId: string | null, versao?: "1
       ok: true,
       dados: (data ?? []).map(({ payload }) => {
         const p = payload as CapituloCompendio;
-        return [p.notionPageId, textoPlanoDosBlocos([...p.abertura ?? [], ...p.blocos])];
+        return [p.notionPageId, trechosBuscaDosBlocos([...p.abertura ?? [], ...p.blocos])];
       }),
     };
   } catch (e) {
@@ -142,6 +153,7 @@ export async function sincronizarAgoraAction(): Promise<ResultadoPainel<ResumoSi
   try {
     const rel = await sincronizarAgora();
     if (!rel) return { ok: false, erro: "Sincronização indisponível: falta NOTION_TOKEN ou a chave de serviço no servidor." };
+    esquecerCatalogosOficiais();
     return {
       ok: true,
       dados: {

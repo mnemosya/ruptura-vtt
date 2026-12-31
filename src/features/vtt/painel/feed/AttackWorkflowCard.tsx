@@ -15,20 +15,20 @@
  *   · o botão primário de largura útil — a ação evidente do momento.
  *
  * A ação primária muda com o estado (`ROLAR ATAQUE` → `ROLAR DEFESA` →
- * `ROLAR DANO` → `APLICAR DANO` → `DANO APLICADO`). Só APLICAR DANO
- * está ligada a uma operação de escrita hoje; as etapas de rolagem
- * continuam saindo dos motores existentes (Console/HUD), e o card
- * mostra o estado real em vez de oferecer um botão que não faria nada.
+ * `ROLAR DANO` → faixa com o tipo de dano). No ataque contestado o dano entra
+ * sozinho depois de rolado; o card só para quando alguém ainda pode
+ * usar uma habilidade de classe sobre ele (`cartao.vez`).
  *
  * A aplicação de dano é server-side, autorizada, persistente e
  * IDEMPOTENTE (ver `acoes/combatePainel.ts` e a migration 0091): dois
  * cliques rápidos aplicam uma vez só.
  */
 
+import { damageDice } from "@/lib/character/attack";
 import { useEffect, useState } from "react";
-import { Loader2, ShieldHalf, Swords } from "lucide-react";
+import { Dices, Loader2, Swords } from "lucide-react";
 import { CartaoBase } from "../ui/CartaoBase";
-import { BotaoTecnico, Chip, Chips, FaixaResultado, Modulo, Modulos } from "../ui/primitivas";
+import { BotaoTecnico, Chip, Chips, FaixaResultado } from "../ui/primitivas";
 import { RollButton } from "@/features/vtt/dados3d/ResultadoRolagem";
 import type { AcentoCartao, CartaoAtaque, EstadoAtaque } from "./contratos";
 import { ClassEffects } from "./ClassEffects";
@@ -65,6 +65,14 @@ const EFEITO_FAIXA: Record<string, string> = {
   standard: "Acerto: tronco, braços ou pernas.",
   critical: "Crítico: qualquer região, com +1 dado de dano.",
 };
+
+/** Os tipos são gravados sem acento. */
+const TIPO_COM_ACENTO: Record<string, string> = {
+  acido: "Ácido", energetico: "Energético", fisico: "Físico", psiquico: "Psíquico", toxico: "Tóxico",
+  igneo: "Ígneo", gelido: "Gélido", eletrico: "Elétrico", criogenico: "Criogênico",
+};
+const nomeTipoDano = (tipo: string | null) =>
+  tipo ? TIPO_COM_ACENTO[tipo.toLowerCase()] ?? tipo.charAt(0).toUpperCase() + tipo.slice(1).replace(/_/g, " ") : null;
 
 /** Prévia do "Aplicar dano" (mesma conta do servidor). */
 export interface PreviaDanoCartao {
@@ -106,7 +114,6 @@ export function AttackWorkflowCard({
   aplicando,
   erro,
   onAplicarDano,
-  onFocarAlvo,
   onPreverDano,
   podeDefender = false,
   podeInformarDefesa = false,
@@ -114,6 +121,9 @@ export function AttackWorkflowCard({
   onDefender,
   onEscolherRegiao,
   habilidade,
+  decisao,
+  onDesfazerDano,
+  ehNarrador = false,
 }: {
   cartao: CartaoAtaque;
   hora: string;
@@ -125,8 +135,6 @@ export function AttackWorkflowCard({
   aplicando: boolean;
   erro: string | null;
   onAplicarDano: () => void;
-  /** Centraliza a câmera no token alvo — a única ação do painel autorizada a mexer na cena, e explicitamente rotulada. */
-  onFocarAlvo?: (tokenId: string) => void;
   /** Ataque contestado: quem controla o alvo (ou o narrador) rola a defesa aqui. */
   podeDefender?: boolean;
   /** Só o narrador: informar o total da defesa em vez de rolar. */
@@ -139,12 +147,17 @@ export function AttackWorkflowCard({
   /** Narrador: o que "Aplicar dano" vai fazer, antes de aplicar. */
   onPreverDano?: () => Promise<PreviaDanoCartao | null>;
   habilidade?: React.ReactNode;
+  /** Botões de quem pode usar uma habilidade de classe neste ataque. */
+  decisao?: React.ReactNode;
+  /** Narrador: devolver o dano, ou aplicá-lo de novo. */
+  onDesfazerDano?: () => void;
+  ehNarrador?: boolean;
 }) {
   const [totalDefesa, setTotalDefesa] = useState("");
   const [regiao, setRegiao] = useState<string | null>(null);
   const [defesa, setDefesa] = useState<IdDefesa | null>(null);
   const [previa, setPrevia] = useState<PreviaDanoCartao | null>(null);
-  const aguardandoAplicacao = cartao.estado === "aguardando_aplicacao" && podeAplicar && cartao.dano != null;
+  const aguardandoAplicacao = cartao.estado === "aguardando_aplicacao" && podeAplicar && cartao.dano != null && (!cartao.danoDireto || !!cartao.vez);
   useEffect(() => {
     if (!aguardandoAplicacao || !onPreverDano) { setPrevia(null); return; }
     let vivo = true;
@@ -154,12 +167,23 @@ export function AttackWorkflowCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aguardandoAplicacao, cartao.id]);
   const critico = cartao.faixaMargem === "critical";
-  const formulaDano = cartao.danoFormula ? `${cartao.danoFormula}${critico ? ` +1d${/d(\d+)/.exec(cartao.danoFormula)?.[1] ?? ""}` : ""}` : null;
-  const acento: AcentoCartao = cartao.magica ? "mana" : cartao.acertou === false ? "perigo" : cartao.estado === "resolvido" ? "ok" : "am";
+  const formulaDano = cartao.danoFormula ? `${cartao.danoFormula}${critico ? ` +1d${damageDice(cartao.danoFormula, true)?.lados ?? ""}` : ""}` : null;
+  const acento: AcentoCartao = cartao.magica ? "mana" : cartao.acertou === false ? "perigo" : cartao.desfeito || cartao.encerrado ? "neutro" : cartao.estado === "resolvido" ? "ok" : "am";
   const resolvido = cartao.estado === "resolvido";
   const errou = cartao.acertou === false;
 
-  const temDetalhe = cartao.modulosAtaque.length > 0 || cartao.modulosDefesa.length > 0 || cartao.mitigacao != null;
+  const conta = cartao.desfeito ? undefined : cartao.contaDoDano, veArmadura = ehNarrador || !conta?.doPn;
+  /** Do PN, o jogador só sabe o que foi rolado: o mesmo número que ele vê no mapa. */
+  const dano = conta && !veArmadura ? conta.rolado : cartao.dano;
+  const temDetalhe = cartao.modulosAtaque.length > 0 || cartao.modulosDefesa.length > 0 || cartao.mitigacao != null || !!conta;
+
+  /* O número grande é o teste. O dano fica na faixa; antes dela, entra no resumo. */
+  const resumo = [
+    ...(cartao.totalDefesa != null || cartao.cdDoAtaque != null
+      ? [cartao.totalDefesa != null ? `contra defesa ${cartao.totalDefesa}` : `contra CD ${cartao.cdDoAtaque}`, cartao.margem != null && `margem ${cartao.margem >= 0 ? "+" : "−"}${Math.abs(cartao.margem)}`]
+      : [cartao.tags[0], cartao.dano == null && cartao.danoFormula, cartao.disparos > 1 && `rajada de ${cartao.disparos}`]),
+    !resolvido && cartao.dano != null && `${cartao.dano} de dano`,
+  ].filter(Boolean).join(" · ");
 
   return (
     <CartaoBase
@@ -174,8 +198,8 @@ export function AttackWorkflowCard({
       visibilidade={visibilidade}
       estado={
         <>
-          <Chip acento={ACENTO_ESTADO[cartao.estado]} testId="painel-feed-ataque-estado">
-            {ROTULO_ESTADO[cartao.estado]}
+          <Chip acento={cartao.encerrado ? "neutro" : ACENTO_ESTADO[cartao.estado]} testId="painel-feed-ataque-estado">
+            {cartao.encerrado ? "Encerrado" : ROTULO_ESTADO[cartao.estado]}
           </Chip>
           {cartao.custos.map((c, i) => (
             <Chip key={i} acento={c.acento ?? "neutro"}>
@@ -186,41 +210,36 @@ export function AttackWorkflowCard({
       }
       expandido={expandido}
       onAlternarExpandido={temDetalhe ? onAlternar : undefined}
-      rotuloDetalhes="Dados"
+      botaoProprio
       detalhes={
         temDetalhe ? (
-          <>
-            {cartao.modulosAtaque.length > 0 && (
-              <Modulos colunas={cartao.modulosAtaque.length >= 3 ? 3 : 2}>
-                {cartao.modulosAtaque.map((m, i) => (
-                  <Modulo key={`a${i}`} rotulo={m.rotulo} valor={m.valor} acento="cy" />
-                ))}
-              </Modulos>
+          <dl className="pn-ataque-conta">
+            {([["Ataque", cartao.modulosAtaque, cartao.totalAtaque], ["Defesa", cartao.modulosDefesa, cartao.totalDefesa]] as const).map(([lado, modulos, total]) => modulos.length > 0 && (
+              <div key={lado}>
+                <dt>{lado}</dt>
+                <dd className="pn-ataque-conta-partes">
+                  {modulos.map((m, i) => (
+                    <span key={i}>{m.rotulo === "dado" ? <Dices role="img" aria-label="Dado" /> : m.rotulo} <b>{m.valor}</b></span>
+                  ))}
+                </dd>
+                <dd className="pn-ataque-conta-total">{total != null && `= ${total}`}</dd>
+              </div>
+            ))}
+            {conta && (
+              <div data-testid="painel-feed-conta-do-dano">
+                <dt>Dano</dt>
+                <dd className="pn-ataque-conta-partes">
+                  {conta.partes.length ? conta.partes.map((x) => <span key={x.tipo}>{x.tipo} <b>{x.valor}</b></span>) : <span>rolado <b>{conta.rolado}</b></span>}
+                  {conta.metade && <span>Dispersão <b>metade</b></span>}
+                  {veArmadura && conta.mitigado > 0 && <span>mitigação <b>−{conta.mitigado}</b></span>}
+                </dd>
+                <dd className="pn-ataque-conta-total">= {dano}</dd>
+              </div>
             )}
-            {cartao.modulosDefesa.length > 0 && (
-              <Modulos colunas={cartao.modulosDefesa.length >= 3 ? 3 : 2}>
-                {cartao.modulosDefesa.map((m, i) => (
-                  <Modulo key={`d${i}`} rotulo={m.rotulo} valor={m.valor} acento="neutro" icone={i === 0 ? <ShieldHalf /> : undefined} />
-                ))}
-              </Modulos>
+            {cartao.mitigacao != null && (
+              <div><dt>Mitigação</dt><dd className="pn-ataque-conta-total">{cartao.mitigacao}</dd></div>
             )}
-            {(cartao.mitigacao != null || cartao.regiao) && (
-              <dl className="pn-dl">
-                {cartao.regiao && (
-                  <div className="pn-dl-linha">
-                    <dt>Região</dt>
-                    <dd>{cartao.regiao}</dd>
-                  </div>
-                )}
-                {cartao.mitigacao != null && (
-                  <div className="pn-dl-linha">
-                    <dt>Mitigação</dt>
-                    <dd>{cartao.mitigacao}</dd>
-                  </div>
-                )}
-              </dl>
-            )}
-          </>
+          </dl>
         ) : undefined
       }
       acoes={
@@ -231,15 +250,23 @@ export function AttackWorkflowCard({
             </p>
           )}
           {resolvido ? (
-            <FaixaResultado
-              rotulo="Dano aplicado"
-              valor={cartao.pvAntes != null && cartao.pvDepois != null
-                ? `${cartao.pvAntes} → ${cartao.pvDepois}`
-                : cartao.dano != null ? `${cartao.dano} de dano` : undefined}
-              acento="ok"
-              icone={<Swords />}
-              testId="painel-feed-ataque-resolvido"
-            />
+            <div className="pn-ataque-passo">
+              <FaixaResultado
+                rotulo={cartao.desfeito ? "Dano desfeito" : nomeTipoDano(cartao.danoTipo) ?? (cartao.contestado && !cartao.alvoCharacterId ? "Dano rolado" : "Dano aplicado")}
+                valor={!cartao.desfeito && cartao.pvAntes != null && cartao.pvDepois != null
+                  ? <><span className="pn-faixa-antes">PV {cartao.pvAntes} →</span> {cartao.pvDepois}</>
+                  : dano != null ? `${dano} de dano` : undefined}
+                acento={cartao.desfeito ? "neutro" : "ok"}
+                icone={<Swords />}
+                testId="painel-feed-ataque-resolvido"
+              />
+              {!cartao.desfeito && decisao}
+              {onDesfazerDano && cartao.podeDesfazer && (
+                <BotaoTecnico onClick={onDesfazerDano} ocupado={aplicando} testId="painel-feed-desfazer-dano">
+                  {cartao.desfeito ? "Aplicar de novo" : "Desfazer dano"}
+                </BotaoTecnico>
+              )}
+            </div>
           ) : errou ? null : cartao.estado === "aguardando_defesa" && (podeDefender || podeInformarDefesa) ? (
             <div className="pn-ataque-passo" data-testid="painel-feed-defesa">
               {podeDefender && (
@@ -301,6 +328,20 @@ export function AttackWorkflowCard({
               <RollButton label={aplicando ? "Rolando…" : regiao ? `Rolar dano${formulaDano ? ` · ${formulaDano}` : ""}` : "Escolha a região"}
                 disabled={!regiao || aplicando} onRoll={(forca) => regiao && onEscolherRegiao?.(regiao, forca)} />
             </div>
+          ) : cartao.estado === "aguardando_aplicacao" && cartao.danoDireto ? (
+            /* O dano entra sozinho; só espera quem ainda pode usar uma habilidade. */
+            decisao ?? (
+              <div className="pn-ataque-passo" data-testid="painel-feed-espera">
+                <p className="pn-ataque-decisao-texto">
+                  {cartao.vez ? `${cartao.vez.nome} pode ${cartao.vez.papel === "alvo" ? "reduzir" : "mudar"} o dano` : "Aguardando aplicação"}
+                </p>
+                {podeAplicar && (
+                  <BotaoTecnico primario acento="cy" onClick={onAplicarDano} ocupado={aplicando} testId="painel-feed-aplicar-dano">
+                    {aplicando ? "Aplicando…" : `Aplicar ${previa?.danoFinal ?? cartao.dano} de dano`}
+                  </BotaoTecnico>
+                )}
+              </div>
+            )
           ) : aguardandoAplicacao ? (
             /* Narrador: a conta inteira antes de confirmar. */
             <div className="pn-ataque-passo" data-testid="painel-feed-previa-dano">
@@ -361,14 +402,18 @@ export function AttackWorkflowCard({
 
       <div className="pn-chat-ataque-etapas" aria-hidden="true">{["declarado", "aguardando_defesa", "aguardando_dano", "resolvido"].map((etapa, i) => <span key={etapa} data-ativo={i <= (cartao.estado === "resolvido" ? 3 : cartao.estado === "aguardando_dano" || cartao.estado === "aguardando_aplicacao" ? 2 : cartao.estado === "aguardando_defesa" ? 1 : 0) ? "true" : undefined} />)}</div>
       <div className="pn-chat-ataque-resultado">
-        <strong data-testid="painel-feed-ataque-total">{cartao.dano ?? cartao.totalAtaque ?? "—"}</strong>
-        <span><b>{cartao.estado === "aguardando_defesa" ? "Aguardando defesa" : errou ? "Errou" : cartao.acertou ? `Acerto${cartao.regiao ? ` · ${ROTULO_REGIAO[cartao.regiao] ?? cartao.regiao}` : ""}` : ROTULO_ESTADO[cartao.estado]}</b>
-          <small>{cartao.totalAtaque != null && cartao.totalDefesa != null ? `ataque ${cartao.totalAtaque} × defesa ${cartao.totalDefesa}${cartao.margem != null ? ` · margem +${cartao.margem}` : ""}` : [cartao.tags[0], cartao.danoFormula].filter(Boolean).join(" · ")}</small>
+        {cartao.totalAtaque != null && <strong data-testid="painel-feed-ataque-total">{cartao.totalAtaque}</strong>}
+        <span><b>{cartao.encerrado ? "Encerrado" : cartao.estado === "aguardando_defesa" ? "Aguardando defesa" : errou ? "Errou" : cartao.acertou ? `Acerto${cartao.regiao ? ` · ${ROTULO_REGIAO[cartao.regiao] ?? cartao.regiao}` : ""}` : ROTULO_ESTADO[cartao.estado]}</b>
+          <small>{resumo}</small>
         </span>
+        {temDetalhe && (
+          <button type="button" className="pn-cartao-expandir pn-chat-ataque-abrir" onClick={onAlternar} aria-expanded={expandido}
+            aria-label={expandido ? "Recolher dados" : "Dados"} data-testid="painel-cartao-expandir">
+            {expandido ? "[ − ]" : "[ + ]"}
+          </button>
+        )}
       </div>
       {cartao.dano != null && <span className="pn-chat-ataque-dano" data-testid="painel-feed-ataque-dano">{cartao.dano}</span>}
-      {cartao.pvAntes != null && cartao.pvDepois != null && <div className="pn-chat-variacao" data-testid="painel-feed-ataque-alvo"><span className="pn-chat-variacao-rotulo">PV {cartao.alvo}</span><span className="pn-chat-variacao-valor"><span>{cartao.pvAntes} →</span> {cartao.pvDepois} <em data-acento="perigo">{cartao.pvDepois - cartao.pvAntes}</em></span></div>}
-      {cartao.alvoTokenId && onFocarAlvo && <button type="button" className="pn-chat-focar" onClick={() => onFocarAlvo(cartao.alvoTokenId!)} data-testid="painel-feed-focar-alvo">Centralizar no alvo</button>}
       <ClassEffects efeitos={cartao.efeitosClasse} />
       {habilidade}
     </CartaoBase>

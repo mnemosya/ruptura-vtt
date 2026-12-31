@@ -388,71 +388,12 @@ async function main() {
         );
       }
 
-      // --- 4. /ficha direta: página cheia + header genuinamente clicável ---
+      // --- 4. /ficha direta: a ficha é a página, sem a barra ---
       await page.goto(`${BASE_URL}/ficha?campaignId=${campaignId}&characterId=${alvoTestId}`, { waitUntil: "domcontentloaded" });
-      await page.locator(".rc-fichaheader").waitFor({ state: "visible", timeout: 20000 });
+      await page.locator(".rc-window-wrap[data-pagina]").waitFor({ state: "visible", timeout: 20000 });
       {
-        const semCasca = (await page.locator(".ra2-shell").count()) === 0;
-        const box = await page.locator(".rc-fichaheader").boundingBox();
-        const top = box?.y ?? -1;
-        registrar(
-          "4a (/ficha direta é página cheia, .rc-fichaheader no topo)",
-          semCasca && top >= -1 && top <= 2,
-          `.ra2-shell ausente=${semCasca}, boundingBox.y=${top}`,
-        );
-      }
-      {
-        // Clique de verdade, timeout curto — a versão quebrada travava
-        // aqui com "waiting for element to be visible, enabled and
-        // stable" porque .rc-backdrop capturava o clique.
-        let clicouComSucesso = false;
-        let destino = "";
-        try {
-          await page.locator('[data-testid="ficha-voltar-personagens"]').click({ timeout: 5000 });
-          // O destino deixou de ser `/personagens`: o link aponta pra
-          // `/mesas/${campaignId}` (ver `FichaHeader.tsx`), embora o
-          // texto continue dizendo "← Personagens". Esse desencontro
-          // entre rótulo e destino está registrado no backlog como
-          // FICHA-02 — é decisão de produto qual dos dois está certo, e
-          // um check não deve escolher por ela.
-          //
-          // O que ESTE critério existe pra guardar é outra coisa, e
-          // continua valendo inteira: o clique não pode ser engolido
-          // pelo `.rc-backdrop`. Então a afirmação é "saiu da ficha",
-          // não "chegou num endereço específico".
-          await page.waitForURL((u) => !u.pathname.startsWith("/ficha"), { timeout: 20000 });
-          clicouComSucesso = true;
-          destino = new URL(page.url()).pathname;
-        } catch {
-          clicouComSucesso = false;
-        }
-        registrar(
-          "4b (link '← Personagens' na rota direta é genuinamente clicável — o clique não é engolido pelo backdrop)",
-          clicouComSucesso,
-          `clique real completou e saiu da ficha=${clicouComSucesso}${destino ? `, foi para ${destino}` : ""}`,
-        );
-      }
-
-      // --- 4c. Voltar do navegador na rota direta, depois de uma troca
-      // — precisa levar pra onde o usuário estava ANTES de abrir a
-      // ficha (Personagens, entrada de navegação real), não pra uma
-      // versão anterior da própria ficha. ---
-      await page.goto(`${BASE_URL}/mesas/personagens`, { waitUntil: "domcontentloaded" });
-      await page.locator('[data-testid="personagens-busca"]').waitFor({ state: "visible", timeout: 20000 });
-      await page.goto(`${BASE_URL}/ficha?campaignId=${campaignId}&characterId=${alvoTestId}`, { waitUntil: "domcontentloaded" });
-      await page.locator(".rc-fichaheader").waitFor({ state: "visible", timeout: 20000 });
-      await page.locator('[data-testid="ficha-seletor-personagem"]').selectOption(outroId);
-      await page.waitForURL(new RegExp(`characterId=${outroId}`), { timeout: 20000 });
-      await page.goBack({ waitUntil: "domcontentloaded", timeout: 10000 });
-      await page.waitForURL(/\/personagens$/, { timeout: 10000 }).catch(() => undefined);
-      {
-        const url = page.url();
-        const voltouParaPersonagens = url.endsWith("/personagens");
-        registrar(
-          "4c (Voltar do navegador, após trocar de personagem na rota direta, leva pra Personagens — não pra uma ficha anterior)",
-          voltouParaPersonagens,
-          `url final="${url}" (esperado terminar em /personagens — router.push na troca levaria de volta ao personagem-alvo)`,
-        );
+        const barras = await page.locator(".rc-fichaheader").count();
+        registrar("4 (/ficha direta não tem a barra do topo)", barras === 0, `barras=${barras}`);
       }
 
       registrar("5 (console limpo durante toda a verificação)", erros.length === 0, erros.length ? JSON.stringify(erros.slice(0, 3)) : "nenhum");

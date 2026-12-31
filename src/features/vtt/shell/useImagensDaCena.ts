@@ -61,10 +61,14 @@ import {
   imagensCenaDeJson,
   larguraInicialM,
 } from "@/lib/vtt/imagemCena";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
+import type { ImagensIniciais } from "../acoes/cargaCena";
 import type { PontoAxial } from "../dominio/escalaMapa";
 
 /** As URLs valem 5 min no servidor; renovar aos 4 evita a borda. */
 const INTERVALO_RENOVACAO_MS = 4 * 60 * 1000;
+/** Até aqui as URLs que vieram com a cena dispensam a primeira assinatura. */
+const VALIDADE_INICIAL_MS = 30 * 1000;
 
 export interface ImagemPendente {
   preparada: ImagemPreparada;
@@ -86,8 +90,10 @@ export function useImagensDaCena(params: {
    * que ainda está válido.
    */
   idsExtras?: readonly string[];
+  /** Lista e URLs que vieram junto com a cena — ver `acoes/cargaCena.ts`. */
+  inicial: ImagensIniciais | null;
 }) {
-  const { campaignId, sceneId, ehNarrador, larguraCena, alturaCena, idsExtras } = params;
+  const { campaignId, sceneId, ehNarrador, larguraCena, alturaCena, idsExtras, inicial } = params;
 
   const [imagens, setImagens] = useState<ImagemCena[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -95,6 +101,18 @@ export function useImagensDaCena(params: {
   const [pendente, setPendente] = useState<ImagemPendente | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  // Durante o render, para o mapa já nascer com as imagens.
+  const [semeado, setSemeado] = useState<ImagensIniciais | null>(null);
+  const [semeadoEm, setSemeadoEm] = useState(0);
+  if (inicial && inicial !== semeado) {
+    setSemeado(inicial);
+    setSemeadoEm(Date.now());
+    setImagens(inicial.imagens);
+    setUrls(inicial.urls);
+  }
+  const urlsRef = useRef(urls);
+  urlsRef.current = urls;
 
   // Espelho para os callbacks lerem a lista corrente sem virar
   // dependência de cada `useCallback` (e sem recriar handlers a cada
@@ -105,9 +123,9 @@ export function useImagensDaCena(params: {
   // ── Leitura ────────────────────────────────────────────────────────
   /** Devolve a lista lida — quem chama às vezes precisa achar nela a
       imagem que acabou de criar (ver `colocarDaBiblioteca`). */
-  const recarregar = useCallback(async (): Promise<ImagemCena[] | null> => {
+  const recarregar = useCallback(async (primeira = false): Promise<ImagemCena[] | null> => {
     if (!sceneId) { setImagens([]); return null; }
-    const r = await lerImagensCenaAction(campaignId, sceneId);
+    const r = await (primeira ? lerDaMesa(campaignId, "imagensDaCena", sceneId) : lerImagensCenaAction(campaignId, sceneId));
     if (!r.ok || r.dados === undefined) return null;
     const lista = imagensCenaDeJson(r.dados);
     // Uma releitura tardia de OUTRA cena nunca pode sobrescrever a
@@ -121,7 +139,7 @@ export function useImagensDaCena(params: {
 
   useEffect(() => {
     setSelecionadaId(null);
-    void recarregar();
+    void recarregar(true).catch(() => {});
   }, [recarregar]);
 
   // ── Assinatura das URLs ────────────────────────────────────────────
@@ -138,8 +156,8 @@ export function useImagensDaCena(params: {
     let vivo = true;
 
     async function assinar() {
-      const r = await assinarImagensAction(campaignId, idsNecessarios);
-      if (!vivo || !r.ok || !r.dados) return;
+      const r = await lerDaMesa(campaignId, "imagens", idsNecessarios).catch(() => null);
+      if (!vivo || !r?.ok || !r.dados) return;
       // Substitui, não mescla: um id que deixou de ser assinável
       // (camada escondida, colocação removida) precisa SUMIR do cache,
       // senão a imagem continuaria desenhada com a URL antiga até ela
@@ -147,12 +165,17 @@ export function useImagensDaCena(params: {
       setUrls(r.dados);
     }
 
-    void assinar();
+    // Assinar de novo trocaria o endereço e o navegador baixaria o mapa duas vezes.
+    const jaVieram = semeado !== null && Date.now() - semeadoEm < VALIDADE_INICIAL_MS
+      && idsNecessarios.length === semeado.idsPedidos.length
+      && idsNecessarios.every((id) => semeado.idsPedidos.includes(id))
+      && Object.entries(semeado.urls).every(([id, url]) => urlsRef.current[id] === url);
+    if (!jaVieram) void assinar();
     const timer = setInterval(() => { void assinar(); }, INTERVALO_RENOVACAO_MS);
     return () => { vivo = false; clearInterval(timer); };
     // `chaveIds` é a dependência real; `idsNecessarios` acompanha.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [campaignId, chaveIds]);
+  }, [campaignId, chaveIds, semeado, semeadoEm]);
 
   // ── Preparo em memória (colar, soltar, escolher) ───────────────────
   const cancelarPendente = useCallback(() => {

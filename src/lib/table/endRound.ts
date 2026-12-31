@@ -24,6 +24,7 @@ import {
   normalizeConditionContent,
   normalizeConditionSlug,
   resetRoundReactionState,
+  passarRodadaDoColapso,
   resolveCollapseEndRound,
   resolveEndRoundConditionsForCharacter,
   applyRoundScopedPaReductions,
@@ -141,23 +142,17 @@ export async function resolveCampaignEndRoundForCharacters(params: {
       const reactionsBefore = Math.max(0, derived.reacoes_por_rodada - (character.estado_jogo?.reacoes_usadas ?? 0));
       const conditionsBefore = getActiveConditionIds(character);
 
-      // A0. Colapso (checkpoint v0.51): teste/avanço/desfecho de fim de
-      // rodada ANTES das condições — um colapso INICIADO pelo dano de
-      // condição desta mesma rodada só é testado na próxima (a regra
-      // canônica testa no "fim de rodada", i.e. rodadas subsequentes ao
-      // início). `regras?.colapso` é a fonte única do teste/limiar.
+      // A0. O teste de Colapso vem antes das condições: quem cair pelo dano
+      // delas só testa no fim da próxima rodada.
       const collapseResult = resolveCollapseEndRound({
         character,
-        rules: regras?.colapso,
         round,
         scene,
         nowIso,
         rng: params.rng,
       });
 
-      // A. Resolve efeitos da rodada/cena ATUAIS da campanha. `collapseRules`
-      // (checkpoint v0.52) permite ao dano de condição desta rodada avançar
-      // o Colapso se o personagem já estava colapsado (dano adicional).
+      // A. Resolve efeitos da rodada/cena ATUAIS da campanha.
       const resolved = resolveEndRoundConditionsForCharacter({
         character: collapseResult.character,
         conditions,
@@ -165,13 +160,12 @@ export async function resolveCampaignEndRoundForCharacters(params: {
         scene,
         nowIso,
         rng: params.rng,
-        collapseRules: regras?.colapso,
       });
 
       // B/C. Renova PA e Reações; zera penalidade de defesa sem Reação.
       // Um PA conservado pela Reserva Tática entra como crédito no saldo
       // da rodada nova. Todos os fluxos existentes cobram PA desse saldo.
-      let nextCharacter: Character = resetRoundPaWithClass(resolved.character);
+      let nextCharacter: Character = resetRoundPaWithClass(passarRodadaDoColapso(resolved.character));
       nextCharacter = resetRoundReactionState(nextCharacter);
 
       // D. Redução de PA por condição, já na rodada nova.
@@ -216,9 +210,9 @@ export async function resolveCampaignEndRoundForCharacters(params: {
       });
       processedCharacterNames.push(character.nome);
       // Colapso que efetivamente rolou um teste (ou chegou a desfecho)
-      // sempre exige atenção do narrador; "no_collapse"/"no_rule" não.
+      // sempre exige atenção do narrador; "no_collapse" não.
       const collapseNeedsAttention =
-        collapseResult.outcome !== "no_collapse" && collapseResult.outcome !== "no_rule" && collapseResult.outcome !== "stabilized";
+        collapseResult.outcome !== "no_collapse" && collapseResult.outcome !== "stabilized";
       if (
         resolved.damageEvents.length > 0 ||
         resolved.pendingChecks.length > 0 ||

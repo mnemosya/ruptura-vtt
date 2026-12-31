@@ -140,9 +140,9 @@ export function ColocarImagem({
       {erro && <p className="rv-colocar-imagem__erro" role="alert">{erro}</p>}
 
       <div className="rv-colocar-imagem__acoes">
-        <button type="button" className="rv-btn" onClick={onCancelar} disabled={ocupado}>Cancelar</button>
+        <button type="button" className="botao botao--neutro botao--outline botao--m" onClick={onCancelar} disabled={ocupado}>Cancelar</button>
         <button
-          type="button" className="rv-btn rv-btn--pri"
+          type="button" className="botao botao--tonal botao--m"
           onClick={() => onConfirmar(papel)}
           disabled={ocupado || (papel === "fundo" && jaTemFundo)}
         >

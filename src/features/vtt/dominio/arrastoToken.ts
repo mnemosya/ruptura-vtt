@@ -32,10 +32,11 @@
  * que `MapaHex.tsx` usa nos handlers de `pointermove`/`keydown`.
  */
 
-import { type Hex, hexIguais, hexKey, hexLinha } from "@/lib/vtt/hex";
-import { type MapaTerreno, custoDePassoPegada, type Rota } from "./movimento";
+import type { BarreirasHex } from "./paredes";
+import { type Hex, hexDistancia, hexIguais, hexKey, hexLinha } from "@/lib/vtt/hex";
+import { type MapaTerreno, custoDePasso, type Rota } from "./movimento";
 import { type Pegada, pegadaPadrao, projetarPegada } from "./pegada";
-import { bloqueiosNaRota } from "./pathfindingHex";
+import { bloqueiosNaRota, passoCruzaParede } from "./pathfindingHex";
 
 const PEGADA_UMA_CELULA: Pegada = pegadaPadrao("medio");
 
@@ -43,8 +44,6 @@ export interface EstadoArrasto {
   tokenId: string;
   /** Posição inicial do token — nunca muda durante o arraste, é sempre `rota[0]`. */
   origem: Hex;
-  /** Marcos fixados EXPLICITAMENTE com a tecla Q — metadado visual, sempre um SUBCONJUNTO de `rota`. Não influencia o traçado. */
-  waypoints: Hex[];
   /**
    * A trilha percorrida, célula a célula, sempre adjacente e sempre
    * LEGAL (a pegada inteira cabe em cada posição). Começa na origem.
@@ -63,6 +62,8 @@ export interface EstadoArrasto {
    * aviso via `celulasBloqueadas`, nunca impedimento.
    */
   destinoAlcancavel: boolean;
+  /** O cursor está do outro lado de uma parede: a trilha parou nela. */
+  barrado: boolean;
   /**
    * Terreno bloqueado de fato atravessado pela trilha atual —
    * recomputado a cada movimento sobre a rota inteira, nunca acumulado
@@ -85,6 +86,12 @@ export interface EstadoArrasto {
 /** O que a trilha precisa pra validar cada célula que o cursor atravessa. */
 export interface ContextoArrasto {
   terreno: MapaTerreno;
+  /** Passagens fechadas por paredes: a trilha para nelas. */
+  barreiras?: BarreirasHex;
+  /** O narrador passando de propósito: a parede vira só aviso. */
+  atravessaParede?: boolean;
+  /** O centro desta célula está em cima de uma parede. Quem já estava ali pode sair. */
+  sobreParede?: (h: Hex) => boolean;
   /** Já a UNIÃO de todas as células de todas as pegadas de OUTROS tokens — nunca só âncoras alheias. */
   ocupados: ReadonlySet<string>;
   largura: number;
@@ -140,10 +147,20 @@ function posicaoDoGrupoValida(ancora: Hex, pegada: Pegada, ctx: ContextoArrasto)
   return { valido: !celulas.some((c) => ctx.ocupados.has(hexKey(c))), celulas };
 }
 
+/** O passo atravessa parede, pelo líder ou por alguém do grupo? */
+function passoBarrado(origem: Hex, de: Hex, para: Hex, pegada: Pegada, ctx: ContextoArrasto): boolean {
+  if (ctx.atravessaParede || !ctx.barreiras?.size) return false;
+  return [{ deslocamento: { q: 0, r: 0 }, pegada }, ...(ctx.grupo ?? [])].some((m) => {
+    const a = somar(de, m.deslocamento);
+    if (!passoCruzaParede(a, somar(para, m.deslocamento), m.pegada, ctx.barreiras).length) return false;
+    return !(hexIguais(de, origem) && ctx.sobreParede && projetarPegada(a, m.pegada).some(ctx.sobreParede));
+  });
+}
+
 export function iniciarArrastoToken(tokenId: string, origem: Hex): EstadoArrasto {
   return {
-    tokenId, origem, waypoints: [],
-    rota: [origem], destinoAtual: origem, destinoAlcancavel: true,
+    tokenId, origem,
+    rota: [origem], destinoAtual: origem, destinoAlcancavel: true, barrado: false,
     celulasBloqueadas: [], passosBloqueados: [false],
   };
 }
@@ -170,9 +187,13 @@ export function iniciarArrastoToken(tokenId: string, origem: Hex): EstadoArrasto
  *    Parar não: com a ponta sobre outro token, `destinoAlcancavel` vira
  *    `false`, e soltar recua (`recuarAtePosicaoLivre`). Nem a borda da
  *    cena nem terreno bloqueado contam aqui.
+ * 3. DO OUTRO LADO DE UMA PAREDE — a trilha para ali (`barrado`) e
+ *    recomeça quando houver passagem da ponta até o cursor. Ela não
+ *    procura a volta sozinha: isso contaria ao jogador onde fica a porta.
  */
 export function moverDestino(a: EstadoArrasto, hex: Hex, ctx: ContextoArrasto): EstadoArrasto {
-  if (hexIguais(a.destinoAtual, hex)) return a;
+  // Barrado tenta de novo mesmo parado: a porta pode ter aberto.
+  if (hexIguais(a.destinoAtual, hex) && !a.barrado) return a;
 
   const pegada = ctx.pegada ?? PEGADA_UMA_CELULA;
   const ponta = a.rota[a.rota.length - 1];
@@ -181,6 +202,7 @@ export function moverDestino(a: EstadoArrasto, hex: Hex, ctx: ContextoArrasto): 
 
   let rota = a.rota;
   let cortou = false;
+  let barrado = false;
 
   for (const c of atravessadas) {
     const idx = rota.findIndex((r) => hexIguais(r, c));
@@ -190,27 +212,60 @@ export function moverDestino(a: EstadoArrasto, hex: Hex, ctx: ContextoArrasto): 
       if (idx + 1 !== rota.length) { rota = rota.slice(0, idx + 1); cortou = true; }
       continue;
     }
+    if (passoBarrado(a.origem, rota[rota.length - 1], c, pegada, ctx)) { barrado = true; break; }
     // Caso 2 — entra.
     if (rota === a.rota) rota = [...a.rota];
     rota.push(c);
   }
+
+  // Sem quina: na divisa de duas fileiras o cursor alterna entre elas e
+  // a trilha vira serrote, contando até o dobro de metros por um gesto
+  // reto. Só remove; um contorno feito de propósito continua inteiro.
+  const simples = semQuina(rota, (de, para) => passoBarrado(a.origem, de, para, pegada, ctx));
+  if (simples.length !== rota.length) rota = simples;
 
   // A PONTA precisa estar livre para o token parar. A origem sempre está.
   const alcancavel = rota.length === 1 || posicaoDoGrupoValida(rota[rota.length - 1], pegada, ctx).valido;
 
   const mudou = rota !== a.rota || cortou;
   if (!mudou && alcancavel === a.destinoAlcancavel) {
+    if (barrado === a.barrado && hexIguais(a.destinoAtual, hex)) return a;
     // Nada na trilha mudou — só a célula sob o cursor. Ainda precisa
     // registrar `destinoAtual` (o rótulo de aviso o acompanha), mas
     // evita recomputar bloqueios à toa.
-    return { ...a, destinoAtual: hex };
+    return { ...a, destinoAtual: hex, barrado };
   }
 
-  // Marcos que ficaram além do corte deixam de existir — nunca um
-  // waypoint órfão, fora da trilha que ele deveria marcar.
-  const waypoints = cortou ? a.waypoints.filter((wp) => rota.some((c) => hexIguais(c, wp))) : a.waypoints;
-  const { celulas: celulasBloqueadas, passos: passosBloqueados } = bloqueiosNaRota(rota, pegada, ctx.terreno);
-  return { ...a, rota, waypoints, destinoAtual: hex, destinoAlcancavel: alcancavel, celulasBloqueadas, passosBloqueados };
+  const { celulas: celulasBloqueadas, passos: passosBloqueados } = bloqueiosNaRota(rota, pegada, ctx.terreno, ctx.barreiras);
+  return { ...a, rota, destinoAtual: hex, destinoAlcancavel: alcancavel, barrado, celulasBloqueadas, passosBloqueados };
+}
+
+/**
+ * Se a célula de antes e a de depois já são vizinhas, a do meio sai.
+ * Mantém a trilha adjacente (o servidor exige) e nunca acrescenta
+ * célula: só tira o desvio de uma casa que a mão não quis fazer. O desvio
+ * que contorna a ponta de uma parede fica (`barrado`).
+ */
+export function semQuina(rota: readonly Hex[], barrado: (de: Hex, para: Hex) => boolean = () => false): Hex[] {
+  const s: Hex[] = [];
+  for (const c of rota) {
+    while (s.length >= 2 && hexDistancia(s[s.length - 2], c) <= 1 && !barrado(s[s.length - 2], c)) s.pop();
+    s.push(c);
+  }
+  return s;
+}
+
+/**
+ * Ao soltar: uma porta que fechou no meio do gesto corta a trilha nela.
+ * Devolve a MESMA referência quando nada mudou.
+ */
+export function cortarNaParede(a: EstadoArrasto, ctx: ContextoArrasto): EstadoArrasto {
+  const pegada = ctx.pegada ?? PEGADA_UMA_CELULA;
+  const i = a.rota.findIndex((h, k) => k > 0 && passoBarrado(a.origem, a.rota[k - 1], h, pegada, ctx));
+  if (i < 0) return a;
+  const rota = a.rota.slice(0, i);
+  const { celulas: celulasBloqueadas, passos: passosBloqueados } = bloqueiosNaRota(rota, pegada, ctx.terreno, ctx.barreiras);
+  return { ...a, rota, destinoAtual: rota[i - 1], barrado: true, celulasBloqueadas, passosBloqueados };
 }
 
 /**
@@ -223,35 +278,8 @@ export function recuarAtePosicaoLivre(a: EstadoArrasto, ctx: ContextoArrasto): E
   while (n > 1 && !posicaoDoGrupoValida(a.rota[n - 1], pegada, ctx).valido) n--;
   if (n === a.rota.length) return a;
   const rota = a.rota.slice(0, n);
-  const waypoints = a.waypoints.filter((wp) => rota.some((c) => hexIguais(c, wp)));
-  const { celulas: celulasBloqueadas, passos: passosBloqueados } = bloqueiosNaRota(rota, pegada, ctx.terreno);
-  return { ...a, rota, waypoints, destinoAtual: rota[n - 1], destinoAlcancavel: true, celulasBloqueadas, passosBloqueados };
-}
-
-/**
- * Tecla Q — marca a ponta atual da trilha como marco fixo. Metadado
- * visual: a trilha já é imutável pelo que a mão fez, então um marco
- * não precisa "congelar" nada — serve pra o jogador se orientar num
- * percurso longo. Devolve a MESMA referência (recusa silenciosa)
- * quando a ponta é a própria origem ou repete o último marco.
- */
-export function adicionarWaypoint(a: EstadoArrasto): EstadoArrasto {
-  const ponta = a.rota[a.rota.length - 1];
-  if (hexIguais(ponta, a.origem)) return a;
-  const ultimo = a.waypoints[a.waypoints.length - 1];
-  if (ultimo && hexIguais(ultimo, ponta)) return a;
-  return { ...a, waypoints: [...a.waypoints, ponta] };
-}
-
-/**
- * Tecla Backspace — remove só o ÚLTIMO marco. NUNCA corta a trilha:
- * desfazer o CAMINHO é gestual (voltar o cursor por cima dele),
- * Backspace desfaz só a marcação. No-op (mesma referência) se não
- * houver marco nenhum.
- */
-export function removerUltimoWaypoint(a: EstadoArrasto): EstadoArrasto {
-  if (a.waypoints.length === 0) return a;
-  return { ...a, waypoints: a.waypoints.slice(0, -1) };
+  const { celulas: celulasBloqueadas, passos: passosBloqueados } = bloqueiosNaRota(rota, pegada, ctx.terreno, ctx.barreiras);
+  return { ...a, rota, destinoAtual: rota[n - 1], destinoAlcancavel: true, celulasBloqueadas, passosBloqueados };
 }
 
 /**
@@ -274,7 +302,6 @@ export function arrastoDoAcompanhante(a: EstadoArrasto, tokenId: string, desloca
     ...a,
     tokenId,
     origem: somar(a.origem, deslocamento),
-    waypoints: a.waypoints.map((w) => somar(w, deslocamento)),
     rota: a.rota.map((c) => somar(c, deslocamento)),
     destinoAtual: somar(a.destinoAtual, deslocamento),
     celulasBloqueadas: [],
@@ -292,25 +319,20 @@ export function posicaoVisual(a: EstadoArrasto): Hex {
   return a.rota[a.rota.length - 1];
 }
 
-/**
- * Voltar exatamente pra origem sem marco nenhum não é um movimento —
- * distância zero, nada a persistir, nenhuma animação. Com marcos
- * fixados, mesmo terminando na origem, é uma rota de ida-e-volta
- * genuína — essa combinação não é tratada como no-op.
- */
+/** Voltar exatamente pra origem não é um movimento: nada a persistir, nenhuma animação. */
 export function semMovimento(a: EstadoArrasto): boolean {
-  return a.waypoints.length === 0 && a.rota.length === 1;
+  return a.rota.length === 1;
 }
 
 /**
  * Converte a trilha (célula a célula, já adjacente — cada elemento é a
  * posição da ÂNCORA) pro formato `Rota` que o resto do pipeline
- * consome. Custo de cada PASSO é `custoDePassoPegada` sobre a pegada
+ * consome. Custo de cada PASSO é `custoDePasso` sobre a pegada
  * projetada na posição de chegada — o MAIOR multiplicador entre as
  * células ocupadas, nunca a soma célula a célula (ver
  * `_dominio/movimento.ts`).
  */
-export function rotaDoEstadoArrasto(a: EstadoArrasto, terreno: MapaTerreno, pegada: Pegada = PEGADA_UMA_CELULA): Rota {
+export function rotaDoEstadoArrasto(a: EstadoArrasto, terreno: MapaTerreno, pegada: Pegada = PEGADA_UMA_CELULA, janelas?: BarreirasHex): Rota {
   const hexes = rotaExibida(a);
   if (hexes.length <= 1) {
     return { pontos: hexes, segmentos: [], distanciaTotal: 0, custoTotal: 0, valida: true };
@@ -318,7 +340,7 @@ export function rotaDoEstadoArrasto(a: EstadoArrasto, terreno: MapaTerreno, pega
   const de = hexes[0];
   const para = hexes[hexes.length - 1];
   const celulas = hexes.slice(1);
-  const custoTotal = celulas.reduce((acc, ancora) => acc + custoDePassoPegada(terreno, projetarPegada(ancora, pegada)), 0);
+  const custoTotal = celulas.reduce((acc, ancora, i) => acc + custoDePasso(terreno, projetarPegada(hexes[i], pegada), projetarPegada(ancora, pegada), janelas), 0);
   // `bloqueios`/`invalido` (regra consultiva): informam QUE a rota
   // atravessa terreno bloqueado — nunca decidem se ela pode ser
   // confirmada. `a.celulasBloqueadas` já reflete a trilha inteira.

@@ -1,0 +1,10 @@
+/* Animações de combate por cima do mapa: a etiqueta das pranchetas ATD e ATE. */
+.cbt-etq { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; background: #0f2735; color: #eaf6ff; font: 600 12px / 1 var(--font-corpo), "Exo 2", sans-serif; white-space: nowrap; pointer-events: none; opacity: 0; will-change: transform, opacity; }
+.cbt-etq svg { flex: none; color: rgb(92, 200, 255); }
+.cbt-etq.ruim svg { color: rgb(255, 107, 125); }
+/* O dano continua a etiqueta: encosta na palavra, com o mesmo fundo. */
+.cbt-etq b { color: rgb(255, 107, 125); font: 700 14px / 1 var(--font-corpo), "Exo 2", sans-serif; font-variant-numeric: tabular-nums; }
+
+/* Enquanto o ataque corre, a linha entre os dois dá lugar a ele. */
+.cbt-linha { transition: opacity 150ms ease-out; }
+.cbt-frente[data-em-cena] .cbt-linha { opacity: 0; }

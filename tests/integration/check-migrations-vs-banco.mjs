@@ -109,6 +109,16 @@ for (const f of arquivos) {
     }
   }
 
+  // A 20261230210000 repete a 0155 para as duas grafias do código
+  // (`'40001'` e `'serialization_failure'`), também por DO dinâmico.
+  if (sql.includes("(errcode\\s*=\\s*)'(?:40001|serialization_failure)'")) {
+    const grafias = /(errcode\s*=\s*)'(?:40001|serialization_failure)'/gi;
+    for (const [nome, atual] of noRepo) {
+      const corpo = atual.corpo.replace(grafias, "$1'check_violation'");
+      if (corpo !== atual.corpo) noRepo.set(nome, { corpo, arquivo: f });
+    }
+  }
+
   // Reconciliação pontual do texto de erro de publish_content_draft.
   // Assim como a 0155, a migration usa pg_get_functiondef dentro de DO
   // e precisa ser representada explicitamente no replay estático.

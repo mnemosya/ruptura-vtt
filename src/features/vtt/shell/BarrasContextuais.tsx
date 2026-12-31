@@ -6,9 +6,12 @@ import { HexColorInput, HexColorPicker } from "react-colorful";
 import { ChevronDown, Ellipsis, Eraser, Eye, EyeOff, Pencil, Settings2, ShieldBan, Trash2, Type, X } from "lucide-react";
 import { CORES_ANOTACAO, corAnotacaoValida, hexDaAnotacao, type CorPredefinida } from "../dominio/anotacoes";
 import type { TipoTerreno } from "../dominio/movimento";
-import { SINAIS_MARCA } from "../dominio/sinaisDeMarca";
+import { SINAIS_MARCA, type SinalDeMarca } from "../dominio/sinaisDeMarca";
+import { useDicaPortal } from "../painel/ui/DicaPortal";
 import { CORES_MARCA, DURACOES_MARCA, type PropsPainelMarcar } from "./PainelMarcar";
 import type { PropsPainelMedir } from "./PainelMedir";
+import { formatarMetros } from "../dominio/paredes";
+import { custaMais } from "../dominio/semGrade";
 import type { PropsPainelAnotacoes } from "./PainelAnotacoes";
 
 function CascaBarra({ nome, acento, children, config, onAbrirConfig, ancora }: {
@@ -39,7 +42,7 @@ function CascaBarra({ nome, acento, children, config, onAbrirConfig, ancora }: {
       const centroX = Math.max(barra.left, Math.min(barra.right, alvo.left + alvo.width / 2));
       const centroY = Math.max(barra.top, Math.min(barra.bottom, alvo.top + alvo.height / 2));
       const x = horizontal ? centroX - largura / 2 : barra.right + 12;
-      const y = horizontal ? alvo.top - altura - 12 : centroY - altura / 2;
+      const y = horizontal ? Math.min(alvo.top, barra.top + 6) - altura - 12 : centroY - altura / 2;
       faixa.style.left = `${Math.max(6, Math.min(x - base.left - palco.clientLeft, palco.clientWidth - painel - largura - 6))}px`;
       faixa.style.top = `${Math.max(6, Math.min(y - base.top - palco.clientTop, palco.clientHeight - altura - 6))}px`;
     };
@@ -204,7 +207,7 @@ export function BarraAnotar(p: PropsPainelAnotacoes & { onModo: (modo: "desenhar
     <Visibilidade privada={p.privada} onPrivada={p.onPrivada} disabled={travada || !p.podeMudarPrivacidade} />
     <div className="jf-grupo"><span className="jf-rot">Cor personalizada</span><HexColorPicker color={p.corRascunho} onChange={p.onCorRascunho} />
       <div className="rv-barra-contextual__cor-custom"><HexColorInput color={p.corRascunho} onChange={p.onCorRascunho} prefixed aria-label="Cor hexadecimal" />
-        <button type="button" className="jf-prim" disabled={travada || !corAnotacaoValida(p.corRascunho)} onClick={p.onAplicarCorRascunho}>Aplicar</button></div>
+        <button type="button" className="botao botao--solid botao--p" disabled={travada || !corAnotacaoValida(p.corRascunho)} onClick={p.onAplicarCorRascunho}>Aplicar</button></div>
     </div>
     {p.erro && <p role="alert" className="rv-barra-contextual__erro">{p.erro}</p>}
   </>}>
@@ -231,12 +234,20 @@ export function BarraMedir(p: PropsPainelMedir) {
       <button type="button" className="jf-tile" aria-pressed={p.modo.visibilidade === "privada"} onClick={() => p.onModo({ ...p.modo, visibilidade: "privada" })}><EyeOff size={15} /> Só você</button>
       <button type="button" className="jf-tile" aria-pressed={p.modo.visibilidade === "mesa"} onClick={() => p.onModo({ ...p.modo, visibilidade: "mesa" })}><Eye size={15} /> Pra mesa</button>
     </div></div>
-    {p.permanentesNaCena > 0 && <div className="rv-barra-contextual__limpar"><span>{p.permanentesNaCena} {p.permanentesNaCena === 1 ? "medição" : "medições"} na cena</span><button type="button" className="jf-quieto is-perigo" disabled={p.limpando || p.permanentesQuePodeLimpar === 0} onClick={p.onLimpar}><Eraser size={14} /> Limpar {p.permanentesQuePodeLimpar === p.permanentesNaCena ? "medições" : `as minhas (${p.permanentesQuePodeLimpar})`}</button></div>}
-    {p.resumo && <div className="rv-barra-contextual__trechos"><span className="jf-rot">Trechos</span>{p.resumo.trechos.map((metros, i) => <span key={i}>{i + 1}. {metros} m</span>)}{p.resumo.custo > p.resumo.metros && <strong>Terreno difícil · +{p.resumo.custo - p.resumo.metros} de custo</strong>}{p.resumo.atravessaBloqueio && <strong>O percurso atravessa terreno bloqueado</strong>}</div>}
+    {p.permanentesNaCena > 0 && <div className="rv-barra-contextual__limpar"><span>{p.permanentesNaCena} {p.permanentesNaCena === 1 ? "medição" : "medições"} na cena</span><button type="button" className="botao botao--neutro botao--ghost botao--p" disabled={p.limpando || p.permanentesQuePodeLimpar === 0} onClick={p.onLimpar}><Eraser size={14} /> Limpar {p.permanentesQuePodeLimpar === p.permanentesNaCena ? "medições" : `as minhas (${p.permanentesQuePodeLimpar})`}</button></div>}
+    {p.resumo && <div className="rv-barra-contextual__trechos"><span className="jf-rot">Trechos</span>{p.resumo.trechos.map((metros, i) => <span key={i}>{i + 1}. {formatarMetros(metros)}</span>)}{p.resumo.custo > p.resumo.metros && custaMais(p.resumo.metros, p.resumo.custo) && <strong>Terreno difícil · +{formatarMetros(p.resumo.custo - p.resumo.metros)} de custo</strong>}{p.resumo.atravessaBloqueio && <strong>O percurso atravessa terreno bloqueado</strong>}</div>}
     <p className="jf-desc">Arraste para medir · Q dobra · Backspace desfaz · Enter conclui</p>
   </>}>
-    <div className="rv-barra-contextual__resultado" role="status" aria-live="polite">{p.resumo ? <><strong>{p.resumo.metros}<small> m</small></strong><span>Custo {p.resumo.custo} · {p.resumo.trechos.length} trecho(s){p.dobras > 0 ? ` · ${p.dobras} dobra(s)` : ""}{p.resumo.atravessaBloqueio ? " · bloqueado" : ""}</span></> : <span>Arraste no mapa para medir</span>}</div>
+    <div className="rv-barra-contextual__resultado" role="status" aria-live="polite">{p.resumo ? <><strong>{formatarMetros(p.resumo.metros).replace(" m", "")}<small> m</small></strong><span>{custaMais(p.resumo.metros, p.resumo.custo) ? `Custa ${formatarMetros(p.resumo.custo)} · ` : ""}{p.resumo.trechos.length} trecho(s){p.dobras > 0 ? ` · ${p.dobras} dobra(s)` : ""}{p.resumo.atravessaBloqueio ? " · bloqueado" : ""}</span></> : <span>Arraste no mapa para medir</span>}</div>
   </CascaBarra>;
+}
+
+function BotaoSinal({ sinal, ativo, onEscolher }: { sinal: SinalDeMarca; ativo: boolean; onEscolher: () => void }) {
+  const { alvo, dica } = useDicaPortal(sinal.rotulo);
+  return <>
+    <button type="button" className="rv-barra-contextual__opcao rv-barra-contextual__opcao--icone" aria-pressed={ativo} aria-label={sinal.rotulo} onClick={onEscolher} {...alvo}><sinal.Icone size={19} aria-hidden="true" /></button>
+    {dica}
+  </>;
 }
 
 export function BarraMarcar(p: PropsPainelMarcar) {
@@ -244,10 +255,10 @@ export function BarraMarcar(p: PropsPainelMarcar) {
     <div className="jf-grupo"><span className="jf-rot">Rótulo</span><input className="jf-campo" value={p.texto} maxLength={80} placeholder="Rótulo (opcional)" aria-label="Rótulo" onChange={e => p.onTexto(e.target.value)} /></div>
     <div className="jf-grupo"><span className="jf-rot">Duração</span><div className="jf-tiles rv-barra-contextual__duracoes" role="group" aria-label="Duração da marcação">{DURACOES_MARCA.map(d => <button key={d.valor} type="button" className="jf-tile" aria-pressed={p.duracao === d.valor} disabled={d.valor === "rodada" && !p.emCombate} onClick={() => p.onDuracao(d.valor)}>{d.rotulo}</button>)}</div></div>
     <Visibilidade privada={p.privada} onPrivada={p.onPrivada} />
-    {p.naCena > 0 && <div className="rv-barra-contextual__limpar"><span>{p.naCena} {p.naCena === 1 ? "marcação" : "marcações"} na cena</span><button type="button" className="jf-quieto is-perigo" disabled={p.limpando || p.quePodeLimpar === 0} onClick={p.onLimpar}><Eraser size={14} /> Limpar {p.quePodeLimpar === p.naCena ? "marcações" : `as minhas (${p.quePodeLimpar})`}</button></div>}
-    <p className="jf-desc">Clique na célula para marcar; clique de novo para apagar.</p>
+    {p.naCena > 0 && <div className="rv-barra-contextual__limpar"><span>{p.naCena} {p.naCena === 1 ? "marcação" : "marcações"} na cena</span><button type="button" className="botao botao--neutro botao--ghost botao--p" disabled={p.limpando || p.quePodeLimpar === 0} onClick={p.onLimpar}><Eraser size={14} /> Limpar {p.quePodeLimpar === p.naCena ? "marcações" : `as minhas (${p.quePodeLimpar})`}</button></div>}
+    <p className="jf-desc">Clique no mapa para marcar; clique na marca para apagar.</p>
   </>}>
-    <div className="rv-barra-contextual__opcoes" role="group" aria-label="Sinal da marcação">{SINAIS_MARCA.map(s => <button key={s.valor} type="button" className="rv-barra-contextual__opcao rv-barra-contextual__opcao--icone" aria-pressed={p.sinal === s.valor} aria-label={s.rotulo} title={s.rotulo} onClick={() => p.onSinal(s.valor)}><s.Icone size={19} aria-hidden="true" /></button>)}</div>
+    <div className="rv-barra-contextual__opcoes" role="group" aria-label="Sinal da marcação">{SINAIS_MARCA.map(s => <BotaoSinal key={s.valor} sinal={s} ativo={p.sinal === s.valor} onEscolher={() => p.onSinal(s.valor)} />)}</div>
     <span className="rv-barra-contextual__sep" aria-hidden="true" />
     <div className="jf-cores rv-barra-contextual__cores" role="group" aria-label="Cor da marcação">{CORES_MARCA.map(c => <button key={c.valor} type="button" className="jf-cor" style={{ ["--jf-k" as string]: c.hex }} aria-pressed={p.cor === c.valor} aria-label={c.rotulo} title={c.rotulo} onClick={() => p.onCor(c.valor)}><span /></button>)}</div>
     {p.texto.trim() && <span className="rv-barra-contextual__rotulo">“{p.texto.trim()}”</span>}

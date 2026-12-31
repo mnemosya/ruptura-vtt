@@ -90,14 +90,14 @@
         ],
         "pericias_valor_2": [
           "arcanismo",
-          "balistica",
           "biologia",
           "engenharia",
+          "finesse",
           "intimidacao",
           "luta",
           "mobilidade",
           "percepcao",
-          "precisao",
+          "pontaria",
           "reflexos",
           "vigor",
           "vontade"

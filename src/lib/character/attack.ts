@@ -26,7 +26,7 @@
 import { detectCollapseOnResourceChange, resolveCollapseAdditionalDamage } from "./collapse";
 import { resolveLayeredDefense } from "./arsDefense";
 import { applyDamageThroughTemporaryPv } from "./temporaryPv";
-import type { Character, CollapseRulesPayload } from "./types";
+import type { Character } from "./types";
 import {
   armaduraDaRegiao,
   deriveItemProperties,
@@ -203,6 +203,21 @@ export function resolveMarginBand(margin: number): MarginBandRules {
   return { band: "critical", allowedRegions: [...BODY_REGIONS], modifierType: "extraDie", flatModifier: 0 };
 }
 
+/** Dado que o sucesso crítico acrescenta a um dano fixo, como o do ataque desarmado (Corpo). */
+export const DADO_DO_CRITICO_FIXO = 4;
+
+/**
+ * Os dados que o dano pede: `NdM±K` rola N dados de M lados, e o crítico
+ * soma mais um do mesmo tipo, sempre por último. Dano fixo só rola no
+ * crítico: 1d4. `null` = nada a rolar.
+ */
+export function damageDice(formula: string | null | undefined, critico: boolean): { quantidade: number; lados: number; mod: number } | null {
+  const f = (formula ?? "").replace(/\s+/g, "");
+  if (/^\d+$/.test(f)) return critico ? { quantidade: 1, lados: DADO_DO_CRITICO_FIXO, mod: Number(f) } : null;
+  const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(f);
+  return m ? { quantidade: Number(m[1]) + (critico ? 1 : 0), lados: Number(m[2]), mod: m[3] ? Number(m[3]) : 0 } : null;
+}
+
 /** Rola +1 dado do mesmo tipo da fórmula-base ("1d6" → +1d6) — null quando a fórmula não é um dado simples (ex.: dano não estruturado ou fixo). */
 export function rollExtraMarginDie(formula: string, rng: () => number = Math.random): number | null {
   const match = /^(\d+)d(\d+)/.exec(formula.trim().replace(/\s+/g, ""));
@@ -253,7 +268,6 @@ export function applyMarginBasedAttackDamage(params: {
   marginDamageModifier: number;
   mit: number;
   nowIso: string;
-  collapseRules?: CollapseRulesPayload | null;
   round?: number;
   scene?: number;
   rng?: () => number;
@@ -284,7 +298,6 @@ export function applyMarginBasedAttackDamage(params: {
       character: finalCharacter,
       resource: "pv",
       damageAmount: damage.appliedToPv,
-      rules: params.collapseRules,
       round: params.round,
       scene: params.scene,
       nowIso: params.nowIso,
@@ -366,16 +379,16 @@ export interface AttackDamageResult {
  * mitigado). Se o alvo já estava em Colapso de PV ANTES deste ataque,
  * o dano final conta como "dano adicional da mesma dimensão"
  * (checkpoint v0.52, `resolveCollapseAdditionalDamage`) e pode avançar
- * o segmento — `collapseRules` (opcional) é a fonte canônica; sem ela,
- * o avanço simplesmente não é aplicado (fallback defensivo, nunca
- * inventa regra).
+ * o segmento.
  */
 export function applyAttackDamage(params: {
   character: Character;
   formula: string;
   damageType: string;
-  /** `subtipo_dano` do golpe (ex.: "perfurante"/"acido") — usado só pelos modificadores de MIT do PRD 13.5. */
+  /** `subtipo_dano` do golpe: o ácido gasta 2 de MIT. */
   damageSubtype?: string;
+  /** A arma tem a propriedade Perfuração. */
+  perfuracao?: boolean;
   /** true quando o defensor usou a reação Bloquear (PRD 8.6) — resolve contra PD em vez de MIT. */
   wasBlocked?: boolean;
   /** Perfil defensivo ATIVO do alvo (`getEquippedDefenseProfile`, `inventory.ts`) — ausente = sem MIT/PD, comportamento antigo. */
@@ -388,7 +401,6 @@ export function applyAttackDamage(params: {
   region?: BodyRegion;
   nowIso: string;
   rng?: () => number;
-  collapseRules?: CollapseRulesPayload | null;
   round?: number;
   scene?: number;
 }): AttackDamageResult {
@@ -399,6 +411,7 @@ export function applyAttackDamage(params: {
     damageAmount: rollResult,
     damageType: params.damageType,
     damageSubtype: params.damageSubtype,
+    perfuracao: params.perfuracao,
     wasBlocked: params.wasBlocked ?? false,
     defense: params.defense,
     region: params.region,
@@ -426,7 +439,6 @@ export function applyAttackDamage(params: {
       character: finalCharacter,
       resource: "pv",
       damageAmount: damage.appliedToPv,
-      rules: params.collapseRules,
       round: params.round,
       scene: params.scene,
       nowIso: params.nowIso,

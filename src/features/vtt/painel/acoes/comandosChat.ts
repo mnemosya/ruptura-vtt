@@ -3,13 +3,14 @@
 import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "@/lib/character/storage";
 import { listCombatActions, getCharacterRules } from "@/lib/content";
 import { listSpellsEffective } from "@/lib/campaignContent";
-import { aplicarEscolhasDeConjuracao, applyConsoleMutation, castSpell, characterDerivedFormulas, computeDerivedStats, d4DeExcesso, getOverloadSurgeDamageDie, getSpellCostChoice, getVertenteLevel, isSpellLearned, limiteSobrecarga, normalizeCharacter, normalizeSpellContent, pisoPeNegativo, prepareSpellCastResolution, rollSpellAttack, useOverloadSurge, type CharacterRulesPayload } from "@/lib/character";
+import { aplicarEscolhasDeConjuracao, applyConsoleMutation, castSpell, characterDerivedFormulas, computeDerivedStats, d4DeExcesso, dadosDoSurto, formulasDaConjuracao, getOverloadSurgeDamageDie, getSpellCostChoice, getVertenteLevel, isSpellLearned, limiteSobrecarga, normalizeCharacter, normalizeSpellContent, pisoPeNegativo, prepareSpellCastResolution, rollDamageFormula, rolagemDoAcerto, rollSpellAttack, useOverloadSurge, type CharacterRulesPayload } from "@/lib/character";
 import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
 import { catalogoAcoesPublicadas, montarAbaAcoes, type ItemAbaAcao } from "@/lib/character/abaAcoes";
 import { somarPaGastos } from "@/lib/character/paGastos";
 import { addLog } from "@/lib/table/storage";
 import type { TableLogVisibility } from "@/lib/table";
 import { normalizeCombatActionContent } from "@/lib/character/actionConsole";
+import { dadosDaFormula, rngDeFaces } from "@/lib/character/itemUse";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 import { registrarRolagemPericiaAction } from "./rolagemPainel";
 import { ehCuraHabilidade } from "@/lib/character/classAbilityLog";
@@ -20,7 +21,7 @@ type TesteAcao = { periciaId: string; atributoId: string; atributoValor: number;
 const visibilidadeSegura = (v: TableLogVisibility, narrador: boolean): TableLogVisibility =>
   v === "public" || v === "private" ? v : v === "gm" ? (narrador ? "gm" : "private") : "public";
 
-export async function usarSobrecargaChatAction(pedido: { campaignId: string; characterId: string; nome: string; pontos: number; visibilidade: TableLogVisibility; d4Integridade?: number[] }): Promise<ResultadoPainel & { precisaD4?: number }> {
+export async function usarSobrecargaChatAction(pedido: { campaignId: string; characterId: string; nome: string; pontos: number; visibilidade: TableLogVisibility; faces?: number[]; d4Integridade?: number[] }): Promise<ResultadoPainel & { precisaD4?: number; precisaDados?: number[] }> {
   try {
     const acesso = await personagemPermitido(pedido.campaignId, pedido.characterId);
     if ("erro" in acesso) return { ok: false, erro: acesso.erro };
@@ -31,9 +32,12 @@ export async function usarSobrecargaChatAction(pedido: { campaignId: string; cha
     const ficha = normalizeCharacter(acesso.record.payload);
     const derivados = computeDerivedStats(ficha.atributos, regras, ficha.mana_bonus_ruptura ?? 0, characterDerivedFormulas(ficha));
     const limite = limiteSobrecarga(ficha, regras?.sobrecarga);
-    // Os d4 de Integridade rolam na tela: a primeira chamada só diz quantos.
+    // Os dados rolam na tela: a primeira chamada só diz quais.
+    const lados = Array.from({ length: pedido.pontos }, () => dadosDoSurto(surto.nome, regras?.sobrecarga).flatMap(dadosDaFormula)).flat();
     const precisaD4 = d4DeExcesso(ficha.sobrecarga_usada_dia ?? 0, limite, pedido.pontos);
-    if (precisaD4 && !pedido.d4Integridade) return { ok: false, erro: "Role os dados de Integridade.", precisaD4 };
+    if (!pedido.faces || (precisaD4 && !pedido.d4Integridade)) return { ok: false, erro: "Role os dados do Surto na mesa.", precisaDados: lados, precisaD4 };
+    if (pedido.faces.length !== lados.length || pedido.faces.some((f, i) => !Number.isInteger(f) || f < 1 || f > lados[i])) return { ok: false, erro: "Os dados do Surto não conferem." };
+    const sorte = rngDeFaces(pedido.faces.map((value, i) => ({ value, sides: lados[i] })));
     let usadosD4 = 0;
     let atual = ficha;
     let dano = 0;
@@ -41,7 +45,7 @@ export async function usarSobrecargaChatAction(pedido: { campaignId: string; cha
     const antes = ficha.sobrecarga_usada_dia ?? 0;
     for (let i = 0; i < pedido.pontos; i++) {
       const n = d4DeExcesso(atual.sobrecarga_usada_dia ?? 0, limite);
-      const resultado = useOverloadSurge(atual, surto.nome, new Date().toISOString(), Math.random, regras?.sobrecarga, limite, undefined, pedido.d4Integridade?.slice(usadosD4, usadosD4 + n));
+      const resultado = useOverloadSurge(atual, surto.nome, new Date().toISOString(), sorte, regras?.sobrecarga, limite, undefined, pedido.d4Integridade?.slice(usadosD4, usadosD4 + n));
       usadosD4 += n;
       if (!resultado.surge) return { ok: false, erro: resultado.warnings[0] ?? "Surto indisponível." };
       atual = resultado.character;
@@ -177,7 +181,7 @@ export async function executarAcaoChatAction(pedido: Pedido & { dados?: number[]
 }
 
 /** Conjura sem Console: valida aprendizado, custo, recursos e publica o mesmo card da ficha. */
-export async function conjurarMagiaChatAction(pedido: Pedido): Promise<ResultadoPainel> {
+export async function conjurarMagiaChatAction(pedido: Pedido & { faces?: number[] }): Promise<ResultadoPainel & { precisaDados?: { lados: number; tipo: "dano" | "avulsa" | "ataque" | "sobrecarga" }[] }> {
   try {
     const acesso = await personagemPermitido(pedido.campaignId, pedido.characterId);
     if ("erro" in acesso) return { ok: false, erro: acesso.erro };
@@ -227,8 +231,15 @@ export async function conjurarMagiaChatAction(pedido: Pedido): Promise<Resultado
     const derivados = computeDerivedStats(ficha.atributos, regras, ficha.mana_bonus_ruptura ?? 0, characterDerivedFormulas(ficha));
     const cast = castSpell({ character: ficha, spell: magiaResolvida, paMax: derivados.pa_max, manaMax: derivados.mana_max, custoManaEscolhido });
     if (!cast.ok) return { ok: false, erro: cast.reason ?? "Conjuração não realizada." };
-    const resolution = prepareSpellCastResolution(magiaResolvida, undefined, vertenteLevel);
-    const attackRoll = resolution.attackProfile.isAttack ? rollSpellAttack({ spell: magiaResolvida, character: ficha, vertenteLevel }) : null;
+    // Os dados rolam na tela: a primeira chamada só diz quais.
+    const precisaDados = formulasDaConjuracao(magiaResolvida, escolhaAplicada.rolagens, vertenteLevel).flatMap((f) => dadosDaFormula(f.formula).map((lados) => ({ lados, tipo: f.tipo })));
+    if (precisaDados.length && !pedido.faces) return { ok: false, erro: "Role os dados da magia na mesa.", precisaDados };
+    const faces = pedido.faces ?? [];
+    if (faces.length !== precisaDados.length || faces.some((f, i) => !Number.isInteger(f) || f < 1 || f > precisaDados[i].lados)) return { ok: false, erro: "Os dados da magia não conferem." };
+    const sorte = rngDeFaces(faces.map((value, i) => ({ value, sides: precisaDados[i].lados })));
+    const resolution = prepareSpellCastResolution(magiaResolvida, sorte, vertenteLevel);
+    const avulsas = escolhaAplicada.rolagens.map((r) => `${r.rotulo}: ${rollDamageFormula(r.formula, sorte)} (${r.formula})`);
+    const attackRoll = resolution.attackProfile.isAttack ? rollSpellAttack({ spell: magiaResolvida, character: ficha, vertenteLevel, dado: precisaDados.at(-1)?.tipo === "sobrecarga" ? faces.at(-2) : undefined }) : null;
     await updateCharacterSheetPayload(pedido.characterId, cast.character);
     const temporariaConsumida = (cast.manaTemporariaBefore ?? 0) - (cast.manaTemporariaAfter ?? 0);
     const longa = spell.descricao_longa?.trim() ?? "";
@@ -241,13 +252,15 @@ export async function conjurarMagiaChatAction(pedido: Pedido): Promise<Resultado
         alcance: spell.estatisticas.alcanceTexto ?? null, area: spell.estatisticas.areaTexto ?? null,
         duracao: spell.estatisticas.duracaoTexto ?? null, preRequisito: spell.estatisticas.preRequisito ?? null,
         conjuracaoTexto: spell.estatisticas.custo_pa === 0 ? spell.estatisticas.conjuracaoTexto ?? null : null,
-        escolhas: escolhaAplicada.rotulos, manaPaga: custoManaEscolhido ?? spell.estatisticas.custo_mana, resolucao: resolution.resolucao,
+        escolhas: [...escolhaAplicada.rotulos, ...avulsas], manaPaga: custoManaEscolhido ?? spell.estatisticas.custo_mana, resolucao: resolution.resolucao,
         usaReacao: spell.estatisticas.usa_reacao, paCost: spell.estatisticas.custo_pa, paBefore: cast.paBefore,
         paAfter: cast.paAfter, manaCost: custoManaEscolhido ?? spell.estatisticas.custo_mana, manaCostUnknown: false,
         manaBefore: cast.manaBefore ?? null, manaAfter: cast.manaAfter ?? null, manaTemporariaConsumida: temporariaConsumida,
         resistance: resolution.resistance, damage: resolution.damage, manualEffects: resolution.manualEffects,
         reminders: resolution.reminders, source: "vtt_painel_chat_magia",
       } });
+    if (attackRoll) await addLog({ campaignId: pedido.campaignId, characterId: pedido.characterId, type: "rolagem_pericia", visibility: visibilidade,
+      payload: rolagemDoAcerto(attackRoll, faces.at(-1) ?? null, { id: pedido.characterId, nome: acesso.record.name }, spell.nome) });
     if (resolution.attackProfile.isAttack) {
       await addLog({ campaignId: pedido.campaignId, characterId: pedido.characterId, type: "spell_attack_used", visibility: visibilidade,
         payload: {

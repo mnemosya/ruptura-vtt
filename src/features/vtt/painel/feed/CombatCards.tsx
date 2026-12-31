@@ -259,7 +259,7 @@ export function PendingCheckCard({
       atributos={{ "data-kind": "pendencia" }}
     >
       {!cartao.resolvida && <p className="pn-texto">{cartao.descricao}</p>}
-      {!cartao.resolvida && onRolar && <button type="button" className="pn-chat-rolar" onClick={onRolar}>Rolar</button>}
+      {!cartao.resolvida && onRolar && <button type="button" className="botao botao--laranja botao--solid botao--p pn-chat-rolar" onClick={onRolar}>Rolar</button>}
       {cartao.resolvida && <p className="pn-chat-meta-linha pn-chat-pendencia-resolvida">resolvida{cartao.resultado ? ` · ${cartao.resultado}` : ""}</p>}
     </CartaoBase>
   );

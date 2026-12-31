@@ -174,12 +174,12 @@ export function NovaCena(p: PropsNovaCena) {
             <p className="rv-gav-folha-nota rv-gav-mapa-linha">
               <span>{p.mapa.preparada.widthPx} × {p.mapa.preparada.heightPx} px</span>
               <button
-                type="button" className="rv-btn rv-btn--ghost"
+                type="button" className="botao botao--neutro botao--ghost botao--p"
                 data-testid="cena-nova-trocar-mapa"
                 disabled={p.ocupado} onClick={p.onEscolherMapa}
               >Trocar</button>
               <button
-                type="button" className="rv-btn rv-btn--ghost"
+                type="button" className="botao botao--neutro botao--ghost botao--p"
                 data-testid="cena-nova-remover-mapa"
                 disabled={p.ocupado} onClick={p.onRemoverMapa}
               ><Trash2 size={13} aria-hidden="true" /> Remover</button>
@@ -267,7 +267,7 @@ export function NovaCena(p: PropsNovaCena) {
                   por isso que é um botão e não uma instrução. */}
               {!encaixaCertinho && (
                 <button
-                  type="button" className="rv-btn rv-gav-conta-btn"
+                  type="button" className="botao botao--neutro botao--p botao--largo"
                   data-testid="mapa-encaixar"
                   onClick={() => setCelulaPx(
                     Math.round((p.mapa!.preparada.widthPx / caixa.larguraM) * 10000) / 10000,
@@ -385,11 +385,11 @@ export function NovaCena(p: PropsNovaCena) {
       </div>
 
       <footer className="rv-gav-folha-pe">
-        <button type="button" className="rv-btn rv-btn--ghost" disabled={p.ocupado} onClick={p.onCancelar}>
+        <button type="button" className="botao botao--neutro botao--ghost botao--m" disabled={p.ocupado} onClick={p.onCancelar}>
           Cancelar
         </button>
         <button
-          type="button" className="rv-btn rv-btn--pri"
+          type="button" className="botao botao--laranja botao--tonal botao--m"
           data-testid="cena-nova-confirmar"
           disabled={p.ocupado || nome.trim().length === 0}
           onClick={() => p.onCriar({

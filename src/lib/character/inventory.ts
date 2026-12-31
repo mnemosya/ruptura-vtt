@@ -2,6 +2,8 @@ import { aplicarComandoRpi, nivelDoModeloRpi } from "./identity";
 import { ehMochilaMk } from "./backpacks";
 import { resumoDeCarga } from "./carga";
 import { equipmentPositions, occupiedEquipmentPositions } from "./equipmentPositions";
+import { nasDuasMaos, pecasDaArma } from "./kits";
+import { periciaAtual } from "./periciasRenomeadas";
 /**
  * Inventário, carteira e loja do Mercado Noturno — checkpoint v0.49
  * (PRD 13), modelo de slots de runa no v0.56. Catálogo inteiro de
@@ -85,6 +87,12 @@ export interface ItemContent {
    * campo só LÊ o dado, não decide quanto ele custa.
    */
   classePorte: string | null;
+  /** Porte pela seção do livro em que a arma está ("ARMAS LEVES"). Só para mostrar: `classePorte` falta em quase todas. */
+  porteNoLivro?: "leve" | "média" | "pesada";
+  /** Seção própria no livro, à parte do tipo: "ARMAS DE CRISTALÍDEO". O `subtipo` segue o tipo de que a arma é (branca, disparo, fogo). */
+  linha?: string;
+  /** `estatisticas.unidades_separadas` — o kit entra no inventário como peças avulsas (um par de lâminas, uma por mão), não como pilha. */
+  unidadesSeparadas?: boolean;
   /**
    * `estatisticas.espacos_texto` — o custo em espaços de mochila como o
    * conteúdo publicado escreve ("3", "1 (kit)", "Carga", "Não aplicável").
@@ -157,7 +165,7 @@ export interface ItemContent {
    * nunca os dois.
    */
   subtiposDanoPossiveis: string[];
-  /** `estatisticas.pericia_teste` (ex.: "luta", "balistica", "precisao") — perícia declarada pelo conteúdo para o teste de ataque. `null` se ausente. */
+  /** `estatisticas.pericia_teste` (ex.: "luta", "pontaria") — perícia declarada pelo conteúdo para o teste de ataque. `null` se ausente. */
   periciaAtaque: string | null;
   /** `estatisticas.soma_atributo` (ex.: "corpo") — atributo somado ao teste de ataque, se o conteúdo declarar. `null` se ausente/não aplicável. */
   atributoAtaque: string | null;
@@ -218,6 +226,30 @@ function usosDoItem(raw: Record<string, unknown>, estatisticas: Record<string, u
   return raw.categoria === "explosivo" || raw.categoria === "vertina" ? 1 : null;
 }
 
+/** Os explosivos trazem o PA só na tabela do livro, como texto ("2"). */
+function paDaTabela(estatisticas: Record<string, unknown> | null | undefined): number | null {
+  const pa = asRecord(estatisticas?.campos_tabela)?.PA;
+  return typeof pa === "string" && /^\d+$/.test(pa.trim()) ? Number(pa) : null;
+}
+
+/** Na farmácia o custo está só na descrição: "**Uso:** **`2 PA`**". */
+function paDaDescricao(raw: Record<string, unknown>): number | null {
+  const n = typeof raw.descricao_longa === "string" ? /\b(?:Uso|PA para uso):\**\s*[*`]*(\d)\b(?:\s*PA\b)?/i.exec(raw.descricao_longa) : null;
+  return n ? Number(n[1]) : null;
+}
+
+/** Nas granadas o alcance do arremesso está só na descrição: "**Alcance:** 10 metros". */
+function arremessoDaDescricao(raw: Record<string, unknown>): number | null {
+  if (raw.categoria !== "explosivo") return null;
+  const n = /\bAlcance:\**\s*(\d+)\s*(?:m\b|metros)/i.exec([raw.descricao_longa, raw.descricao_curta].filter((t) => typeof t === "string").join("\n"));
+  return n ? Number(n[1]) : null;
+}
+
+function porteNoLivro(raw: Record<string, unknown>): ItemContent["porteNoLivro"] {
+  const secao = asStringArray(asRecord(raw.dados_notion)?.secao).join(" ");
+  return /ARMAS LEVES/i.test(secao) ? "leve" : /ARMAS M[ÉE]DIAS/i.test(secao) ? "média" : /ARMAS PESADAS/i.test(secao) ? "pesada" : undefined;
+}
+
 export function normalizeItemContent(raw: Record<string, unknown>): ItemContent {
   raw = normalizeMarketTechnicalFields(raw).raw;
   const estatisticas = asRecord(raw.estatisticas);
@@ -244,7 +276,10 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
         ? raw.ocultavel
         : undefined,
     usesAmmunition: typeof estatisticas?.municao_max === "number",
-    municaoMax: typeof estatisticas?.municao_max === "number" ? estatisticas.municao_max : null,
+    // Arco de Rajada comporta uma flecha pronta por disparo ("1 flecha por disparo" chega como 1).
+    municaoMax: typeof estatisticas?.municao_max !== "number" ? null
+      : estatisticas.municao_compativel === "flecha_simples" && typeof estatisticas.rajada_x === "number" ? Math.max(estatisticas.municao_max, estatisticas.rajada_x)
+      : estatisticas.municao_max,
     municaoCompativelSlug: typeof estatisticas?.municao_compativel === "string" ? estatisticas.municao_compativel : null,
     slotsRunaMax: typeof estatisticas?.slots_runa_max === "number" ? estatisticas.slots_runa_max : null,
     mitMax: typeof estatisticas?.mit_base === "number" ? estatisticas.mit_base : null,
@@ -260,24 +295,25 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
       return asStringArray(compat?.itens);
     })(),
     ammoKitQuantidade: parseKitQuantidade(estatisticas?.kit),
+    unidadesSeparadas: estatisticas?.unidades_separadas === true || undefined,
     posicaoMobilidade: estatisticas?.posicao_mobilidade === "estrutura_dorsal" || estatisticas?.posicao_mobilidade === "locomocao" ? estatisticas.posicao_mobilidade : null,
     capacidadeMochila: typeof estatisticas?.capacidade_mochila === "number" ? estatisticas.capacidade_mochila : null,
     classeArmadura: typeof estatisticas?.classe_armadura === "string" ? estatisticas.classe_armadura : null,
     compatibilidadeArmadura: asStringArray(estatisticas?.compatibilidade_armadura),
     maos: estatisticas?.maos === 1 || estatisticas?.maos === 2 ? estatisticas.maos : null,
     suporteMunicao: asRecord(estatisticas?.suporte_municao) as ItemContent["suporteMunicao"] ?? null,
-    modosAtaque: Array.isArray(estatisticas?.modos_ataque) ? estatisticas.modos_ataque as NonNullable<ItemContent["modosAtaque"]> : [],
+    modosAtaque: Array.isArray(estatisticas?.modos_ataque) ? (estatisticas.modos_ataque as NonNullable<ItemContent["modosAtaque"]>).map((m) => ({ ...m, pericia_teste: periciaAtual(m.pericia_teste) })) : [],
     inclui_na_compra: typeof estatisticas?.inclui_na_compra === "string" ? estatisticas.inclui_na_compra : undefined,
     danoBase: typeof estatisticas?.dado_dano === "string" ? estatisticas.dado_dano : null,
     tipoDano: typeof estatisticas?.tipo_dano === "string" ? estatisticas.tipo_dano : null,
     subtipoDano: typeof estatisticas?.subtipo_dano === "string" ? estatisticas.subtipo_dano : null,
     subtiposDanoPossiveis: asStringArray(estatisticas?.subtipos_dano_possiveis),
-    periciaAtaque: typeof estatisticas?.pericia_teste === "string" ? estatisticas.pericia_teste : null,
+    periciaAtaque: typeof estatisticas?.pericia_teste === "string" ? periciaAtual(estatisticas.pericia_teste) : null,
     atributoAtaque: typeof estatisticas?.soma_atributo === "string" ? estatisticas.soma_atributo : null,
-    custoPaUso: typeof estatisticas?.custo_pa === "number" ? estatisticas.custo_pa : null,
+    custoPaUso: typeof estatisticas?.custo_pa === "number" ? estatisticas.custo_pa : paDaTabela(estatisticas) ?? paDaDescricao(raw),
     custoPaUsoTexto: typeof estatisticas?.custo_pa === "string" ? estatisticas.custo_pa : null,
     areaMetros: typeof estatisticas?.area_m === "number" ? estatisticas.area_m : null,
-    alcanceArremessoMetros: typeof estatisticas?.alcance_arremesso_m === "number" ? estatisticas.alcance_arremesso_m : null,
+    alcanceArremessoMetros: typeof estatisticas?.alcance_arremesso_m === "number" ? estatisticas.alcance_arremesso_m : arremessoDaDescricao(raw),
     alcance: (() => {
       const bruto = estatisticas?.alcance as Record<string, unknown> | undefined;
       if (!bruto || typeof bruto !== "object" || typeof bruto.tipo !== "string") return null;
@@ -294,8 +330,10 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
     // "3 usos" sem cargas_max estruturado vira carga: o Medkit tem 3 usos por unidade.
     cargasMax: typeof estatisticas?.cargas_max === "number" ? estatisticas.cargas_max
       : (usosDoItem(raw, estatisticas) ?? 0) > 1 ? usosDoItem(raw, estatisticas) : null,
-    periciaUso: typeof estatisticas?.pericia_teste === "string" ? estatisticas.pericia_teste : null,
+    periciaUso: typeof estatisticas?.pericia_teste === "string" ? periciaAtual(estatisticas.pericia_teste) : null,
     alvoUso: typeof estatisticas?.alvo === "string" ? estatisticas.alvo : null,
+    porteNoLivro: porteNoLivro(raw),
+    linha: asStringArray(asRecord(raw.dados_notion)?.secao).find((s) => /^ARMAS DE CRISTAL/i.test(s)),
     classePorte: typeof estatisticas?.classe_porte === "string" ? estatisticas.classe_porte : null,
     espacosTexto: typeof estatisticas?.espacos_texto === "string" ? estatisticas.espacos_texto
       : typeof estatisticas?.espacos_texto === "number" ? String(estatisticas.espacos_texto) : null,
@@ -377,7 +415,6 @@ export interface InventoryItemInstance {
    * guardar o mesmo handout duas vezes. Ver `lib/campaign/handoutItem.ts`.
    */
   origemHandout?: string;
-  modoAtaqueEscolhido?: string;
   municaoCarregadaSlug?: string;
   /** Fonte de recarga marcada como padrão nesta arma (tipo + lugar) — ver `reloadSources.ts`. */
   fonteRecargaPadrao?: { local: "suporte" | "acesso_rapido" | "mochila"; contentSlug: string };
@@ -390,8 +427,12 @@ export interface InventoryItemInstance {
    * como antes. Some quando o item muda de estado.
    */
   encaixeEscolhido?: EncaixeEscolhido;
+  /** Uma peça do kit em cada mão — ver `kits.ts`. Some quando o item sai da mão. */
+  segundaMao?: boolean;
   adquiridoEm: string;
   precoPago?: number;
+  /** Preço por unidade editado na ficha; vale no lugar do preço do modelo. Ausente = o do modelo. */
+  precoProprio?: number;
   /** Runas instaladas nesta instância (checkpoint v0.56) — ausente = nenhuma ainda. */
   runasInstaladas?: InstalledRune[];
   /** Camada textual/rastreável da instância; nunca gera ActiveEffect por si só. */
@@ -411,6 +452,12 @@ export interface InventoryItemInstance {
   equipamentoSlot?: "armadura" | "escudo";
   /** MIT atual da armadura — ausente até equipar pela primeira vez; então editável manualmente. */
   mitAtual?: number;
+  /**
+   * Armadura que cobre mais de uma região: cada região tem a própria MIT
+   * ("cabeca" | "tronco" | "bracos" | "pernas"). Região ausente cai em
+   * `mitAtual` (instâncias antigas) e depois no máximo do modelo.
+   */
+  mitPorRegiao?: Record<string, number>;
   /** PD atual do escudo — ausente até equipar/comprar; então editável manualmente. */
   pdAtual?: number;
   /**
@@ -923,9 +970,24 @@ export function setItemLoadoutState(character: Character, instanceId: string, es
     if (chosen) return setItemEmEncaixe(character, instanceId, chosen, catalogo);
     if (model.categoria === "armadura") return equipDefensiveItem(character, instanceId, model, catalogo);
   }
-  const next = { ...character, inventario: (character.inventario ?? []).map(i => i.id === instanceId ? { ...i, estado, encaixeEscolhido: undefined, ...(estado === "mochila" || estado === "abrigo" ? { equipadoDefensivo: false } : {}) } : i) };
+  const next = { ...character, inventario: (character.inventario ?? []).map(i => i.id === instanceId ? { ...semSegundaMao(i), estado, encaixeEscolhido: undefined, ...(estado === "mochila" || estado === "abrigo" ? { equipadoDefensivo: false } : {}) } : i) };
   // Falta de espaço na mochila não barra nada: o excesso fica contabilizado (régua do inventário).
   return next;
+}
+
+function semSegundaMao(i: InventoryItemInstance): InventoryItemInstance {
+  if (!("segundaMao" in i)) return i;
+  const { segundaMao: _, ...resto } = i;
+  return resto;
+}
+
+const outraMao = (e: EncaixeEscolhido): EncaixeEscolhido => (e === "arma_primaria" ? "arma_secundaria" : "arma_primaria");
+
+/** Esvazia um encaixe. O kit que está nas duas mãos continua na outra; o resto volta para a mochila. */
+export function tirarDoEncaixe(character: Character, instanceId: string, encaixe: string, catalogo?: Map<string, ItemContent>): Character {
+  const alvo = character.inventario?.find(i => i.id === instanceId);
+  if (!alvo || !nasDuasMaos(alvo) || (encaixe !== "arma_primaria" && encaixe !== "arma_secundaria")) return setItemLoadoutState(character, instanceId, "mochila", catalogo);
+  return { ...character, inventario: character.inventario!.map(i => i.id === instanceId ? { ...semSegundaMao(i), encaixeEscolhido: outraMao(encaixe) } : i) };
 }
 
 export function setItemEmEncaixe(character: Character, instanceId: string, encaixe: EncaixeEscolhido, catalogo?: Map<string, ItemContent>): Character {
@@ -950,11 +1012,16 @@ export function setItemEmEncaixe(character: Character, instanceId: string, encai
   }
   const estado: ItemLoadoutState = hands ? "empunhado" : encaixe.startsWith("acesso_rapido") ? "acesso_rapido" : "equipado";
   if (model?.categoria === "traje" && catalogo && (character.inventario ?? []).some(i => i.estado === "equipado" && catalogo.get(i.itemSlug)?.categoria === "armadura" && !model.compatibilidadeArmadura?.includes(catalogo.get(i.itemSlug)?.classeArmadura ?? ""))) return character;
+  // O kit que já está em uma mão põe outra peça na mão que faltava.
+  const dividir = hands && model?.categoria === "arma" && model.maos !== 2 && target.estado === "empunhado" && pecasDaArma(target) >= 2
+    && (nasDuasMaos(target) || (target.encaixeEscolhido ?? "arma_primaria") !== encaixe);
   const positions = estado === "acesso_rapido" ? [encaixe] : model ? equipmentPositions(model, encaixe) : [encaixe];
   const next = { ...character, inventario: (character.inventario ?? []).map(i => {
-    if (i.id === instanceId) return { ...i, estado, encaixeEscolhido: encaixe };
+    if (i.id === instanceId) return dividir ? { ...i, encaixeEscolhido: i.encaixeEscolhido ?? "arma_primaria", segundaMao: true } : { ...semSegundaMao(i), estado, encaixeEscolhido: encaixe };
     const occupied = catalogo ? occupiedEquipmentPositions(i, catalogo.get(i.itemSlug)) : i.estado === estado ? [i.encaixeEscolhido] : [];
-    if (occupied.some(p => positions.includes(p as EncaixeEscolhido))) return { ...i, estado: "mochila" as ItemLoadoutState, encaixeEscolhido: undefined, equipadoDefensivo: false };
+    // Só uma das mãos do kit foi ocupada: ele fica na outra.
+    if (nasDuasMaos(i) && positions.includes("arma_primaria") !== positions.includes("arma_secundaria")) return { ...semSegundaMao(i), encaixeEscolhido: outraMao(positions.includes("arma_primaria") ? "arma_primaria" : "arma_secundaria") };
+    if (occupied.some(p => positions.includes(p as EncaixeEscolhido))) return { ...semSegundaMao(i), estado: "mochila" as ItemLoadoutState, encaixeEscolhido: undefined, equipadoDefensivo: false };
     return i;
   }) };
   // Falta de espaço na mochila não barra a troca: guardar o item anterior
@@ -972,7 +1039,7 @@ export function juntarPilhasNaMochila(next: Character, antes: Character): Charac
   const simples = (i: InventoryItemInstance) => i.estado === "mochila" && !i.aljava && i.cargasAtual == null;
   let lista = next.inventario ?? [];
   for (const voltou of lista.filter(i => simples(i) && !estavaNaMochila.has(i.id))) {
-    const pilha = lista.find(i => i.id !== voltou.id && simples(i) && i.itemSlug === voltou.itemSlug);
+    const pilha = lista.find(i => i.id !== voltou.id && simples(i) && i.itemSlug === voltou.itemSlug && i.precoProprio === voltou.precoProprio);
     if (!pilha) continue;
     lista = lista.filter(i => i.id !== voltou.id).map(i => i.id === pilha.id ? { ...i, quantidade: i.quantidade + voltou.quantidade } : i);
   }
@@ -1000,6 +1067,22 @@ export function adjustItemQuantity(character: Character, instanceId: string, del
   const next = atual.map((item) =>
     item.id === instanceId ? { ...item, quantidade: Math.max(1, item.quantidade + delta) } : item,
   );
+  return { ...character, inventario: next };
+}
+
+/** Preço por unidade: o editado na ficha ou, sem ele, o do modelo. `null` = sem preço. */
+export function precoDaInstancia(instance: Pick<InventoryItemInstance, "precoProprio">, item: Pick<ItemContent, "preco"> | undefined): number | null {
+  return instance.precoProprio ?? item?.preco ?? null;
+}
+
+/** Grava o preço por unidade de UMA instância; `null` volta ao preço do modelo. */
+export function setItemPreco(character: Character, instanceId: string, preco: number | null): Character {
+  if (preco != null && !Number.isFinite(preco)) return character;
+  const next = (character.inventario ?? []).map((item) => {
+    if (item.id !== instanceId) return item;
+    const { precoProprio: _anterior, ...resto } = item;
+    return preco == null ? resto : { ...resto, precoProprio: Math.max(0, Math.round(preco)) };
+  });
   return { ...character, inventario: next };
 }
 
@@ -1103,10 +1186,8 @@ export function purchaseItem(params: {
   precoUnitario?: number;
   nowIso: string;
   /**
-   * Catálogo completo (opcional) — usado só para achar o nome exibível
-   * real da munição de fábrica (`inclui_na_compra` de arma de fogo/besta)
-   * quando o excedente cria uma instância nova de estoque. Sem isso,
-   * cai num fallback humanizado do slug (ex.: "mun_pistola" → "Mun pistola").
+   * Catálogo completo (opcional) — de onde sai o pacote de munição simples
+   * que acompanha arcos e bestas. Sem ele, a arma vem sem o pacote.
    */
   catalog?: ItemContent[];
   /** Mercador › Caderneta de Dívida (checkpoint talentos, Fase 12) — permite concluir a compra mesmo com saldo insuficiente; a carteira cai a 0 e o restante vira `saldoDevido` no resultado (o CHAMADOR persiste a dívida — esta função só resolve a compra em si). */
@@ -1183,15 +1264,14 @@ export function purchaseItem(params: {
     };
   }
 
-  if (ehMochilaMk(item)) {
-    const novas = Array.from({length: quantidade}, () => ({id: crypto.randomUUID(), itemSlug: item.slug, itemNome: item.nome, categoria: item.categoria, quantidade: 1, estado: "mochila" as const, adquiridoEm: nowIso, precoPago: totalCost / quantidade}));
+  if (ehMochilaMk(item) || item.unidadesSeparadas) {
+    const novas = Array.from({length: quantidade}, () => ({id: crypto.randomUUID(), itemSlug: item.slug, itemNome: item.nome, categoria: item.categoria, ...(item.unidadesSeparadas ? {subtipo: item.subtipo, propriedadesTecnicas: [], estadosTecnicos: []} : {}), quantidade: 1, estado: "mochila" as const, adquiridoEm: nowIso, precoPago: totalCost / quantidade}));
     return {character: {...character, carteira: {...carteira, [walletId]: walletAfter}, inventario: [...(character.inventario ?? []), ...novas]}, ok: true, instance: novas[novas.length - 1], totalCost, walletBefore: saldoAtual, walletAfter, valorPago, saldoDevido};
   }
 
   // Munição: derivar modo antes de criar instância.
   const modoMunicao = deriveModoMunicao(item.subtipo, item.municaoMax, item.municaoCompativelSlug);
-  const isArco = modoMunicao === "aljava";
-  const isCarregador = modoMunicao === "carregador" || modoMunicao === "virote";
+  const vemComPacote = modoMunicao === "aljava" || modoMunicao === "virote";
   const isMunicao = item.categoria === "municao";
 
   // Munição: unificar com stack existente do mesmo tipo em vez de criar
@@ -1219,83 +1299,34 @@ export function purchaseItem(params: {
         // — nunca inventado quando o campo está ausente (fica undefined).
         mitAtual: item.mitMax ?? undefined,
         pdAtual: item.pdMax ?? undefined,
-        // Munição atual (checkpoint v0.61): arma de fogo/besta nasce DESCARREGADA
-        // (0) por padrão — comprar a arma não cria munição do nada. Só carrega
-        // de fábrica se o modelo declarar `inclui_na_compra` (ver bloco abaixo,
-        // que também lida com o excedente indo para o estoque). Arcos usam Aljava.
-        municaoAtual: isCarregador && item.municaoMax != null ? 0 : undefined,
+        // Arma de fogo e de energia vem cheia. Arco e besta vêm descarregados,
+        // com um pacote de munição simples na mochila (abaixo).
+        municaoAtual: modoMunicao === "carregador" ? item.municaoMax ?? undefined : modoMunicao === "virote" ? 0 : undefined,
       };
 
-  // Suportes são adquiridos à parte. Um pacote explicitamente incluído vai para o estoque.
-  let nextCharacterBase: Character = {
-    ...character,
-    carteira: { ...carteira, [walletId]: walletAfter },
-    inventario: existingStack
-      ? (character.inventario ?? []).map((i) => (i.id === existingStack.id ? instance : i))
-      : [...(character.inventario ?? []), instance],
-  };
+  // Cada arma tem a sua munição: comprar duas cria duas, não uma pilha.
+  const armas = modoMunicao && quantidade > 1
+    ? Array.from({ length: quantidade }, (_, i) => ({ ...instance, id: i ? crypto.randomUUID() : instance.id, quantidade: 1, precoPago: precoUnitario }))
+    : [instance];
+  let inventario = existingStack
+    ? (character.inventario ?? []).map((i) => (i.id === existingStack.id ? instance : i))
+    : [...(character.inventario ?? []), ...armas];
 
-  if (isArco) {
-    const kit = parseKitQuantidade(item.inclui_na_compra);
-    const ammo = params.catalog?.find(m => m.categoria === "municao" && m.ammoFamilia === item.municaoCompativelSlug);
-    if (kit && ammo) nextCharacterBase = {...nextCharacterBase,inventario:[...(nextCharacterBase.inventario ?? []),{id:crypto.randomUUID(),itemSlug:ammo.slug,itemNome:ammo.nome,categoria:"municao",quantidade:kit,estado:"mochila",adquiridoEm:nowIso}]};
+  // Aljava e Cartucheira são compradas à parte; o pacote vai para a mochila.
+  const pacote = vemComPacote
+    ? params.catalog?.find((m) => m.categoria === "municao" && m.disponivelCatalogo !== false && m.ammoFamilia === item.municaoCompativelSlug)
+    : undefined;
+  const unidades = (parseKitQuantidade(item.inclui_na_compra) ?? pacote?.ammoKitQuantidade ?? 0) * quantidade;
+  if (pacote && unidades > 0) {
+    const pilha = inventario.find((i) => i.itemSlug === pacote.slug && i.categoria === "municao" && i.estado === "mochila");
+    inventario = pilha
+      ? inventario.map((i) => (i.id === pilha.id ? { ...i, quantidade: i.quantidade + unidades } : i))
+      : [...inventario, { id: crypto.randomUUID(), itemSlug: pacote.slug, itemNome: pacote.nome, categoria: "municao", subtipo: pacote.subtipo, quantidade: unidades,
+          estado: "mochila", adquiridoEm: nowIso, precoPago: 0, propriedadesTecnicas: [], estadosTecnicos: [] }];
   }
 
-  // Arma de fogo/besta (checkpoint v0.61): só carrega de fábrica se o
-  // modelo declarar `inclui_na_compra` (ex.: besta_leve → "6 virotes").
-  // A munição inicial vai PRIMEIRO para a própria arma (até municaoMax);
-  // o excedente vira estoque comum — nunca cria munição além do declarado.
-  if (isCarregador && !existingStack) {
-    const kitInicial = parseKitQuantidade(item.inclui_na_compra);
-    const municaoSlug = item.municaoCompativelSlug;
-    if (kitInicial && kitInicial > 0 && municaoSlug) {
-      const municaoMax = item.municaoMax ?? 0;
-      const carregada = Math.min(kitInicial, municaoMax);
-      const excedente = kitInicial - carregada;
-
-      nextCharacterBase = {
-        ...nextCharacterBase,
-        inventario: (nextCharacterBase.inventario ?? []).map((i) =>
-          i.id === instance.id ? { ...i, municaoAtual: carregada } : i,
-        ),
-      };
-
-      if (excedente > 0) {
-        const municaoNome =
-          params.catalog?.find((i) => i.slug === municaoSlug)?.nome ??
-          municaoSlug.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-        const existingAmmo = nextCharacterBase.inventario!.find((i) => i.itemSlug === municaoSlug && i.categoria === "municao");
-        if (existingAmmo) {
-          nextCharacterBase = {
-            ...nextCharacterBase,
-            inventario: nextCharacterBase.inventario!.map((i) =>
-              i.id === existingAmmo.id ? { ...i, quantidade: i.quantidade + excedente } : i,
-            ),
-          };
-        } else {
-          const ammoInst: InventoryItemInstance = {
-            id: crypto.randomUUID(),
-            itemSlug: municaoSlug,
-            itemNome: municaoNome,
-            categoria: "municao",
-            subtipo: "municao",
-            quantidade: excedente,
-            estado: "mochila",
-            adquiridoEm: nowIso,
-            precoPago: 0,
-            propriedadesTecnicas: [],
-            estadosTecnicos: [],
-          };
-          nextCharacterBase = {
-            ...nextCharacterBase,
-            inventario: [...nextCharacterBase.inventario!, ammoInst],
-          };
-        }
-      }
-    }
-  }
-
-  return { character: nextCharacterBase, ok: true, totalCost, walletBefore: saldoAtual, walletAfter, instance, valorPago, saldoDevido };
+  const nextCharacterBase: Character = { ...character, carteira: { ...carteira, [walletId]: walletAfter }, inventario };
+  return { character: nextCharacterBase, ok: true, totalCost, walletBefore: saldoAtual, walletAfter, instance: armas[0], valorPago, saldoDevido };
 }
 
 // ---------------------------------------------------------------------
@@ -1565,8 +1596,9 @@ export function getItemPdBase(instance: Pick<InventoryItemInstance, "pdAtual">, 
 }
 
 /** MIT-BASE atual da instância (sem Toque de Midas) — mesmo critério de `getItemPdBase`. */
-export function getItemMitBase(instance: Pick<InventoryItemInstance, "mitAtual">, item?: Pick<ItemContent, "mitMax">): number {
-  return instance.mitAtual ?? item?.mitMax ?? 0;
+export function getItemMitBase(instance: Pick<InventoryItemInstance, "mitAtual" | "mitPorRegiao">, item?: Pick<ItemContent, "mitMax">, regiao?: string): number {
+  const daRegiao = regiao ? instance.mitPorRegiao?.[regiao] : undefined;
+  return daRegiao ?? instance.mitAtual ?? item?.mitMax ?? 0;
 }
 
 /** PD temporário RESTANTE de Toque de Midas (granted - consumed), 0 se inativo/expirado. Pool separado do PD-base. */
@@ -1583,9 +1615,9 @@ export function getItemPdAtual(instance: InventoryItemInstance, item?: Pick<Item
 }
 
 /** MIT-BASE + bônus de Toque de Midas ativo (mit) — o total efetivamente em vigor AGORA. */
-export function getItemMitAtual(instance: InventoryItemInstance, item?: Pick<ItemContent, "mitMax">, nowIso?: string): number {
+export function getItemMitAtual(instance: InventoryItemInstance, item?: Pick<ItemContent, "mitMax">, nowIso?: string, regiao?: string): number {
   const bonus = isItemTemporaryEffectActive(instance, nowIso) ? instance.toqueDeMidas?.modifiers.mit ?? 0 : 0;
-  return getItemMitBase(instance, item) + bonus;
+  return getItemMitBase(instance, item, regiao) + bonus;
 }
 
 /**
@@ -1688,14 +1720,24 @@ export function unequipDefensiveItem(character: Character, instanceId: string): 
   return { ...character, inventario: next };
 }
 
-/** Ajusta MIT atual manualmente — nunca negativo, nunca acima do máximo conhecido (se houver). */
-export function setItemMitAtual(character: Character, instanceId: string, value: number, mitMax?: number | null): Character {
+/**
+ * Ajusta MIT atual manualmente — nunca negativo, nunca acima do máximo
+ * conhecido (se houver). Com `regiao`, muda só a MIT daquela região
+ * (armadura de várias regiões); sem ela, a MIT única da peça.
+ */
+export function setItemMitAtual(character: Character, instanceId: string, value: number, mitMax?: number | null, regiao?: string): Character {
   const clamped = Math.max(0, Math.trunc(Number.isFinite(value) ? value : 0));
   const bonus=(character.inventario?.find(i=>i.id===instanceId)?.propriedadesTecnicas??[]).filter(p=>p.workshopAuthor && p.key==="blindagem").length*3;
   const bounded = mitMax != null ? Math.min(clamped, mitMax+bonus) : clamped;
   const inventario = character.inventario ?? [];
-  const next = inventario.map((i) => (i.id === instanceId ? { ...i, mitAtual: bounded } : i));
+  const next = inventario.map((i) => (i.id !== instanceId ? i
+    : regiao ? { ...i, mitPorRegiao: { ...i.mitPorRegiao, [regiao]: bounded } } : { ...i, mitAtual: bounded }));
   return { ...character, inventario: next };
+}
+
+/** Regiões que têm MIT própria: só armadura que cobre mais de uma. */
+export function regioesComMitPropria(item: Pick<ItemContent, "categoria" | "regioes"> | undefined): string[] {
+  return item?.categoria === "armadura" && item.regioes.length > 1 ? item.regioes : [];
 }
 
 /** Ajusta PD atual manualmente — mesmo critério de `setItemMitAtual`. */
@@ -1744,7 +1786,11 @@ export function workshopDefenseBonus(instance: Pick<InventoryItemInstance,"propr
   return (instance.propriedadesTecnicas??[]).filter(p=>p.workshopAuthor && p.key===(kind==="mit"?"blindagem":"reforco")).length*(kind==="mit"?3:5);
 }
 
-export interface ArmaduraVestida { instance: InventoryItemInstance; item: ItemContent; mitMax: number; mitAtual: number; tipoProtecao: string | null }
+export interface ArmaduraVestida {
+  instance: InventoryItemInstance; item: ItemContent; mitMax: number; mitAtual: number; tipoProtecao: string | null;
+  /** Presente quando a MIT é desta região (armadura de várias regiões) — repassar a `setItemMitAtual`. */
+  regiao?: string;
+}
 
 export interface EquippedDefenseProfile {
   /**
@@ -1785,9 +1831,15 @@ export function getEquippedDefenseProfile(character: Pick<Character, "inventario
   return profile;
 }
 
-/** A armadura vestida que cobre esta região ("cabeca" | "tronco" | "bracos" | "pernas"), se houver. */
+/**
+ * A armadura vestida que cobre esta região ("cabeca" | "tronco" |
+ * "bracos" | "pernas"), se houver — com a MIT DESTA região quando a
+ * peça cobre mais de uma.
+ */
 export function armaduraDaRegiao(defense: EquippedDefenseProfile | undefined, regiao: string): ArmaduraVestida | undefined {
-  return defense?.armaduras.find((a) => a.item.regioes.includes(regiao));
+  const armadura = defense?.armaduras.find((a) => a.item.regioes.includes(regiao));
+  if (!armadura || !regioesComMitPropria(armadura.item).includes(regiao)) return armadura;
+  return { ...armadura, regiao, mitAtual: getItemMitAtual(armadura.instance, armadura.item, undefined, regiao) };
 }
 
 // ---------------------------------------------------------------------
@@ -2002,6 +2054,7 @@ export function canSplitInstanceQuantity(instance: InventoryItemInstance): boole
   if ((instance.estadosTecnicos?.length ?? 0) > 0) return false;
   if (instance.equipadoDefensivo) return false;
   if (instance.mitAtual != null) return false;
+  if (instance.mitPorRegiao != null) return false;
   if (instance.pdAtual != null) return false;
   if (instance.toqueDeMidas != null) return false; // efeito de Toque de Midas pertence a UMA unidade física — força transferência da instância inteira.
   if (instance.sobregravacao != null) return false; // Sobregravação (autoria/aliados/multiplicador) pertence a UMA unidade física — mesma regra do Toque de Midas, nunca perder a autorização num split parcial.
@@ -2070,6 +2123,7 @@ export function splitInventoryInstance(
     estado: instance.estado,
     adquiridoEm: nowIso,
     precoPago: instance.precoPago,
+    ...(instance.precoProprio != null ? { precoProprio: instance.precoProprio } : {}),
   };
   const sourceRemainder: InventoryItemInstance = { ...instance, quantidade: instance.quantidade - qty };
   return { ok: true, movedInstance, sourceRemainder };

@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { BatteryCharging, Bomb, Crosshair, Expand, EyeOff, Minus, Plus, Scale, ShieldPlus, Split, Timer, Zap, type LucideIcon } from "lucide-react";
+import { BatteryCharging, Bomb, Expand, EyeOff, Minus, Plus, Scale, ShieldPlus, Split, Timer, Zap, type LucideIcon } from "lucide-react";
 import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
 import { useDicaPortal } from "@/features/vtt/painel/ui/DicaPortal";
 import { JanelaFicha } from "./JanelaFicha";
 
 const ICONE: Record<string, LucideIcon> = {
   "Surto de Energia": BatteryCharging,
-  "Surto de Foco": Crosshair,
   "Surto de Desequilíbrio": Scale,
   "Surto de Impacto": Bomb,
   "Surto de Urgência": Timer,
@@ -54,7 +53,7 @@ export function SurtoJanela({ usada, limite, dado, marcas, onEscolher, onFechar 
       sub={[<span key="l" className="pf-tag hx-amb">Ação livre</span>, <span key="s" className="pf-tag hx-dim">Sobrecarga <b className="hx-amb">{usada}</b>/{limite}</span>]}
       onFechar={onFechar}
       rodape={(
-        <button type="button" className="pf-rolar" disabled={!disponivel || enviando} data-testid="surto-liberar"
+        <button type="button" className="botao botao--solid" disabled={!disponivel || enviando} data-testid="surto-liberar"
           onClick={() => { if (enviando || !disponivel) return; setEnviando(true); onEscolher(surto.nome, pontos); }}>
           Liberar <small>{curto(surto.nome)}</small>
         </button>

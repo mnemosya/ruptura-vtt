@@ -24,13 +24,11 @@ import {
 import {
   VitrineBandeja, VitrineCampos, VitrineDadosEFaixa, VitrineMesa3D, VitrineMoldura, VitrineRolador,
 } from "./GaleriaRolagem";
-import { TrilhaFaccoes } from "@/features/vtt/turnos/TrilhaFaccoes";
-import "@/features/vtt/turnos/trilha-compacta.css";
+import "@/features/vtt/combate/combate.css";
 /* O HUD já tinha um harness visual próprio, com as quatro situações
    montadas (`/dev/vtt-hud`). Ele entra na galeria REAPROVEITADO, não
    copiado: duas fixtures do mesmo HUD envelheceriam em ritmos
    diferentes, e a que ninguém abre é a que passa a mentir. */
-import { VitrineCartaoToken } from "./GaleriaCartaoToken";
 import { InventarioHudGaleria } from "./GaleriaInventarioHud";
 import { MercadoHud } from "./hud/MercadoHud";
 import { EquipamentoHud } from "./hud/EquipamentoHud";
@@ -48,36 +46,12 @@ import { VitrineAcoesArea, VitrineJanelasAdmin, VitrineMapa } from "./GaleriaPal
 import {
   RepetidosAbas, RepetidosBotoes, RepetidosCampos, RepetidosChips, RepetidosEstados,
 } from "./GaleriaRepetidos";
-import { NucleoRodada } from "@/features/vtt/turnos/NucleoRodada";
-import { PainelRodadas } from "@/features/vtt/turnos/PainelRodadas";
-import { ProvedorJanelasFerramenta } from "@/features/vtt/shell/JanelaFerramenta";
-import type { EstadoTrilha, Lado, Participante } from "@/features/vtt/turnos/modelo";
+import { JanelaDoCombate } from "@/features/vtt/combate/JanelaDoCombate";
+import { ColunasDeTurno } from "@/features/vtt/combate/TurnosNoPalco";
+import { aplicarComando, comecarCombate, type Lado } from "@/features/vtt/combate/modelo";
 import type { TokenApresentacao } from "@/features/vtt/dominio/tokenApresentacao";
 
 /* ── fixtures ───────────────────────────────────────────────────── */
-
-function participante(over: Partial<Participante> & Pick<Participante, "id" | "nome" | "lado">): Participante {
-  return {
-    declaracao: null, paComprometido: null, paTotal: 4, paGasto: 0, reflexos: 2,
-    agiuEm: [], fragmentouEm: null, encerrou: false, incapaz: null, ...over,
-  };
-}
-
-const ELENCO: Participante[] = [
-  participante({ id: "t1", nome: "Mara Venn", lado: "pj", reflexos: 4 }),
-  participante({ id: "t2", nome: "Corvo", lado: "pj", reflexos: 3 }),
-  participante({ id: "t3", nome: "Sentinela da Doca", lado: "pn" }),
-  participante({ id: "t4", nome: "Contrabandista", lado: "pn" }),
-  participante({ id: "t5", nome: "Estivador", lado: "pn" }),
-];
-
-function trilha(over: Partial<EstadoTrilha> = {}): EstadoTrilha {
-  return {
-    modo: "combate", rodada: 1, janela: "rapidos",
-    ultimoLado: null, agindoId: null, ladoSurpresa: null,
-    participantes: ELENCO.map((p) => ({ ...p })), ...over,
-  };
-}
 
 function token(id: string, nome: string, sigla: string, lado: Lado): TokenApresentacao {
   return {
@@ -97,32 +71,6 @@ const TOKENS: TokenApresentacao[] = [
   token("t5", "Estivador", "#4", "pn"),
 ];
 
-/**
- * Estados do núcleo da rodada.
- *
- * Só os que EXISTEM como desenho: os dois nós do Figma e a variação de
- * janela, que é a mesma peça com o outro acento. Inventar cartões pra
- * combinações que ninguém desenhou enche a página de coisa que não é
- * referência de nada — e faz a revisão aprovar o que eu chutei.
- */
-const NUCLEOS: {
-  chave: string; titulo: string; nota: string;
-  props: Omit<React.ComponentProps<typeof NucleoRodada>, "onAvancarJanela" | "onProximaRodada">;
-}[] = [
-  {
-    chave: "repouso", titulo: "Repouso", nota: "Figma 440:1827 — sem notícia, sem rodapé.",
-    props: { trilha: trilha(), agindo: null, vez: null, janelaAcabou: false },
-  },
-  {
-    chave: "concluida", titulo: "Janela concluída", nota: "Figma 440:2643 — régua, estado e ação.",
-    props: { trilha: trilha(), agindo: null, vez: null, janelaAcabou: true },
-  },
-  {
-    chave: "lentos", titulo: "Lentos", nota: "A mesma peça na outra janela: o acento vira âmbar.",
-    props: { trilha: trilha({ janela: "lentos" }), agindo: null, vez: null, janelaAcabou: true },
-  },
-];
-
 /* ── navegação ──────────────────────────────────────────────────── */
 
 /**
@@ -130,8 +78,8 @@ const NUCLEOS: {
  *
  * A navegação tem DOIS níveis, os dois em abas horizontais:
  *
- *   FAMÍLIA  (Turnos, Cards do Chat Log, …)
- *   COMPONENTE (Núcleo da rodada · Janela de Rodadas | Mensagem · Rolagem · …)
+ *   FAMÍLIA  (Combate, Cards do Chat Log, …)
+ *   COMPONENTE (Janela Combate · Colunas de turno | Mensagem · Rolagem · …)
  *
  * Horizontal e em dois níveis porque a galeria só cresce: uma lista
  * vertical com tudo volta a ser o scroll que a página tinha antes, só
@@ -162,74 +110,22 @@ function Secao({ titulo, sub, children }: { titulo: string; sub: ReactNode; chil
   );
 }
 
-function NucleoDaRodada() {
-  return (
-    <Secao
-      titulo="Núcleo da rodada"
-      sub={<>A placa fixa no topo do palco. Figma <code>440:1827</code> (repouso) e <code>440:2643</code> (com ação). Componente: <code>_turnos/NucleoRodada.tsx</code>.</>}
-    >
-      <div className="gal-grade">
-        {NUCLEOS.map((n) => (
-          <figure key={n.chave} className="gal-cartao">
-            <div className="gal-palco rv-palco">
-              {/* A placa é `position: absolute` com `left: 50%` — o palco
-                  de mentira aqui reproduz só isso: um bloco posicionado,
-                  do tamanho de um pedaço de mesa. */}
-              <NucleoRodada {...n.props} onAvancarJanela={SEM_EFEITO} onProximaRodada={SEM_EFEITO} />
-            </div>
-            <figcaption>
-              <strong>{n.titulo}</strong>
-              <span>{n.nota}</span>
-            </figcaption>
-          </figure>
-        ))}
-      </div>
-    </Secao>
-  );
-}
+const EM_CURSO = aplicarComando(comecarCombate(TOKENS.map((t) => ({ id: t.id, nome: t.nome, lado: t.lado })), null), { t: "acao", id: "t1", pa: 1 });
 
-function JanelaDeRodadas() {
-  const [painel, setPainel] = useState<"configuracao" | "ativo">("ativo");
-  const trilhaDoPainel = painel === "ativo"
-    ? trilha({ rodada: 1, participantes: ELENCO.map((p, i) => ({ ...p, incapaz: i === 4 ? { motivo: "inconsciente" } : null })) })
-    : null;
+function JanelaCombate() {
+  const [emCurso, setEmCurso] = useState(false);
   return (
-    <Secao
-      titulo="Janela de Rodadas"
-      sub={<>A ferramenta tem dois desenhos inteiros: montar o combate e administrar o que está em curso. Componente: <code>_turnos/PainelRodadas.tsx</code>.</>}
-    >
-      <div className="gal-abas" role="tablist" aria-label="Estado da janela de Rodadas">
-        {(["configuracao", "ativo"] as const).map((v) => (
-          <button key={v} type="button" role="tab" aria-selected={painel === v}
-            className="gal-aba" onClick={() => setPainel(v)}>
-            {v === "configuracao" ? "Configuração" : "Combate ativo"}
+    <Secao titulo="Janela Combate" sub={<>Montar o combate e, depois, a trégua e o fim. Componente: <code>combate/JanelaDoCombate.tsx</code>.</>}>
+      <div className="gal-abas" role="tablist" aria-label="Estado da janela Combate">
+        {([false, true] as const).map((v) => (
+          <button key={String(v)} type="button" role="tab" aria-selected={emCurso === v} className="gal-aba" onClick={() => setEmCurso(v)}>
+            {v ? "Em curso" : "Começar"}
           </button>
         ))}
       </div>
-      {/* Sem o provedor a janela nunca resolve a posição de abertura e
-          fica em `visibility: hidden` — ela lê a âncora lembrada por
-          usuário/campanha. Ids fabricados: aqui nada é gravado que
-          importe, mas o componente exige o par. */}
-      <div className="gal-palco gal-palco--alto rv-palco">
-        <ProvedorJanelasFerramenta campaignId="galeria" usuarioId="galeria">
-          <PainelRodadas
-            key={painel}
-            ehNarrador
-            tokens={TOKENS}
-            trilha={trilhaDoPainel}
-            oculta={false}
-            ocupado={false}
-            erro={null}
-            onIniciar={SEM_EFEITO}
-            onEncerrar={SEM_EFEITO}
-            onAdicionar={SEM_EFEITO}
-            onRemover={SEM_EFEITO}
-            onAlternarIncapaz={SEM_EFEITO}
-            onEncerrarParticipacao={SEM_EFEITO}
-            onAlternarOculta={SEM_EFEITO}
-            onFechar={SEM_EFEITO}
-          />
-        </ProvedorJanelasFerramenta>
+      <div className="gal-palco gal-palco--alto">
+        <JanelaDoCombate key={String(emCurso)} tokens={TOKENS} trilha={emCurso ? EM_CURSO : null} ocupado={false}
+          onComecar={SEM_EFEITO} onElenco={SEM_EFEITO} onTregua={SEM_EFEITO} onChave={SEM_EFEITO} onEncerrar={SEM_EFEITO} onFechar={SEM_EFEITO} />
       </div>
     </Secao>
   );
@@ -266,28 +162,11 @@ function pendente(grupo: string, rotulo: string, arquivo: string, precisa: strin
   };
 }
 
-function TrilhaDeFaccoes() {
+function ColunasDosTurnos() {
   return (
-    <Secao
-      titulo="Trilha de facções"
-      sub={<>Os dois trilhos laterais do palco, com o núcleo da rodada entre eles. Componente: <code>_turnos/TrilhaFaccoes.tsx</code>.</>}
-    >
-      <div className="gal-palco gal-palco--alto">
-        <TrilhaFaccoes
-          trilha={trilha({ agindoId: "t1" })}
-          ehNarrador
-          tokenPorId={new Map(TOKENS.map((t) => [t.id, t]))}
-          selecionadoId="t1"
-          podeComandar={() => true}
-          onDeclarar={SEM_EFEITO}
-          onAssumir={SEM_EFEITO}
-          onConcluir={SEM_EFEITO}
-          onCancelar={SEM_EFEITO}
-          onEncerrar={SEM_EFEITO}
-          onAvancarJanela={SEM_EFEITO}
-          onProximaRodada={SEM_EFEITO}
-          onFocar={SEM_EFEITO}
-        />
+    <Secao titulo="Colunas de turno" sub={<>PJ à esquerda e PN à direita, com os PA de cada um. Componente: <code>combate/TurnosNoPalco.tsx</code>.</>}>
+      <div className="gal-palco gal-palco--alto cbt">
+        <ColunasDeTurno trilha={EM_CURSO} tokenPorId={new Map(TOKENS.map((t) => [t.id, t]))} onFocar={SEM_EFEITO} onMenu={SEM_EFEITO} />
       </div>
     </Secao>
   );
@@ -305,7 +184,7 @@ function montarPecas(campaignId: string | null): Peca[] { return [
   { chave: "magias-hud", grupo: "Console do personagem", rotulo: "Magias (HUD)", render: () => (
     <Secao
       titulo="Aba Magias — versão HUD (prévia)"
-      sub={<>Anel das seis vertentes, grimório por nível e leitura completa em modal (custo de mana e PA, CD = 6 + nível). Cores de vertente canônicas. O mesmo componente do Console, com dados de exemplo. Componente: <code>features/ficha/console/panels/hud/MagiasHud.tsx</code>.</>}
+      sub={<>Anel das seis vertentes, grimório por nível e leitura completa em modal (custo de mana e PA, CD = 6 + 2 × nível). Cores de vertente canônicas. O mesmo componente do Console, com dados de exemplo. Componente: <code>features/ficha/console/panels/hud/MagiasHud.tsx</code>.</>}
     >
       <MagiasHud />
     </Secao>
@@ -347,9 +226,8 @@ function montarPecas(campaignId: string | null): Peca[] { return [
     </Secao>
   ) },
 
-  { chave: "nucleo", grupo: "Turnos", rotulo: "Núcleo da rodada", render: () => <NucleoDaRodada /> },
-  { chave: "rodadas", grupo: "Turnos", rotulo: "Janela de Rodadas", render: () => <JanelaDeRodadas /> },
-  { chave: "faccoes", grupo: "Turnos", rotulo: "Trilha de facções", render: () => <TrilhaDeFaccoes /> },
+  { chave: "combate", grupo: "Combate", rotulo: "Janela Combate", render: () => <JanelaCombate /> },
+  { chave: "turnos", grupo: "Combate", rotulo: "Colunas de turno", render: () => <ColunasDosTurnos /> },
   ...GRUPOS_CARDS.map((g) => ({
     chave: `card-${g.chave}`,
     grupo: "Cards do Chat Log",
@@ -461,14 +339,6 @@ function montarPecas(campaignId: string | null): Peca[] { return [
   { chave: "mapa-areas", grupo: "Mapa e HUD", rotulo: "Camada de áreas", render: () => (
     <Secao titulo="Camada de áreas" sub={<>Disco, setor e segmento sobre o mapa, com o realce das células que cumprem a regra dos 50% — desligável, para inspecionar só a forma. Use o botão <em>Áreas</em>. Componente: <code>_mapa/CamadaAreas.tsx</code>.</>}>
       <VitrineMapa />
-    </Secao>
-  ) },
-  { chave: "hud-token", grupo: "Mapa e HUD", rotulo: "Cartão do token", render: () => (
-    <Secao
-      titulo="Cartão do token"
-      sub={<>Os três estados do cartão que aparece ao parar o ponteiro sobre um token: sem permissão nenhuma (só o nome), podendo ver, e controlando. Quem decide é o servidor — a galeria usa <code>dadosFixos</code> e não chama action nenhuma. Componente: <code>_shell/CartaoTokenHover.tsx</code>.</>}
-    >
-      <VitrineCartaoToken />
     </Secao>
   ) },
   { chave: "mapa-token", grupo: "Mapa e HUD", rotulo: "Gerenciador de token", render: () => (

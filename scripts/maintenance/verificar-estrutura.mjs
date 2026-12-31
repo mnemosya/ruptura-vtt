@@ -1,5 +1,5 @@
 /** Verifica caminhos sem carregar a aplicação, executar os scripts ou abrir o banco. */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
@@ -37,6 +37,30 @@ for (const arquivo of config.fileNames) {
       erros.push(`${origem} depende da camada de interface em ${destino}`);
     }
   }
+}
+
+// Versões exibidas vêm do package.json e de VERSAO_ATUAL_COMPENDIO (compendio/tipos.ts), nunca de um número escrito no texto.
+const versaoEscrita = /(RUPTURA|ENGINE)\s+v\d+\.\d/;
+for (const arquivo of config.fileNames) {
+  const origem = caminho(arquivo);
+  if (!/^src\/(app|features|components)\//.test(origem) || origem.startsWith("src/app/dev/")) continue;
+  readFileSync(arquivo, "utf8").split("\n").forEach((linha, i) => {
+    if (versaoEscrita.test(linha) && !/^\s*(\*|\/\/|\/\*|\{\/\*)/.test(linha)) {
+      erros.push(`${origem}:${i + 1} escreve a versão à mão; use NEXT_PUBLIC_APP_VERSION ou VERSAO_ATUAL_COMPENDIO`);
+    }
+  });
+}
+
+// Conflito nunca sai com SQLSTATE 40001: o PostgREST repete a transação sem parar.
+// A 20261230210000 limpou as funções antigas; daqui em diante, nenhuma migração nova pode usar o código.
+const LIMPEZA_DO_40001 = "20261230210000_sem_40001_nas_funcoes.sql";
+const usa40001 = /(errcode\s*=\s*|sqlstate\s+)'(40001|serialization_failure)'/i;
+for (const nome of readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql") && f > LIMPEZA_DO_40001)) {
+  readFileSync(`supabase/migrations/${nome}`, "utf8").split("\n").forEach((linha, i) => {
+    if (usa40001.test(linha.replace(/--.*$/, ""))) {
+      erros.push(`supabase/migrations/${nome}:${i + 1} sinaliza conflito com 40001; use errcode = 'check_violation'`);
+    }
+  });
 }
 
 console.log(`${Object.keys(pacote.scripts).length} comandos npm e ${total} imports internos verificados.`);

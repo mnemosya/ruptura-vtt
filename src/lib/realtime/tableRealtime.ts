@@ -197,20 +197,37 @@ export function subscribeToCampaignRealtime(params: {
   };
 }
 
-export function subscribeToCharacterRealtime(params: {
-  characterId: string;
-  onChange: (payload: RealtimeEventLike) => void;
-  onStatusChange?: (status: RealtimeStatus) => void;
-}): () => void {
+interface OuvinteDaFicha { onChange: (payload: RealtimeEventLike) => void; onStatusChange?: (status: RealtimeStatus) => void }
+interface CanalDaFicha { canal: RealtimeChannel; ouvintes: Set<OuvinteDaFicha>; status: RealtimeStatus; fechar?: ReturnType<typeof setTimeout> }
+/**
+ * Um canal por ficha, dividido entre todos que a ouvem. Na mesa, a barra
+ * do combate, o Console e o painel de ação olham para a mesma ficha, e o
+ * Realtime recusa um segundo `on` em um canal já assinado — com um erro
+ * que derruba a página.
+ */
+const canaisDeFicha = new Map<string, CanalDaFicha>();
+/** O canal espera um pouco antes de fechar: quem sai e quem entra costumam se cruzar. */
+const ESPERA_PARA_FECHAR_MS = 1000;
+
+export function subscribeToCharacterRealtime(params: { characterId: string } & OuvinteDaFicha): () => void {
   const client = getBrowserSupabaseClient();
   if (!client) {
     params.onStatusChange?.("disabled");
     return () => {};
   }
 
-  const channel: RealtimeChannel = client
-    .channel(buildCharacterChannelName(params.characterId))
-    .on(
+  const { characterId } = params;
+  const ouvinte: OuvinteDaFicha = { onChange: params.onChange, onStatusChange: params.onStatusChange };
+  let aberto = canaisDeFicha.get(characterId);
+  if (aberto) {
+    clearTimeout(aberto.fechar);
+    aberto.ouvintes.add(ouvinte);
+    ouvinte.onStatusChange?.(aberto.status);
+  } else {
+    const novo: CanalDaFicha = { canal: client.channel(buildCharacterChannelName(characterId)), ouvintes: new Set([ouvinte]), status: "connecting" };
+    aberto = novo;
+    canaisDeFicha.set(characterId, novo);
+    novo.canal.on(
       "postgres_changes",
       // SEM FILTRO no servidor, e recorte do personagem AQUI.
       //
@@ -229,15 +246,22 @@ export function subscribeToCharacterRealtime(params: {
       // de saudável enquanto deixa de sincronizar.
       { event: "UPDATE", schema: "public", table: "characters" },
       (payload) => {
-        const novo = (payload as { new?: { id?: string } }).new;
-        if (novo?.id !== params.characterId) return;
-        params.onChange(payload as unknown as RealtimeEventLike);
+        if ((payload as { new?: { id?: string } }).new?.id !== characterId) return;
+        for (const o of [...novo.ouvintes]) o.onChange(payload as unknown as RealtimeEventLike);
       },
-    )
-    .subscribe((status) => params.onStatusChange?.(mapSupabaseChannelStatus(status)));
+    ).subscribe((status) => {
+      novo.status = mapSupabaseChannelStatus(status);
+      for (const o of [...novo.ouvintes]) o.onStatusChange?.(novo.status);
+    });
+  }
 
+  const meu = aberto;
   return () => {
-    client.removeChannel(channel);
+    if (!meu.ouvintes.delete(ouvinte) || meu.ouvintes.size > 0) return;
+    meu.fechar = setTimeout(() => {
+      canaisDeFicha.delete(characterId);
+      void client.removeChannel(meu.canal);
+    }, ESPERA_PARA_FECHAR_MS);
   };
 }
 

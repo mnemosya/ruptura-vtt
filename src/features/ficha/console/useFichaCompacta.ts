@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * FICHA COMPACTA — abaixo de 900px de largura de tela (celular, janela
+ * FICHA COMPACTA — abaixo de 768px de largura de tela (celular, janela
  * estreita) o Console deixa de ser janela flutuante: ocupa a tela toda,
  * as abas descem para uma barra fixa embaixo e cada aba vira uma coluna
  * só. A composição muda quase toda por CSS (`@media (max-width:
- * 899.98px)` em `console.css` e nas folhas das abas); este hook serve ao
+ * 767.98px)` em `console.css` e nas folhas das abas); este hook serve ao
  * que precisa de JS: não arrastar/redimensionar, não desenhar os
  * controles de janela, orientação do trilho para leitores de tela.
  *
@@ -15,7 +15,7 @@
 
 import { useSyncExternalStore } from "react";
 
-export const MQ_FICHA_COMPACTA = "(max-width: 899.98px)";
+export const MQ_FICHA_COMPACTA = "(max-width: 767.98px)";
 
 function assinar(avisar: () => void) {
   const mq = window.matchMedia(MQ_FICHA_COMPACTA);

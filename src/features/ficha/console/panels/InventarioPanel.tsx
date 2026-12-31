@@ -30,11 +30,14 @@ import { ehMochilaMk } from "@/lib/character/backpacks";
 import { useCallback, useState, type ReactNode } from "react";
 import { espacosDaInstancia, espacosDoItem } from "@/lib/character/carga";
 import { ocupacao } from "@/lib/character/supportLoadout";
-import { ataqueCorpoACorpo, somarCorpoNoDano } from "@/lib/character/attackWeapon";
+import { somaCorpoNoDano, somarCorpoNoDano } from "@/lib/character/attackWeapon";
 import type { InventoryItemInstance, ItemContent, ItemLoadoutState } from "@/lib/character";
+import { precoDaInstancia } from "@/lib/character/inventory";
 import { TextoComRegras } from "../TextoComRegras";
 import { itemCabeNoSlot, type BodySlotId } from "../slots";
 import type { ConsoleApi } from "../types";
+import { SEM_MESA, type NaMesa } from "../naMesa";
+import { deriveItemUseKind } from "@/lib/character/itemUse";
 import { pecaDe } from "./EquipmentPanel";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { InventarioHud, type DestinoHud, type ItemHud, type LocalHud } from "@/features/inventario/InventarioHud";
@@ -121,6 +124,9 @@ const DESTINOS: {
   { id: "mochila", label: "Mochila", estado: "mochila" },
   { id: "abrigo", label: "Abrigo", estado: "abrigo" },
 ];
+
+const REGIOES_CORPO = DESTINOS.filter((d): d is typeof d & { slot: BodySlotId } =>
+  d.slot === "cabeca" || d.slot === "tronco" || d.slot === "membro_superior" || d.slot === "membro_inferior");
 
 const OCULTAVEL_ROTULO: Record<string, string> = {
   sim: "Sim",
@@ -214,7 +220,7 @@ export function itemDoHud(api: ConsoleApi, instancia: InventoryItemInstance): It
   const modelo = api.catalogo.get(instancia.itemSlug);
   const objeto = !!instancia.origemHandout && ehObjetoDeHandout(instancia.itemSlug);
   const categoria = modelo?.categoria ?? instancia.categoria;
-  const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, instancia.modoAtaqueEscolhido);
+  const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0);
   const alcance = descricaoDoAlcance(modelo);
   const ocultavel = descricaoDeOcultavel(modelo);
 
@@ -251,7 +257,9 @@ export function itemDoHud(api: ConsoleApi, instancia: InventoryItemInstance): It
     tipo: modelo ? grupoESubDoModelo(modelo).tipo ?? null : null,
     espacosPorItem: objeto ? 0 : espacosDoItem(modelo),
     ocupa: espacosDaInstancia(instancia, modelo),
-    preco: modelo?.preco ?? null,
+    preco: precoDaInstancia(instancia, modelo),
+    precoDoLivro: modelo?.preco ?? null,
+    precoEditado: instancia.precoProprio != null,
     descricao: descricao ? <TextoComRegras texto={descricao} glossario={api.glossario} /> : null,
     destaque: dano ? { rotulo: "Dano", valor: dano.dado, sufixo: dano.tipo } : null,
     pa: modelo?.custoPaUso ?? null,
@@ -299,7 +307,7 @@ const ORDEM_PESO = ["leves", "dias", "dios", "pesadas", "pesados"];
 
 /** Ordem das subcategorias na lista lateral; as não listadas vêm depois. */
 const ORDEM_SUB = [
-  "Armas brancas", "Armas de disparo", "Armas corpo a corpo", "Armas de arremesso e disparo", "Armas de fogo", "Armas de energia",
+  "Armas brancas", "Armas de disparo", "Armas corpo a corpo", "Armas de arremesso e disparo", "Armas de fogo", "Armas de energia", "Armas de cristalídeo",
   "Equipamentos de mobilidade", "Veículos", "Módulos veiculares",
 ];
 
@@ -355,7 +363,7 @@ export function grupoESubDoModelo(modelo: ItemContent): Pick<ProdutoHud, "grupo"
   if (!g) return {};
   // Armas se dividem pelo subtipo do conteúdo ("ARMAS DE FOGO" → "Armas de fogo").
   const sub = (modelo.categoria === "arma" || modelo.categoria === "escalpo") && modelo.subtipo
-    ? frase(modelo.subtipo)
+    ? frase(modelo.linha ?? modelo.subtipo)
     : g.prefixo === "dispositivos_tecnologicos" ? null : SUB_DA_CATEGORIA[modelo.categoria] ?? null;
   const i = sub ? ORDEM_SUB.indexOf(sub) : -1;
   return { grupo: { id: g.prefixo, nome: g.nome }, sub, subOrdem: i >= 0 ? i : undefined,
@@ -424,7 +432,7 @@ export function produtoDoModelo(api: Pick<ConsoleApi, "catalogo" | "glossario" |
   };
 }
 
-export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; onGerenciarSuporte?: (id: string) => void }) {
+export function InventarioPanel({ api, naMesa = SEM_MESA, onGerenciarSuporte }: { api: ConsoleApi; naMesa?: NaMesa; onGerenciarSuporte?: (id: string) => void }) {
   const [mercado, setMercado] = useState(false);
   const fecharMercado = useCallback(() => setMercado(false), []);
   const inventario = api.character.inventario ?? [];
@@ -444,7 +452,12 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
   const destinosDe = (item: ItemHud): DestinoHud[] => {
     const instancia = porId.get(item.id);
     const modelo = instancia ? api.catalogo.get(instancia.itemSlug) : undefined;
+    // Armadura de várias regiões veste todas de uma vez: um destino só.
+    const regioesArmadura = modelo?.categoria === "armadura" ? REGIOES_CORPO.filter((d) => itemCabeNoSlot(modelo, d.slot)) : [];
+    const coberturaUnica = regioesArmadura.length > 1 ? (regioesArmadura.find((d) => d.id === "tronco") ?? regioesArmadura[0]).id : null;
+    const coberturaRotulo = regioesArmadura.length >= 4 ? "Corpo inteiro" : regioesArmadura.map((d) => d.label).join(" e ");
     return DESTINOS.filter((d) => {
+      if (coberturaUnica && regioesArmadura.some((r) => r.id === d.id) && d.id !== coberturaUnica) return false;
       // Os encaixes específicos aparecem quando aceitam este item.
       if (d.slot && !["arma_primaria", "arma_secundaria", "acesso_rapido_1", "acesso_rapido_2"].includes(d.slot)) return itemCabeNoSlot(modelo, d.slot);
       if (d.id === "equipado") return !!modelo && !modelo.suporteMunicao && ["acessorio", "mobilidade", "veiculo"].includes(modelo.categoria);
@@ -454,7 +467,7 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
       const jaEsta = d.estado != null && instancia?.estado === d.estado;
       return {
         id: d.id,
-        rotulo: d.label,
+        rotulo: d.id === coberturaUnica ? coberturaRotulo : d.label,
         motivo: d.indisponivel ?? (!cabe
           ? `${item.categoriaRotulo} não vai para ${d.label.toLocaleLowerCase("pt-BR")}.`
           : jaEsta ? "O item já está aqui." : null),
@@ -545,6 +558,9 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
               // Objeto de handout: abre o documento na mesa (Examinar).
               const inst = api.character.inventario?.find((i) => i.id === id);
               if (inst?.origemHandout && ehObjetoDeHandout(inst.itemSlug)) return lerNaMesa(inst.origemHandout, "entregue");
+              const modelo = inst && api.catalogo.get(inst.itemSlug);
+              // Na mesa, a mesma tela de Usar item do mapa: em quem, e o custo de sacar.
+              if (modelo && deriveItemUseKind(modelo) && inst.estado !== "abrigo" && naMesa.fazer({ faz: "opcao", chave: `item:${id}` })) return;
               api.usarItem(id);
             }}
             onAjustar={(id, d) => api.ajustarQuantidade(id, d)}
@@ -561,6 +577,7 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
               if (d?.slot) api.equiparNoSlot(id, d.slot);
               else if (d?.estado) api.moverItemPara(id, d.estado);
             }}
+            onDefinirPreco={api.somenteLeitura ? undefined : api.definirPrecoDoItem}
             onDescartar={(id) => api.descartarItem(id)}
             onGerenciarSuporte={api.somenteLeitura ? undefined : onGerenciarSuporte}
             // O modal de item é o MESMO da aba Equipamentos.
@@ -607,13 +624,20 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
  */
 export function descricaoDoDano(modelo: ItemContent | undefined, corpo?: number, modoId?: string | null): { dado: string; tipo: string | null } | null {
   if (!modelo?.danoBase) return null;
-  // Na ficha (com o Corpo do personagem), corpo a corpo já mostra Corpo somado; no Mercado, o dado puro.
-  const dado = corpo != null && ataqueCorpoACorpo(modelo, modoId) ? somarCorpoNoDano(modelo.danoBase, corpo) : modelo.danoBase;
+  // Na ficha (com o Corpo do personagem), o dano já mostra Corpo somado; no Mercado, o dado puro.
+  const base = (modelo.modosAtaque?.find((m) => m.id === modoId) ?? modelo.modosAtaque?.[0])?.dado_dano ?? modelo.danoBase;
+  const dado = corpo != null && somaCorpoNoDano(modelo, modoId) ? somarCorpoNoDano(base, corpo) : base;
   if (modelo.subtipoDano) return { dado, tipo: modelo.subtipoDano };
   if (modelo.subtiposDanoPossiveis.length > 0) {
     return { dado, tipo: modelo.subtiposDanoPossiveis.join("/\n") };
   }
   return { dado, tipo: modelo.tipoDano };
+}
+
+/** Arma que também se arremessa: o dano de cada jeito, já com o Corpo. Quem escolhe é o ataque. */
+export function danosPorModo(modelo: ItemContent | undefined, corpo: number): { dado: string; nome: string }[] | null {
+  const modos = modelo?.modosAtaque ?? [];
+  return modos.length < 2 ? null : modos.map((m) => ({ dado: descricaoDoDano(modelo, corpo, m.id)?.dado ?? m.dado_dano, nome: m.id === "arremesso" ? "Arremesso" : "Corpo a corpo" }));
 }
 
 /** O alcance como se lê: "Adjacente", "Adjacente (até 2 m)", "10 m (máx 20 m)". */

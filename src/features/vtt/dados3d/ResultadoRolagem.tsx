@@ -909,15 +909,16 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
   /** Texto menor depois do rótulo, enquanto não carrega (a fórmula, na janela da ficha). */
   detalhe?: ReactNode;
   /**
-   * "f" = pele da linha F (janela Rolar Dados do VTT): `jf-prim` em
+   * "f" = pele da linha F (janela Rolar Dados do VTT): `botao--solid` em
    * largura inteira, chanfro no wrapper (`.rv-rolar-f`, em
    * `janela-dados.css`). SÓ a pele muda — carga, anéis, tremor,
    * teclado e disparo são exatamente os mesmos, porque o Console e o
    * card de ataque continuam no visual clássico e uma segunda cópia
    * deste botão divergiria no primeiro ajuste de comportamento.
    */
-  /** "ficha" = pele da janela de rolagem da aba Personagem (`.pf-rolar`). */
-  variante?: "classica" | "f" | "ficha";
+  /** "ficha" = pele da janela de rolagem da aba Personagem (`.botao--solid` neutro). */
+  /** "acao" = o Confirmar da janela de ação do token. */
+  variante?: "classica" | "f" | "ficha" | "acao";
 }) {
   const [carga, setCarga] = useState(0);
   const [carregando, setCarregando] = useState(false);
@@ -1069,17 +1070,19 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
         ? { color: "#08111c", background: sobre ? "#cfeff4" : fundoOcioso, border: `1px solid ${sobre ? "#cfeff4" : ACCENTS.cyan.hex}` }
         : { color: ACCENTS.cyan.hex, background: fundoOcioso, border: `1px solid ${ACCENTS.cyan.hex}88` };
   const rotulo = carregando ? "Solte para lançar!" : label;
-  const ehF = variante === "f" || variante === "ficha";
-  // Pele F: o idle/hover/desabilitado vêm da folha (`jf-prim`); inline
+  const ehF = variante !== "classica";
+  // Fora da clássica, os estados vêm do pack (`.botao`); inline
   // só o que é dinâmico — a cor e o brilho da carga.
   const estiloBotao: CSSProperties = ehF
     ? {
         position: "relative", overflow: "hidden", width: "100%",
         transform: batendo && !noMaximo ? "scale(1.032)" : "scale(1)",
-        transition: batendo ? "none" : "transform .09s ease-out, color .12s, background .15s, filter .12s",
+        // A transição é a do pack (`.botao`); o aperto é a carga, sem encolher.
+        scale: "none", ...(carregando ? { transition: batendo ? "none" : "transform .09s ease-out" } : null),
         boxShadow: brilho > 0 ? `0 0 ${brilho}px ${corCarga}55, 0 0 ${brilho * 2}px ${corCarga}18` : undefined,
         touchAction: "none", userSelect: "none",
-        ...(carregando && !disabled ? { background: corCarga, color: "#08111c" } : null),
+        // Na ficha a carga entra pelo fundo do pack, que respeita o chanfro do solid.
+        ...(carregando && !disabled ? { ...(variante === "ficha" ? { ["--botao-f" as string]: corCarga } : { background: corCarga }), color: "#08111c" } : null),
       }
     : {
         position: "relative", overflow: "hidden",
@@ -1093,10 +1096,10 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
         // Chanfro maior que o padrão dos controles (7px): é o botão principal.
         ["--rv-notch" as string]: "12px",
       };
-  const classeBotao = variante === "ficha"
-    ? `pf-rolar${noMaximo ? " rup-charge-shake" : ""}`
+  const classeBotao = variante === "ficha" || variante === "acao"
+    ? `${variante === "ficha" ? "botao botao--solid botao--neutro" : "botao"}${noMaximo ? " rup-charge-shake" : ""}`
     : ehF
-    ? `jf-prim${carregando ? " is-carga" : ""}${noMaximo ? " rup-charge-shake" : ""}`
+    ? `botao botao--solid${noMaximo ? " rup-charge-shake" : ""}`
     : noMaximo ? "rv-botao-rolar rup-charge-shake" : "rv-botao-rolar";
   return (
     <div className={variante === "f" ? "rv-rolar-f" : undefined} style={{ position: "relative" }}>

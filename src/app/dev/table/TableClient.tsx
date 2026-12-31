@@ -33,6 +33,7 @@ import { buildCampaignEndSceneSummary } from "@/lib/table/endSceneSummary";
 import {
   characterDerivedFormulas,
   computeDerivedStats,
+  pisoPeNegativo,
   normalizeCharacter,
   applyGmDamage,
   applyGmHealing,
@@ -693,7 +694,7 @@ function formatSystemLog(type: string, payload: Record<string, unknown>): string
     const resistance = typeof payload.resistance === "object" && payload.resistance !== null ? (payload.resistance as Record<string, unknown>) : null;
     if (resistance) {
       const acoes = names(resistance.acoes);
-      // CD numérica calculada (regra do VTT: 6 + nível da vertente) — nunca a fórmula bruta do conteúdo.
+      // CD numérica calculada (regra do VTT: 6 + 2 × nível da vertente) — nunca a fórmula bruta do conteúdo.
       const cd = typeof resistance.cd === "number" ? String(resistance.cd) : "nível da vertente não definido";
       partes.push(`resistência ${acoes.join("/") || "?"} CD ${cd}`);
     }
@@ -1495,7 +1496,6 @@ export default function TableClient({ mesasIniciais, personagensIniciais, curren
         marginDamageModifier,
         mit,
         nowIso,
-        collapseRules: regras?.colapso,
         round: targetNormalizado.current_round,
         scene: targetNormalizado.current_scene,
       });
@@ -1802,7 +1802,6 @@ export default function TableClient({ mesasIniciais, personagensIniciais, curren
         marginDamageModifier,
         mit,
         nowIso,
-        collapseRules: regras?.colapso,
         round: targetNormalizado.current_round,
         scene: targetNormalizado.current_scene,
       });
@@ -1977,7 +1976,7 @@ export default function TableClient({ mesasIniciais, personagensIniciais, curren
     const form = gmDanoForm[characterId];
     if (!record || !form || !form.valor) return;
     const nowIso = new Date().toISOString();
-    const result = applyGmDamage(record.payload, form.recurso, form.valor, nowIso);
+    const result = applyGmDamage(record.payload, form.recurso, form.valor, nowIso, pisoPeNegativo(computeDerivedStats(record.payload.atributos, regras, record.payload.mana_bonus_ruptura ?? 0, characterDerivedFormulas(record.payload)).pe_max));
     await persistGmMutation({
       characterId,
       nextCharacter: result.character,

@@ -27,11 +27,13 @@
  * `tests/unit/test-vtt-painel-feed.ts`.
  */
 
+import { partesDoDano } from "../../combate/troca";
 import type { TableLogEntry, TableLogVisibility } from "@/lib/table";
 /* Type-only: some na compilação, então o módulo continua PURO (o teste
    em node nunca carrega o componente). É o que evita duplicar a união
    das seis faixas em dois lugares que precisariam mudar juntos. */
 import type { ResultKey } from "@/features/vtt/dados3d/ResultadoRolagem";
+import { semArmaBase } from "@/lib/character/itemDisplayName";
 import { lerClassificacaoMargem } from "@/lib/dice/types";
 
 /** Versão do contrato de card. Sobe quando a FORMA de um card muda de um jeito que o render antigo não entenderia. */
@@ -230,7 +232,7 @@ export interface CartaoHabilidade extends CartaoComum {
   formula: string | null;
   custoPa: number;
   custoClasse: string | null;
-  dado: { valor: number; faces: 4 | 6; bonus: number } | null;
+  dado: { valor: number; faces: number; bonus: number } | null;
   resultado: { valor: number; rotulo: string; antes: number | null; depois: number | null } | null;
 }
 
@@ -245,6 +247,9 @@ export type EstadoAtaque =
   | "errou"
   | "cancelado";
 
+/** Quem ainda pode usar uma habilidade antes de o dano entrar. */
+export interface VezNoDano { characterId: string; nome: string; papel: "atacante" | "alvo"; ehPn: boolean }
+
 export interface CartaoAtaque extends CartaoComum {
   kind: "ataque";
   workflowId: string;
@@ -254,12 +259,14 @@ export interface CartaoAtaque extends CartaoComum {
   atacante: string;
   tags: string[];
   custos: ModuloCartao[];
-  /** Módulos do ATAQUE (dados, atributo, perícia, modificador). */
+  /** A conta do ATAQUE: dado, atributo, perícia e modificador. */
   modulosAtaque: ModuloCartao[];
-  /** Módulos da DEFESA do alvo. */
+  /** A conta da DEFESA do alvo. */
   modulosDefesa: ModuloCartao[];
   totalAtaque: number | null;
   totalDefesa: number | null;
+  /** Sem defesa: a CD que o ataque enfrentou, já com a cobertura. */
+  cdDoAtaque: number | null;
   alvo: string | null;
   alvoTokenId: string | null;
   alvoCharacterId: string | null;
@@ -271,6 +278,8 @@ export interface CartaoAtaque extends CartaoComum {
   defesaNome: string | null;
   /** O ataque é do fluxo CONTESTADO da mesa (tem passos de defesa e região). */
   contestado: boolean;
+  /** Resolvido na faixa do combate: aqui o cartão é só o registro. */
+  naMesa: boolean;
   /** Faces de cada rolagem do ataque contestado, para o cartão mostrar os dados. */
   dadosAtaque: number[];
   dadosDefesa: number[];
@@ -279,16 +288,34 @@ export interface CartaoAtaque extends CartaoComum {
   efeitosClasse?: EfeitoNoCard[];
   /** Fórmula do dano da arma ("1d6") — o atacante rola isto ao escolher a região. */
   danoFormula: string | null;
+  /** Rajada: disparos somados na fórmula (1 = disparo simples). */
+  disparos: number;
   acertou: boolean | null;
   margem: number | null;
   faixaMargem: string | null;
   dano: number | null;
   danoTipo: string | null;
+  /** Combate no mapa: do dano rolado ao que saiu da vida. `doPn`: quanto a armadura segurou é só do narrador. */
+  contaDoDano?: { partes: { valor: number; tipo: string }[]; rolado: number; mitigado: number; doPn: boolean; /** Além do alcance eficaz, a Dispersão causou metade do dano. */ metade?: true };
   regiao: string | null;
   mitigacao: number | null;
   /** Preenchido quando o dano já foi aplicado — `PV anterior → PV atual`. */
   pvAntes: number | null;
   pvDepois: number | null;
+  /** O dano entra sozinho depois de rolado (`avancarDanoAction`). */
+  danoDireto: boolean;
+  /** O atacante é PN: as habilidades dele são do narrador. */
+  atacanteEhPn: boolean;
+  /** O dano espera a decisão desta pessoa. */
+  vez: VezNoDano | null;
+  /** Quantas pessoas já dispensaram a vez neste ataque. */
+  dispensas: number;
+  /** O narrador encerrou o ataque antes do dano. */
+  encerrado?: boolean;
+  /** O narrador devolveu este dano. */
+  desfeito: boolean;
+  /** Há o que desfazer (só chega ao narrador). */
+  podeDesfazer: boolean;
   /** `true` quando esta entrada é apenas de MAGIA (acento violeta, rótulo diferente). */
   magica: boolean;
 }
@@ -364,7 +391,7 @@ export interface CartaoEfeito extends CartaoComum {
  * mostra em que segmento ela está. Antes todos caíam em `CartaoEfeito`
  * com `acao: "dano"` forçado, e os cinco saíam com a mesma cara.
  */
-export type FaseColapso = "iniciado" | "avancado" | "estabilizado" | "retomado" | "encerrado" | "desfecho";
+export type FaseColapso = "iniciado" | "avancado" | "resistiu" | "estabilizado" | "retomado" | "encerrado" | "desfecho";
 
 export interface CartaoColapso extends CartaoComum {
   kind: "colapso";
@@ -585,6 +612,42 @@ export const EXCLUIDOS_DO_FEED: Record<string, string> = {
   profile_event: "mecanismo de perfil removido do produto (migrations 0051-0058)",
   scene_rupture_pending: "aviso redundante com o card de pendência de Ruptura",
   sobrecarga_troca: "troca pelo Dado de Sobrecarga — atualiza o card da rolagem",
+  attack_damage_waiting: "de quem é a vez antes do dano — atualiza o card do ataque",
+  attack_ability_declined: "\"Não usar\" uma habilidade — atualiza o card do ataque",
+  attack_class_effect: "habilidade usada depois do dano — atualiza o card do ataque",
+  attack_damage_snapshot: "o que o dano mudou na ficha, para o Desfazer — só do narrador",
+  attack_damage_undone: "dano desfeito ou reaplicado — atualiza o card do ataque",
+  attack_defense_proposed: "defesa automática ainda não liberada — só do narrador, aparece na faixa do combate",
+  attack_pushed: "para onde o Empurrão levou o alvo — o mapa mostra",
+  attack_wound: "Ferimento escolhido num Dano Massivo — a faixa do combate mostra e a ficha guarda",
+  magia_passo: "andamento de uma conjuração — a faixa do combate mostra; o cartão é o spell_cast",
+  objeto_fora: "mina ou carga escondida que saiu do mapa — só atualiza a mesa de quem sabia dela",
+  prova_passo: "andamento de um teste do combate — a faixa do combate mostra",
+  prova_snapshot: "o que a ação mudou na ficha, para o Desfazer — só do narrador",
+  magia_fora: "magia que dura, lançada sem combate — o mapa mostra",
+  magia_snapshot: "o que a magia mudou na ficha, para o Desfazer — só do narrador",
+  arma_pulso: "onde o Pulso Batedor achou gente — só quem atirou e o narrador, no mapa",
+  arma_velada: "de que arma saiu o Disparo Velado — só quem atirou e o narrador, no mapa",
+  attack_cancelled: "ataque cancelado antes da defesa — tira o card do feed",
+  attack_closed: "ataque encerrado ou reaberto pelo narrador — atualiza o card do ataque",
+};
+
+/** O que cada um desses eventos muda no card do ataque a que pertence. */
+const ATUALIZA_ATAQUE: Record<string, (c: CartaoAtaque, p: P) => Partial<CartaoAtaque> | null> = {
+  attack_damage_waiting: (c, p) => {
+    const v = p.vez as Partial<VezNoDano> | undefined;
+    // Uma habilidade usada troca a versão do ataque: a vez antiga não vale mais.
+    if (p.ataqueLogId !== c.id || c.estado !== "aguardando_aplicacao" || typeof v?.characterId !== "string" || typeof v.nome !== "string") return null;
+    return { vez: { characterId: v.characterId, nome: v.nome, papel: v.papel === "alvo" ? "alvo" : "atacante", ehPn: v.ehPn === true } };
+  },
+  attack_ability_declined: (c) => ({ vez: null, dispensas: c.dispensas + 1 }),
+  attack_class_effect: (c, p) => {
+    const novos = efeitosClasseDoPayload({ efeitosClasse: [p.efeito] });
+    return novos?.length ? { efeitosClasse: [...(c.efeitosClasse ?? []), ...novos] } : null;
+  },
+  attack_damage_snapshot: () => ({ podeDesfazer: true }),
+  attack_damage_undone: (_c, p) => ({ desfeito: p.desfeito === true }),
+  attack_closed: (c, p) => ({ encerrado: p.encerrado === true && (c.estado === "aguardando_defesa" || c.estado === "aguardando_dano") }),
 };
 
 // =====================================================================
@@ -898,26 +961,41 @@ function projetarHabilidade(entry: TableLogEntry): CartaoHabilidade | null {
     formula: txt(p, "formula"),
     custoPa: Math.max(0, num(p, "custoPa") ?? 0),
     custoClasse: txt(p, "custoClasse"),
-    dado: (faces === 4 || faces === 6) && dado != null && Number.isInteger(dado) && dado >= 1 && dado <= faces
+    dado: faces != null && [4, 6, 8, 10, 12].includes(faces) && dado != null && Number.isInteger(dado) && dado >= 1 && dado <= faces
       ? { valor: dado, faces, bonus: num(p, "bonus") ?? 0 } : null,
     resultado: valor != null && rotulo ? { valor, rotulo, antes: num(r, "antes"), depois: num(r, "depois") } : null,
   };
 }
 
+/** O que cada defesa da regra soma ao dado. */
+const SOMA_DA_DEFESA: Record<string, string> = {
+  Esquivar: "Corpo e Reflexos", Bloquear: "Corpo e Reflexos", Aparar: "Corpo e Luta",
+  "Resistir (Vigor)": "Corpo e Vigor", "Resistir (Mobilidade)": "Corpo e Mobilidade",
+};
+
+/** A conta de um teste: dado, o que soma a ele e o modificador. Parcela zero não aparece. */
+function contaDoTeste(dados: number[], parcelas: unknown, modificador: number | null, total: number | null, soma = "atributo e perícia"): ModuloCartao[] {
+  const conta: ModuloCartao[] = dados.map((d) => ({ rotulo: "dado", valor: String(d) }));
+  if (!conta.length) return conta;
+  if (Array.isArray(parcelas)) {
+    for (const x of parcelas as P[]) {
+      const nome = txt(x, "nome"), valor = num(x, "valor");
+      if (nome && valor) conta.push({ rotulo: nome, valor: sinal(valor) });
+    }
+  } else if (dados.length === 1 && total != null) {
+    // Ataque de antes de as parcelas serem gravadas: o que falta para o total.
+    const resto = total - dados[0] - (modificador ?? 0);
+    if (resto) conta.push({ rotulo: soma, valor: sinal(resto) });
+  }
+  if (modificador) conta.push({ rotulo: "mod", valor: sinal(modificador) });
+  return conta;
+}
+
 function projetarAtaque(entry: TableLogEntry): CartaoFeed {
   const p = entry.payload as P;
   const magica = entry.type.startsWith("spell_");
-  const modAtaque: ModuloCartao[] = [];
-  const dadosAtaque = numeros(p, "dadosAtaque", "atacanteDados");
-  if (dadosAtaque.length > 0) dadosAtaque.forEach((d, i) => modAtaque.push({ rotulo: i === 0 ? "DADO" : `D${i + 1}`, valor: String(d) }));
-  const modA = num(p, "modificadorAtaque", "atacanteModificador");
-  if (modA != null) modAtaque.push({ rotulo: "MOD", valor: sinal(modA) });
-
-  const modDefesa: ModuloCartao[] = [];
-  const dadosDefesa = numeros(p, "dadosDefesa", "defensorDados");
-  if (dadosDefesa.length > 0) dadosDefesa.forEach((d, i) => modDefesa.push({ rotulo: i === 0 ? "DEF" : `D${i + 1}`, valor: String(d) }));
-  const modD = num(p, "modificadorDefesa", "defensorModificador");
-  if (modD != null) modDefesa.push({ rotulo: "MOD", valor: sinal(modD) });
+  const modAtaque = contaDoTeste(numeros(p, "dadosAtaque", "atacanteDados"), p.parcelasAtaque, num(p, "modificadorAtaque", "atacanteModificador"), num(p, "totalAtaque", "atacanteTotal"));
+  const modDefesa = contaDoTeste(numeros(p, "dadosDefesa", "defensorDados"), p.parcelasDefesa, num(p, "modificadorDefesa", "defensorModificador"), num(p, "totalDefesa", "defensorTotal"), SOMA_DA_DEFESA[txt(p, "defesaNome") ?? ""]);
 
   const custos: ModuloCartao[] = [];
   const pa = num(p, "paGasto", "custoPa");
@@ -932,21 +1010,28 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
   const pvDepois = num(p, "pvDepois", "pvAtual");
   const dano = num(p, "dano", "danoTotal", "danoAplicado");
 
-  const contestado = txt(p, "source") === "vtt_ataque_contestado";
+  // Aplicar o dano troca o `source`; a marca `danoDireto` continua no card resolvido.
+  const contestado = txt(p, "source") === "vtt_ataque_contestado" || p.danoDireto === true;
   const totalDefesa = num(p, "totalDefesa", "defensorTotal");
+  const base = num(p, "cdDoAtaque"), cdDoAtaque = base === null ? null : base + (num(p, "modificadorDefesa") ?? 0);
   const estado: EstadoAtaque =
     pvDepois != null || p.danoAplicado === true ? "resolvido"
-      : acertou === false ? "errou"
-        : dano != null ? "aguardando_aplicacao"
-          : contestado && totalDefesa == null ? "aguardando_defesa"
+      // Bloqueado não é erro: o dano vai para o escudo.
+      : acertou === false && !(p.bloqueou === true && dano != null) ? "errou"
+        // Sem ficha não há PV para descontar: o ataque termina no dano rolado.
+        : dano != null ? (contestado && p.danoDireto !== true && !txt(p, "alvoCharacterId") ? "resolvido" : "aguardando_aplicacao")
+          : contestado && totalDefesa == null && cdDoAtaque == null ? "aguardando_defesa"
             : "aguardando_dano";
 
+  const tipos = dano === null ? [] : partesDoDano(p, dano).map((x) => x.tipo), rolado = num(p, "danoBruto") ?? dano;
   return {
     ...comum(entry),
+    // Aplicado o dano, `characterNome` é o alvo; o card continua sendo de quem atacou.
+    autoria: { ...autoriaDe(entry), ...(txt(p, "atacanteNome") ? { nome: txt(p, "atacanteNome")!, tipo: "personagem" as const } : {}) },
     kind: "ataque",
     workflowId: txt(p, "workflowId", "attackId") ?? entry.id,
     estado,
-    nome: txt(p, "armaNome", "spellNome", "magiaNome", "nome") ?? (magica ? "Ataque mágico" : "Ataque"),
+    nome: semArmaBase(txt(p, "armaNome", "spellNome", "magiaNome", "nome") ?? (magica ? "Ataque mágico" : "Ataque")),
     atacante: txt(p, "atacanteNome", "characterNome") ?? "—",
     tags: lista(p, "tags", "propriedades"),
     custos,
@@ -954,6 +1039,7 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
     modulosDefesa: modDefesa,
     totalAtaque: num(p, "totalAtaque", "atacanteTotal"),
     totalDefesa,
+    cdDoAtaque,
     alvo: txt(p, "alvoNome", "defensorNome", "targetCharacterName"),
     alvoTokenId: txt(p, "alvoTokenId"),
     alvoCharacterId: txt(p, "alvoCharacterId", "defensorCharacterId", "targetCharacterId"),
@@ -961,6 +1047,7 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
     regioesPermitidas: Array.isArray(p.regioesPermitidas) ? (p.regioesPermitidas as unknown[]).filter((x): x is string => typeof x === "string") : [],
     defesaNome: txt(p, "defesaNome"),
     contestado,
+    naMesa: p.troca === true,
     dadosAtaque: numeros(p, "dadosAtaque", "atacanteDados"),
     dadosDefesa: numeros(p, "dadosDefesa", "defensorDados"),
     dadosDano: numeros(p, "dadosDano"),
@@ -972,15 +1059,23 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
     }) : undefined,
     efeitosClasse: efeitosClasseDoPayload(p),
     danoFormula: txt(p, "danoFormula"),
+    disparos: num(p, "disparos") ?? 1,
     acertou,
     margem: num(p, "margem"),
     faixaMargem: txt(p, "faixaMargem", "margemRotulo", "banda"),
     dano,
-    danoTipo: txt(p, "danoTipo", "tipoDano"),
+    danoTipo: tipos.length > 1 ? tipos.join(" e ") : txt(p, "danoTipo", "tipoDano"),
+    ...(p.troca === true && rolado !== null ? { contaDoDano: { partes: partesDoDano(p, rolado), rolado, mitigado: num(p, "mitigado") ?? 0, doPn: (p.alvoOriginal as P | undefined)?.pn === true, ...(p.dispersao === "longe" ? { metade: true as const } : {}) } } : {}),
     regiao: txt(p, "regiaoRotulo", "regiao"),
     mitigacao: num(p, "mitigacao", "mit"),
     pvAntes,
     pvDepois,
+    danoDireto: p.danoDireto === true,
+    atacanteEhPn: p.atacanteEhPn === true,
+    vez: null,
+    dispensas: 0,
+    desfeito: false,
+    podeDesfazer: false,
     magica,
   };
 }
@@ -1087,10 +1182,12 @@ function projetarEfeito(entry: TableLogEntry): CartaoFeed {
 const FASE_COLAPSO: Record<string, FaseColapso> = {
   collapse_started: "iniciado",
   collapse_advanced: "avancado",
+  collapse_held: "resistiu",
   collapse_stabilized: "estabilizado",
   collapse_resumed: "retomado",
   collapse_ended: "encerrado",
   collapse_outcome: "desfecho",
+  collapse_additional_damage_advance: "avancado",
 };
 
 function projetarColapso(entry: TableLogEntry): CartaoFeed {
@@ -1099,7 +1196,7 @@ function projetarColapso(entry: TableLogEntry): CartaoFeed {
   return {
     ...comum(entry),
     kind: "colapso",
-    fase: FASE_COLAPSO[entry.type] ?? "avancado",
+    fase: FASE_COLAPSO[entry.type] ?? (p.result === "maintained" || p.result === "survived" ? "resistiu" : "avancado"),
     recurso: bruto === "pv" ? "PV" : bruto === "pe" ? "PE" : bruto,
     alvo: txt(p, "characterNome", "alvoNome"),
     segmento: num(p, "segmentos", "segmento"),
@@ -1299,6 +1396,7 @@ export const PROJETORES: Record<string, Projetor> = {
   scene_effect_expired: projetarEfeito,
   collapse_started: projetarColapso,
   collapse_advanced: projetarColapso,
+  collapse_held: projetarColapso,
   collapse_stabilized: projetarColapso,
   collapse_resumed: projetarColapso,
   collapse_ended: projetarColapso,
@@ -1399,7 +1497,15 @@ export function projetarFeed(logsCronologicos: readonly TableLogEntry[]): Cartao
   /** id da rolagem → índice em `cartoes` (para a troca de Sobrecarga). */
   const porRolagem = new Map<string, number>();
 
+  const cancelados = new Set<string>();
+
   for (const entry of logsCronologicos) {
+    if (entry.type === "attack_cancelled") {
+      cancelados.add(txt(entry.payload as P, "workflowId") ?? "");
+      continue;
+    }
+    // Desfeito o Substituir, o ataque da máquina volta a valer.
+    if (entry.type === "attack_declared" && (entry.payload as P).reabriu === true) cancelados.delete(txt(entry.payload as P, "workflowId") ?? "");
     /* A troca pelo Dado de Sobrecarga não vira card: muda o da rolagem. */
     if (entry.type === "sobrecarga_troca") {
       const t = entry.payload as P;
@@ -1434,6 +1540,16 @@ export function projetarFeed(logsCronologicos: readonly TableLogEntry[]): Cartao
       continue;
     }
 
+    const atualizar = ATUALIZA_ATAQUE[entry.type];
+    if (atualizar) {
+      const p = entry.payload as P;
+      const alvo = porWorkflow.get(txt(p, "workflowId") ?? "");
+      const ataque = alvo != null ? cartoes[alvo] : null;
+      const mudanca = ataque?.kind === "ataque" ? atualizar(ataque, p) : null;
+      if (mudanca) cartoes[alvo!] = { ...(ataque as CartaoAtaque), ...mudanca };
+      continue;
+    }
+
     const cartao = projetarEntrada(entry);
     if (!cartao) continue;
 
@@ -1448,9 +1564,11 @@ export function projetarFeed(logsCronologicos: readonly TableLogEntry[]): Cartao
       porTeste.set(raiz, cartoes.length);
     }
     if (cartao.kind === "ataque" || cartao.kind === "magia") {
-      const anterior = porWorkflow.get(cartao.workflowId);
+      // O narrador fez o ataque voltar para antes do dano: o cartão é o mesmo.
+      const voltouDe = txt(entry.payload as P, "voltouDe") ?? "", anterior = porWorkflow.get(cartao.workflowId) ?? porWorkflow.get(voltouDe);
       if (anterior != null) {
         cartoes[anterior] = cartao;
+        porWorkflow.set(cartao.workflowId, anterior);
         continue;
       }
       porWorkflow.set(cartao.workflowId, cartoes.length);
@@ -1461,7 +1579,7 @@ export function projetarFeed(logsCronologicos: readonly TableLogEntry[]): Cartao
     }
     cartoes.push(cartao);
   }
-  return cartoes;
+  return cancelados.size ? cartoes.filter((c) => c.kind !== "ataque" || !cancelados.has(c.workflowId)) : cartoes;
 }
 
 /** Intervalo, em ms, dentro do qual mensagens do mesmo autor compartilham cabeçalho. */
@@ -1559,7 +1677,7 @@ export function acentoDoCartao(cartao: CartaoFeed, faixaVisivel?: ResultKey | nu
     case "colapso":
       /* Estabilizado e encerrado são ALÍVIO — o acento muda junto, senão
          o feed fica vermelho depois que o perigo já passou. */
-      return cartao.fase === "estabilizado" || cartao.fase === "encerrado" ? "ok" : "perigo";
+      return cartao.fase === "estabilizado" || cartao.fase === "encerrado" || cartao.fase === "resistiu" ? "ok" : "perigo";
     case "sobrecarga":
       return cartao.rupturaPendente ? "perigo" : "mana";
     case "descanso":

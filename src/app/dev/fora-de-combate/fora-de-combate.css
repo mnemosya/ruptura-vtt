@@ -1,0 +1,40 @@
+/* Estudo do token fora de combate. O token copia o do mapa; o que muda é só o estado. */
+.fdc { height: 100vh; box-sizing: border-box; padding: 0 48px 80px; background: #050d13; color: #eaf6ff; font-family: var(--font-corpo), sans-serif; overflow: auto; }
+.fdc header { position: sticky; top: 0; z-index: 30; margin: 0 -48px; padding: 28px 48px 18px; background: #050d13; border-bottom: 1px solid #12303f; }
+.fdc h1 { margin: 0 0 6px; font: 700 22px var(--font-oxanium), sans-serif; letter-spacing: .04em; }
+.fdc h2 { margin: 0 0 4px; font: 700 15px var(--font-oxanium), sans-serif; letter-spacing: .04em; }
+.fdc p { margin: 0 0 14px; font-size: 13px; color: #8fa9bb; }
+.fdc-botoes { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.fdc-botoes > div { display: flex; gap: 8px; }
+.fdc section { padding-top: 30px; scroll-margin-top: 150px; }
+/* No tamanho do mapa a cena não estica: 560 px, como na mesa com zoom de 100%. */
+.fdc-par { display: grid; grid-template-columns: 360px 560px; gap: 16px; }
+.fdc-par > svg { display: block; width: 100%; height: 180px; background: radial-gradient(120% 140% at 60% 40%, #133445, #0a1c29 65%, #07141d); }
+.fdc-par > svg:last-child { height: 150px; align-self: center; }
+@media (max-width: 1030px) { .fdc-par { grid-template-columns: minmax(0, 560px); } }
+.fdc-nome { font: 600 10px var(--font-corpo), sans-serif; fill: #eaf6ff; paint-order: stroke; stroke: #07141d; stroke-width: 3px; }
+
+.fdc-apagado { filter: grayscale(1) brightness(.55); }
+.fdc-cinza { filter: grayscale(1) brightness(.72); }
+.fdc-fundo { filter: grayscale(1) brightness(.34); }
+.fdc-fundo .rv-token-sigla { opacity: 0; }
+
+/* Como cada uma chega: sai do token inteiro e para no estado final. */
+.fdc-metade-e { transform: translate(-3px, 1.5px) rotate(-7deg); }
+.fdc-metade-d { transform: translate(3.5px, -1px) rotate(6deg); }
+.fdc-traco path { stroke-dasharray: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .fdc-surge { animation: fdc-surge 200ms cubic-bezier(.23, 1, .32, 1) both; }
+  .fdc-metade-e, .fdc-metade-d { animation: fdc-junta 240ms cubic-bezier(.23, 1, .32, 1) backwards; }
+  .fdc-tombado { animation: fdc-tomba 260ms cubic-bezier(.23, 1, .32, 1) backwards; }
+  .fdc-traco path { animation: fdc-risca 180ms cubic-bezier(.23, 1, .32, 1) backwards; }
+  .fdc-traco-1 path { animation-delay: 90ms; }
+}
+@keyframes fdc-surge { from { opacity: 0; transform: scale(.7); } }
+@keyframes fdc-junta { from { transform: none; } }
+@keyframes fdc-tomba { from { transform: translateY(-8px) scaleY(1.9); } }
+@keyframes fdc-risca { from { stroke-dashoffset: 1; } }
+
+.fdc .fdc-mesa { display: block; position: relative; width: 100%; height: 320px; min-height: 0; }
+.fdc .fdc-mesa .rv-palco { position: absolute; inset: 0; }
+.fdc .fdc-mesa .rv-token-nome { font: 600 10px var(--font-corpo), sans-serif; fill: #eaf6ff; }

@@ -250,14 +250,14 @@ export function VanguardaNucleo({ api, rank, subclassId }: { api: Api; rank: str
           <div className="in-escolha">
             {modo === "gastar" && n > 0 ? <>
               <span>GASTAR EM</span>
-              {gastosVisiveis.map(g => <button key={g.chave} type="button" className="in-uso ca-tem-dica" disabled={locked} onClick={g.clicar}>{g.rotulo}<Dica pos="cima" texto={g.regra} /></button>)}
-              <button type="button" className="in-link" data-tom="neutro" disabled={locked} onClick={() => acao({ op: "perder" }, "Ímpeto perdido")}>PERDER TODOS</button>
-              <button type="button" className="in-link" data-tom="neutro" onClick={() => setModo(null)}>CANCELAR</button>
+              {gastosVisiveis.map(g => <button key={g.chave} type="button" className="botao botao--outline botao--m ca-tem-dica" disabled={locked} onClick={g.clicar}>{g.rotulo}<Dica pos="cima" texto={g.regra} /></button>)}
+              <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => acao({ op: "perder" }, "Ímpeto perdido")}>PERDER TODOS</button>
+              <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setModo(null)}>CANCELAR</button>
             </> : modo === "abrir" ? <>
               <span className="ca-tem-dica" tabIndex={0}>ABRIR CAMINHO<Dica pos="cima-esq" texto={REGRAS.abrir} /></span>
-              {(["Empurrar", "Derrubar"] as const).map(m => <button key={m} type="button" className="in-uso" disabled={locked} onClick={() => acao({ op: "abrirCaminho", manobra: m }, `Abrir Caminho · ${m}`)}>{m.toUpperCase()}</button>)}
-              <button type="button" className="in-link" data-tom="neutro" onClick={() => setModo(null)}>SEM MANOBRA</button>
-            </> : topoPilha && <button type="button" className="in-link" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}
+              {(["Empurrar", "Derrubar"] as const).map(m => <button key={m} type="button" className="botao botao--outline botao--m" disabled={locked} onClick={() => acao({ op: "abrirCaminho", manobra: m }, `Abrir Caminho · ${m}`)}>{m.toUpperCase()}</button>)}
+              <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setModo(null)}>SEM MANOBRA</button>
+            </> : topoPilha && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}
           </div>
         </section>
 
@@ -284,12 +284,12 @@ export function VanguardaNucleo({ api, rank, subclassId }: { api: Api; rank: str
           <div className="in-escolha va-escolha-bloqueio">
             {escudoBloqueando ? <>
               <span>BLOQUEAR · {escudoBloqueando.nome.toUpperCase()}</span>
-              <button type="button" className="va-opcao" disabled={locked} onClick={() => resultadoBloqueio(true)}>BLOQUEOU</button>
-              <button type="button" className="va-opcao" disabled={locked} onClick={() => resultadoBloqueio(false)}>FALHOU</button>
-              <button type="button" className="in-link" data-tom="neutro" onClick={() => setBloqueando(null)}>CANCELAR</button>
+              <button type="button" className="botao botao--outline botao--m" disabled={locked} onClick={() => resultadoBloqueio(true)}>BLOQUEOU</button>
+              <button type="button" className="botao botao--outline botao--m" disabled={locked} onClick={() => resultadoBloqueio(false)}>FALHOU</button>
+              <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setBloqueando(null)}>CANCELAR</button>
             </> : pendAbrigo && n >= 1 ? <>
-              <button type="button" className="va-opcao ca-tem-dica" disabled={locked} onClick={() => acao({ op: "abrigo", escudo: pendAbrigo }, "Abrigo Móvel")}>ABRIGO MÓVEL · 1 ÍMPETO<Dica pos="cima" texto={REGRAS.abrigo} /></button>
-              <button type="button" className="in-link" data-tom="neutro" onClick={() => setPendAbrigo(null)}>AGORA NÃO</button>
+              <button type="button" className="botao botao--outline botao--m ca-tem-dica" disabled={locked} onClick={() => acao({ op: "abrigo", escudo: pendAbrigo }, "Abrigo Móvel")}>ABRIGO MÓVEL · 1 ÍMPETO<Dica pos="cima" texto={REGRAS.abrigo} /></button>
+              <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setPendAbrigo(null)}>AGORA NÃO</button>
             </> : <small data-usado={!!uso("round:protetor") || undefined}>{uso("round:protetor") ? "ÍMPETO PROTETOR · JÁ RECEBEU NESTA RODADA" : "ÍMPETO PROTETOR · +1 NO PRIMEIRO BLOQUEIO DA RODADA"}</small>}
           </div>
         </section>}
@@ -317,8 +317,8 @@ export function VanguardaNucleo({ api, rank, subclassId }: { api: Api; rank: str
 
     <footer className="ar-rodape">
       <span aria-hidden="true" />
-      <button type="button" onClick={() => setPainel("cena")}>ÍMPETO DA CENA<span className="in-contador">{registro.length}</span></button>
-      <button type="button" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("cena")}>ÍMPETO DA CENA<span className="in-contador">{registro.length}</span></button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={() => setPainel(null)}>
@@ -337,7 +337,7 @@ export function VanguardaNucleo({ api, rank, subclassId }: { api: Api; rank: str
             <span><strong>{r.nome}</strong><span>{r.det}</span></span>
             <small>RODADA {r.rodada}</small>
           </div>)}</div>
-        <div className="in-folha-fim">{topoPilha && <button type="button" className="in-link" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}</div>
+        <div className="in-folha-fim">{topoPilha && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}</div>
       </div>
     </Painel>}
     </div>

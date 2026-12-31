@@ -30,11 +30,12 @@ import {
   UsersRound,
 } from "lucide-react";
 import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
+import { Cabecalho, Caixa, Linha } from "../combate/Cartao";
 import { useJanelasDaMesa, type JanelaDaMesa } from "./JanelasDaMesa";
 import { SessionControl } from "./SessionControl";
 
 /** Medidas usadas pra manter o menu inteiro dentro da janela. */
-const LARGURA_MENU = 244;
+const LARGURA_MENU = 260;
 
 export interface PosicaoMenuMesa { left: number; top: number; acima?: boolean }
 
@@ -42,7 +43,7 @@ export interface PosicaoMenuMesa { left: number; top: number; acima?: boolean }
 export function posicaoAoLadoDe(el: HTMLElement | null): PosicaoMenuMesa {
   if (!el) return { left: 8, top: 8 };
   const b = el.getBoundingClientRect();
-  const barra = el.closest(".rv-ferramentas")?.getBoundingClientRect();
+  const barra = el.closest(".rv-ferramentas, .tm-tela .bs, .cbt .bs")?.getBoundingClientRect();
   if (barra && barra.width > barra.height * 2) {
     return {
       left: Math.max(8, Math.min(b.left + b.width / 2 - LARGURA_MENU / 2, window.innerWidth - LARGURA_MENU - 8)),
@@ -131,62 +132,39 @@ export function MenuDaMesa({
   return (
     <div
       ref={ref}
-      className="rv-menu-mesa"
+      className="cbt rv-menu-mesa"
       role="menu"
       aria-label="Menu da mesa"
       data-testid="vtt-menu-mesa"
       style={{ left: posicao.left, top: posicao.top, width: LARGURA_MENU, transform: posicao.acima ? "translateY(-100%)" : undefined }}
     >
-      {/* Nome da mesa e papel. Eles moravam no cabeçalho da casca, que
-          não é mais desenhado aqui — e são a única resposta pra "em que
-          mesa eu estou, e como?". */}
-      <div className="rv-menu-mesa-cab">
-        <div className="rv-menu-mesa-identidade">
-        <span className="rv-menu-mesa-eyebrow">Campanha</span>
-        <span className="rv-menu-mesa-papel" data-papel={role}>
-          {ehNarrador ? "Narrador" : "Jogador"}
-        </span>
-        </div>
-        <span className="rv-menu-mesa-nome" title={campaign.name}>{campaign.name}</span>
+      <Caixa className="mnu solto">
+        <Cabecalho titulo={campaign.name} sub={ehNarrador ? "Narrador" : "Jogador"} corDoSub={ehNarrador ? "am" : "vv"} />
         <SessionControl />
-      </div>
-
-      <div className="rv-menu-mesa-grupo">
-        {visiveis.map(({ janela, rotulo, Icone, porVir }) => (
-          <Fragment key={rotulo}>
-          {(janela === "participantes" || janela === "organizador") && <div className="rv-menu-mesa-section">{janela === "participantes" ? "Jogo" : "Campanha"}</div>}
-          <button
-            key={rotulo}
-            type="button"
-            role="menuitem"
-            className="rv-menu-mesa-item"
-            disabled={porVir}
-            data-por-vir={porVir || undefined}
-            data-testid={`vtt-menu-${rotulo.toLowerCase().replace(/[^a-z]+/g, "-")}`}
-            onClick={() => {
-              if (!janela) return;
-              janelas.abrir(janela);
-              onFechar();
-            }}
-          >
-            <Icone size={15} strokeWidth={1.7} />
-            {rotulo}
-            {porVir && <span className="rv-menu-mesa-selo">em breve</span>}
-          </button>
-          </Fragment>
-        ))}
-      </div>
-
-      <span className="rv-menu-mesa-sep" aria-hidden="true" />
-
-      {/* A ÚNICA saída de verdade. Não é "outra página da campanha": é
-          deixar a mesa — e por isso está separada de tudo, embaixo. */}
-      <div className="rv-menu-mesa-grupo">
-        <a href="/mesas" role="menuitem" className="rv-menu-mesa-item" data-testid="vtt-menu-sair">
-          <LogOut size={15} strokeWidth={1.7} />
-          Sair da mesa
-        </a>
-      </div>
+        <div className="ls">
+          {visiveis.map(({ janela, rotulo, Icone, porVir }) => (
+            <Fragment key={rotulo}>
+              {(janela === "participantes" || janela === "organizador") && <span className="mh">{janela === "participantes" ? "Jogo" : "Campanha"}</span>}
+              <Linha
+                role="menuitem"
+                tipo="rv-menu-mesa-item"
+                icone={<Icone size={18} strokeWidth={1.7} aria-hidden="true" />}
+                nome={rotulo}
+                fim={porVir ? <span className="tkq">Em breve</span> : null}
+                desligada={porVir}
+                data-testid={`vtt-menu-${rotulo.toLowerCase().replace(/[^a-z]+/g, "-")}`}
+                onClick={() => {
+                  if (!janela) return;
+                  janelas.abrir(janela);
+                  onFechar();
+                }}
+              />
+            </Fragment>
+          ))}
+          {/* A única saída de verdade: deixar a mesa. */}
+          <Linha role="menuitem" tipo="rv-menu-mesa-item" icone={<LogOut size={18} strokeWidth={1.7} aria-hidden="true" />} nome="Sair da mesa" fim={null} href="/mesas" />
+        </div>
+      </Caixa>
     </div>
   );
 }

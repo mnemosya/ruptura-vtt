@@ -108,13 +108,33 @@ export async function clearAuthTokens(): Promise<void> {
  * duas validações de token na rede por navegação, e a segunda não
  * acrescenta nada. `cache()` vale por request — nunca entre usuários,
  * nunca entre requests: não introduz cache de sessão em lugar nenhum.
+ *
+ * `cache()` só funciona durante o render. Em Server Action e Route
+ * Handler quem evita a repetição é `usuarioPorPedido`, com a mesma
+ * vida: a chave é o objeto de cookies daquele request.
  */
 export const getCurrentUser = cache(async function getCurrentUser(): Promise<AuthUser | null> {
   const tokens = await readAuthTokens();
   if (!tokens?.access_token) return null;
+  const pedido = await cookies();
+  const lido = usuarioPorPedido.get(pedido);
+  if (lido?.token === tokens.access_token) return lido.usuario;
+  const usuario = validarUsuario(tokens.access_token);
+  usuarioPorPedido.set(pedido, { token: tokens.access_token, usuario });
+  return usuario;
+});
+
+const usuarioPorPedido = new WeakMap<object, { token: string; usuario: Promise<AuthUser | null> }>();
+
+/** Depois de mudar nome, avatar ou preferências: a próxima leitura deste request busca de novo. */
+export async function esquecerUsuarioAtual(): Promise<void> {
+  usuarioPorPedido.delete(await cookies());
+}
+
+async function validarUsuario(accessToken: string): Promise<AuthUser | null> {
   try {
     const supabase = createAnonAuthClient();
-    const { data, error } = await supabase.auth.getUser(tokens.access_token);
+    const { data, error } = await supabase.auth.getUser(accessToken);
     if (error || !data.user) return null;
     const displayName = data.user.user_metadata?.display_name;
     const avatarPath = data.user.user_metadata?.avatar_path;
@@ -133,4 +153,4 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Aut
   } catch {
     return null;
   }
-});
+}

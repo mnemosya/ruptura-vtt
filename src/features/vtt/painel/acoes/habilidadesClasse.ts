@@ -1,34 +1,37 @@
 "use server";
 
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
-import { getCharacterForCampaign, listControlledCharacters } from "@/lib/character/storage";
-import { progression, readClassPlay, reached } from "@/lib/character/classManagement";
+import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "@/lib/character/storage";
+import { applyClassCommand, progression, readClassPlay, reached } from "@/lib/character/classManagement";
 import type { Character } from "@/lib/character/types";
 import { projetarEntrada } from "../feed/contratos";
 import type { TableLogEntry } from "@/lib/table";
-import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
-import { exigirAcessoPainel, type ResultadoPainel } from "./comum";
+import { addLog } from "@/lib/table/storage";
+import { lerTrilha, opcoesDaFicha, situarFicha, type OpcaoHabilidadeClasse } from "./decisaoDano";
+import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
 type Pedido = { campaignId: string; characterId: string; logId: string };
-export type OpcaoHabilidadeClasse = { id: string; nome: string; confirmacao?: string; dados?: number[] };
+
+/** A ficha que a conta pode usar, situada na cena e na rodada da mesa. */
+async function abrirFicha(campaignId: string, characterId: string) {
+  const acesso = await exigirAcessoPainel(campaignId);
+  if (!acesso.ok) return acesso;
+  if (acesso.acesso.role !== "narrator") {
+    const controlados = await listControlledCharacters(campaignId, { somenteEditar: true });
+    if (!controlados.some((a) => a.id === characterId)) return { ok: false as const, erro: "Escolha uma ficha que você controla." };
+  }
+  const registro = await getCharacterForCampaign(campaignId, characterId);
+  if (!registro || registro.archived_at) return { ok: false as const, erro: "Ficha indisponível." };
+  return { ok: true as const, registro, ficha: situarFicha(registro.payload, acesso.acesso.campaign, await lerTrilha(campaignId)) };
+}
 
 export async function lerHabilidadesDosCardsAction(pedido: Omit<Pedido, "logId"> & { logIds: string[] }): Promise<ResultadoPainel<Record<string, OpcaoHabilidadeClasse[]>>> {
   if (!pedido.logIds.length) return { ok: true, dados: {} };
-  const acesso = await exigirAcessoPainel(pedido.campaignId);
-  if (!acesso.ok) return acesso;
-  if (acesso.acesso.role !== "narrator") {
-    const controlados = await listControlledCharacters(pedido.campaignId, { somenteEditar: true });
-    if (!controlados.some((a) => a.id === pedido.characterId)) return { ok: false, erro: "Escolha uma ficha que você controla." };
-  }
-  const registro = await getCharacterForCampaign(pedido.campaignId, pedido.characterId);
-  if (!registro || registro.archived_at) return { ok: false, erro: "Ficha indisponível." };
-  const p = progression(registro.payload);
+  const r = await abrirFicha(pedido.campaignId, pedido.characterId);
+  if (!r.ok) return r;
+  const p = progression(r.ficha);
   if (!p || !["ancora", "infiltrador", "cacador", "combatente", "vanguarda"].includes(p.classe_id)) return { ok: true, dados: {} };
-  const trilha = await lerTrilhaDaCenaAtiva(pedido.campaignId).catch(() => null) as { rodada?: number } | null;
-  const { current_scene, current_round } = acesso.acesso.campaign;
-  const st = readClassPlay({ ...registro.payload, current_scene,
-    current_round: trilha?.rodada ?? Math.max(current_round, registro.payload.current_round ?? 1),
-  });
+  const st = readClassPlay(r.ficha);
   const client = await getScopedTableClient();
   const ids = [...new Set(pedido.logIds)];
   const dados: Record<string, OpcaoHabilidadeClasse[]> = {};
@@ -37,14 +40,16 @@ export async function lerHabilidadesDosCardsAction(pedido: Omit<Pedido, "logId">
       .eq("campaign_id", pedido.campaignId).is("deleted_at", null);
     if (entradas.error) return { ok: false, erro: entradas.error.message };
     for (const log of (entradas.data ?? []) as TableLogEntry[]) {
-      const opcoes = opcoesDoCard(log, pedido.characterId, p, st);
+      const opcoes = log.type.startsWith("attack_")
+        ? await opcoesDaFicha(log, pedido.characterId, r.ficha)
+        : opcoesDoTeste(log, pedido.characterId, p, st);
       if (opcoes.length) dados[log.id] = opcoes;
     }
   }
   return { ok: true, dados };
 }
 
-function opcoesDoCard(log: TableLogEntry, characterId: string, p: NonNullable<ReturnType<typeof progression>>, st: ReturnType<typeof readClassPlay>): OpcaoHabilidadeClasse[] {
+function opcoesDoTeste(log: TableLogEntry, characterId: string, p: NonNullable<ReturnType<typeof progression>>, st: ReturnType<typeof readClassPlay>): OpcaoHabilidadeClasse[] {
   const cartao = projetarEntrada(log);
   if (!cartao) return [];
   const rank = p.ranking;
@@ -63,38 +68,54 @@ function opcoesDoCard(log: TableLogEntry, characterId: string, p: NonNullable<Re
       return [{ id: "brecha_margem", nome: "Brecha · +2 na margem", confirmacao: "Este teste foi de infiltração" }];
     }
   }
-  if (cartao.kind !== "ataque" || !cartao.contestado || cartao.estado !== "aguardando_aplicacao") {
-    return [];
+  return [];
+}
+
+/** "Não usar": quem tinha a vez deixa o dano seguir. */
+export async function dispensarHabilidadeAction(pedido: Pedido): Promise<ResultadoPainel> {
+  const r = await abrirFicha(pedido.campaignId, pedido.characterId);
+  if (!r.ok) return r;
+  try {
+    const log = await lerAtaque(pedido);
+    if (!log) return { ok: false, erro: "Este ataque não está mais disponível." };
+    await addLog({ campaignId: pedido.campaignId, characterId: pedido.characterId, type: "attack_ability_declined", visibility: log.visibility,
+      payload: { workflowId: log.payload.workflowId, ataqueLogId: log.id } });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Não foi possível seguir com o dano.") };
   }
-  const opcoes: OpcaoHabilidadeClasse[] = [];
-  const usados = new Set(cartao.efeitosClasse?.map((efeito) => efeito.id));
-  if (cartao.atacanteCharacterId === characterId) {
-    if (p.classe_id === "cacador" && p.subclasse_id === "assassino" && reached(rank, "E") && !st.uses["round:preciso"] && !usados.has("golpe_preciso")) {
-      opcoes.push({ id: "golpe_preciso", nome: "Golpe Preciso", confirmacao: "O alvo não estava ciente da presença do atacante" });
-    }
-    if (p.classe_id === "combatente" && p.subclasse_id === "brutalista" && reached(rank, "E") && !st.uses["round:maoPesada"] && !usados.has("rerrolar_dano")) {
-      const dados = [...cartao.dadosDano, ...(cartao.dadosDanoClasse ?? []).map((dado) => dado.valor)];
-      if (dados.length) opcoes.push({ id: "rerrolar_dano", nome: "Rerrolar Dano", dados });
-    }
-    if (p.classe_id === "combatente" && p.subclasse_id === "dissecador" && reached(rank, "E") && cartao.alvoCharacterId &&
-        ["cabeca", "tronco", "bracos", "pernas"].some((regiao) => regiao === log.payload.regiao)) {
-      if (!st.uses["round:pontoFraco"] && !usados.has("marcar_ponto_fraco")) opcoes.push({ id: "marcar_ponto_fraco", nome: "Marcar Ponto Fraco" });
-      if (reached(rank, "C") && st.resource > 0 && !st.uses["round:comprometer"] && !usados.has("comprometer_regiao") &&
-          st.marcas?.[cartao.alvoCharacterId]?.regiao === log.payload.regiao && !log.payload.pontoFracoMarcadoNesteAtaque) {
-        opcoes.push({ id: "comprometer_regiao", nome: "Comprometer Região" });
-      }
-    }
+}
+
+/** Marca a região atingida; o dano já entrou e não muda. */
+export async function marcarPontoFracoAction(pedido: Pedido): Promise<ResultadoPainel> {
+  const r = await abrirFicha(pedido.campaignId, pedido.characterId);
+  if (!r.ok) return r;
+  try {
+    const log = await lerAtaque(pedido);
+    const opcao = log && (await opcoesDaFicha(log, pedido.characterId, r.ficha)).find((o) => o.id === "marcar_ponto_fraco");
+    if (!opcao) return { ok: false, erro: "Marcar Ponto Fraco está indisponível neste ataque." };
+    const regiao = String(log.payload.regiao);
+    const { character, error } = applyClassCommand(r.ficha, { type: "pontoFraco", alvo: String(log.payload.alvoCharacterId), regiao }, 0);
+    if (error) return { ok: false, erro: error };
+    // Só o estado da classe muda: cena e rodada da mesa não são gravadas na ficha.
+    await updateCharacterSheetPayload(pedido.characterId, {
+      ...r.registro.payload,
+      metadados: { ...r.registro.payload.metadados, classe_v12: character.metadados?.classe_v12 } as typeof r.registro.payload.metadados,
+    });
+    await addLog({ campaignId: pedido.campaignId, characterId: pedido.characterId, type: "attack_class_effect", visibility: log.visibility,
+      payload: { workflowId: log.payload.workflowId, efeito: { id: opcao.id, nome: opcao.nome, autor: r.registro.name, detalhe: "Região marcada até o fim da cena" } } });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Não foi possível marcar.") };
   }
-  if (cartao.alvoCharacterId === characterId && p.classe_id === "vanguarda" && !log.payload.reducaoClasse && Number(log.payload.dano) > 0) {
-    if (p.subclasse_id === "colosso" && reached(rank, "E") && st.vanguarda?.centro !== st.round &&
-        st.resource > 0 && !st.uses["round:absorver"]) {
-      opcoes.push({ id: "absorver_impacto", nome: "Absorver Impacto" });
-    }
-    if (p.subclasse_id === "berserker" && reached(rank, "C") && st.resource >= 2 && st.vanguarda?.furia && !st.uses["scene:negar"]) {
-      opcoes.push({ id: "negar_a_dor", nome: "Negar a Dor", confirmacao: "O ataque veio de uma criatura hostil" });
-    }
-  }
-  return opcoes;
+}
+
+async function lerAtaque({ campaignId, logId }: Pedido): Promise<TableLogEntry | null> {
+  const client = await getScopedTableClient();
+  const { data, error } = await client.from("table_logs").select().eq("id", logId).eq("campaign_id", campaignId)
+    .in("type", ["attack_resolved", "attack_damage_applied"]).is("deleted_at", null).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as TableLogEntry | null;
 }
 
 export async function aplicarHabilidadeDoCardAction(

@@ -14,6 +14,11 @@ export const WEAPON_ICON_TYPES = {
   disruptor: "blaster", criojetor: "blaster", ressonador: "blaster", incinerador: "blaster",
   rifle_de_feixe_concentrado: "blaster", canhao_de_plasma: "blaster", metralhadora_de_arco: "blaster",
   lanca_crio: "blaster", ressonador_de_cerco: "blaster",
+  // Arsenal 1.5.
+  faca_de_combate: "knife", facas_de_combate: "knife", facao: "sword", katana: "great sword", lamina_pesada: "great sword", laminas_duplas: "knife",
+  machadinha: "handaxe", marreta: "hammer", taco_de_beisebol: "bat", nunchaku: "chains", naginata: "spear", motosserra: "great sword",
+  arco_recurvo: "bow", arco_composto_pesado: "bow", besta_composta: "crossbow",
+  pistola: "pistol", fuzil_de_assalto: "assult rifle", fuzil_de_precisao: "sniper", fuzil_antimaterial: "sniper",
 } as const;
 
 /** Modelos especiais herdam o tipo entre parênteses, sem depender da marca. */

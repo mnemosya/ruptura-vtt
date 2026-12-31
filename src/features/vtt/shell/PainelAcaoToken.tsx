@@ -1,18 +1,25 @@
 "use client";
 
+import { semArmaBase } from "@/lib/character/itemDisplayName";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { RotateCcw, X } from "lucide-react";
+import { RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { oxanium } from "@/styles/oxanium";
 import { useCentroDoConsole } from "@/features/ficha/console/useCentroDoConsole";
 import { CartaoListaHud } from "@/features/ficha/console/panels/hud/CartaoListaHud";
 import { corTipo, Glifo, VERTENTES_HUD } from "@/features/ficha/console/panels/hud/MagiasHud";
 import { ItemCategoryIcon } from "@/components/icons/itemIcons";
+import { TermoComDica } from "@/features/ficha/console/TermoComDica";
+import { RollButton } from "@/features/vtt/dados3d/ResultadoRolagem";
+import { useDicaPortal } from "@/features/vtt/painel/ui/DicaPortal";
+import { SwitchVtt } from "@/features/campanhas/global/SwitchVtt";
 import { corCategoria } from "@/styles/itemCategoryColors";
 import "@/features/ficha/console/panels/hud/hud-base.css";
 import type { AlvoAcaoToken, PedidoAcaoToken } from "../dominio/targets";
 
 export interface OpcaoAcaoToken {
+  /** Sem combate, o custo em PA não aparece. */
+  semPa?: boolean;
   id: string;
   nome: string;
   custo: string;
@@ -28,6 +35,16 @@ export interface OpcaoAcaoToken {
   visual?: VisualMagia | VisualItem | VisualArma;
   /** Arma que não está cheia: as fontes de munição para recarregar ali mesmo. */
   recarga?: { municao: { atual: number; max: number }; fontes: { id: string; nome: string; local: string; quantidade: number; custoPa: number }[] };
+  /** Arma com Rajada (X): quem ataca escolhe de 1 a `max` disparos. */
+  rajada?: {
+    max: number;
+    /** Quantos disparos a munição paga, até `max`. */
+    possiveis: number;
+    /** `null` = a arma não conta munição (arremesso). */
+    municao: number | null; porDisparo: number;
+    /** Dano e penalidade de uma rajada a esta distância do alvo. */
+    resolver: (disparos: number, distanciaM: number | null) => { dano: string | null; penalidade: number; dispensa: string | null; regra: string | null };
+  };
 }
 export interface VisualMagia { tipo: "magia"; nivel: number; vertente: string; tipoMagia: string; mana: number | null; acao: { valor: string; unidade: string } }
 export interface VisualArma { tipo: "arma"; nome: string; categoria: string; pericia: string | null; dano: string | null; pa: number | null }
@@ -36,10 +53,13 @@ export interface VisualItem { tipo: "item"; nome: string; quantidade: number; ca
 const CY = "#00d4ff", AMB = "#ff8a1f";
 
 /** Apresentação somente. O controlador da ficha valida e executa a ação. */
-export function PainelAcaoToken({ pedido, nome, opcoes, alvos, erroCatalogo, onExecutar, onFechar, onConcluir, erroGravacao, onRecarregar }: {
+export function PainelAcaoToken({ pedido, nome, opcoes, alvos, erroCatalogo, onExecutar, onFechar, onConcluir, erroGravacao, onRecarregar, oculto }: {
   pedido: PedidoAcaoToken; nome: string; opcoes: OpcaoAcaoToken[]; alvos: AlvoAcaoToken[];
   erroCatalogo?: string | null; erroGravacao?: string | null;
-  onExecutar: (opcao: OpcaoAcaoToken, alvoId: string | null) => Promise<void>;
+  /** No ataque, `rolagem` diz a força do lançamento ou pede a janela de ajuste (que só cobra ao rolar). */
+  onExecutar: (opcao: OpcaoAcaoToken, alvoId: string | null, disparos: number, rolagem?: { forca: number } | "ajustar") => Promise<void>;
+  /** Some enquanto a rolagem está aberta, guardando arma, alvo e disparos escolhidos. */
+  oculto?: boolean;
   onFechar: () => void;
   /** Sucesso encerra esta janela; o chamador decide se há um próximo painel (rolagem). */
   onConcluir: () => void;
@@ -67,24 +87,41 @@ export function PainelAcaoToken({ pedido, nome, opcoes, alvos, erroCatalogo, onE
   // Alvo removido/oculto nunca fica preso no formulário.
   const alvo = alvos.find(a => a.tokenId === alvoId) ?? (alvoId === null && alvos.length === 1 ? alvos[0] : null);
   const faltaAlvo = opcao?.alvo === "obrigatorio" && !alvo;
-  const confirmar = async () => {
+  const [rajadaLigada, setRajadaLigada] = useState(false);
+  const [disparosEscolhidos, setDisparosEscolhidos] = useState<number | null>(null);
+  const escolher = (id: string) => {
+    if (id !== escolhida) { setRajadaLigada(false); setDisparosEscolhidos(null); }
+    setEscolhida(id); setFase("revisar"); setErro(null);
+  };
+  // Munição ou arma podem mudar com a janela aberta: a quantidade nunca passa do que dá para pagar.
+  const podeRajada = (opcao?.rajada?.possiveis ?? 0) >= 2;
+  const disparos = rajadaLigada && podeRajada ? Math.min(disparosEscolhidos ?? opcao!.rajada!.possiveis, opcao!.rajada!.possiveis) : 1;
+  const rajada = disparos > 1 ? opcao!.rajada!.resolver(disparos, alvo?.distancias?.[pedido.tokenId] ?? null) : null;
+  const dicaAjuste = useDicaPortal("Ajustar rolagem");
+  const confirmar = async (rolagem?: { forca: number } | "ajustar") => {
     if (trava.current || !opcao || opcao.bloqueio || faltaAlvo) return;
     trava.current = true; setOcupado(true); setErro(null);
     try {
-      await onExecutar(opcao, opcao.alvo === "proprio" ? pedido.tokenId : alvo?.tokenId ?? null);
+      await onExecutar(opcao, opcao.alvo === "proprio" ? pedido.tokenId : alvo?.tokenId ?? null, disparos, rolagem);
+      if (rolagem === "ajustar") return;
       setFase("concluido");
       onConcluir();
     } catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível executar a ação."); }
     finally { trava.current = false; setOcupado(false); }
   };
   const titulo = { atacar: "Atacar", conjurar: "Conjurar", item: "Usar item" }[pedido.categoria];
-  if (!montado || fase === "concluido") return null;
-  const confirmarRotulo = ocupado ? "Executando…" : `${pedido.categoria === "atacar" ? "Confirmar ataque" : titulo}${opcao ? ` · ${opcao.custo.split(" · ")[0]}` : ""}`;
+  if (!montado || oculto || fase === "concluido") return null;
+  const impedido = ocupado || !opcao || !!opcao.bloqueio || faltaAlvo || !!erroCatalogo;
+  const confirmarRotulo = ocupado ? "Executando…" : `${pedido.categoria === "atacar" ? disparos > 1 ? "Confirmar rajada" : "Confirmar ataque" : titulo}${opcao ? ` · ${opcao.custo.split(" · ")[0]}` : ""}`;
   return createPortal(
     <JanelaAcao titulo={titulo} chapeu={`ação · ${nome}`} onFechar={() => { if (!trava.current) onFechar(); }}
       rodape={fase === "revisar" ? <>
-        <span className="pa-status">{faltaAlvo ? "Marque um alvo no mapa" : ""}</span>
-        <button type="button" className="pa-confirmar" disabled={ocupado || !opcao || !!opcao.bloqueio || faltaAlvo || !!erroCatalogo} onClick={() => void confirmar()}>{confirmarRotulo}</button>
+        <span className="pa-status">{!faltaAlvo ? "" : alvos.length ? "Escolha o alvo" : "Marque um alvo"}</span>
+        {pedido.categoria === "atacar" ? <span className="pa-rolar">
+          <button type="button" className="botao botao--neutro botao--icone" aria-label="Ajustar rolagem" disabled={impedido} {...dicaAjuste.alvo} onClick={() => void confirmar("ajustar")}><SlidersHorizontal size={16} strokeWidth={1.8} aria-hidden="true" /></button>
+          {dicaAjuste.dica}
+          <RollButton variante="acao" label={confirmarRotulo} disabled={impedido} onRoll={(forca) => void confirmar({ forca })} />
+        </span> : <button type="button" className="botao" disabled={impedido} onClick={() => void confirmar()}>{confirmarRotulo}</button>}
       </> : <span className="pa-status">Escolha para conferir alvo e custo.</span>}>
       <div aria-busy={ocupado} className="pa-corpo">
         {erroCatalogo && <p role="alert" className="pa-erro">{erroCatalogo}</p>}
@@ -94,7 +131,7 @@ export function PainelAcaoToken({ pedido, nome, opcoes, alvos, erroCatalogo, onE
               <Secao rotulo={g.rotulo} cor={g.cor} acao={g.nivel != null ? <Pips n={Math.min(g.nivel, 5)} c={g.cor ?? CY} /> : undefined} />
               <div className="pa-lista">{g.opcoes.map((o) => o.visual
                 ? <div key={o.id} className="pa-item">
-                    <CartaoVisual o={o} disabled={!!o.bloqueio || !!erroCatalogo} onClick={() => { setEscolhida(o.id); setFase("revisar"); setErro(null); }} />
+                    <CartaoVisual o={o} disabled={!!o.bloqueio || !!erroCatalogo} onClick={() => escolher(o.id)} />
                     {o.recarga && onRecarregar && o.recarga.fontes.length > 0 && (
                       <Recarga r={o.recarga} aberta={recarregando === o.id}
                         onAbrir={() => o.recarga!.fontes.length === 1 ? recarregar(o.id, o.recarga!.fontes[0].id) : setRecarregando(v => v === o.id ? null : o.id)}
@@ -102,7 +139,7 @@ export function PainelAcaoToken({ pedido, nome, opcoes, alvos, erroCatalogo, onE
                     )}
                   </div>
                 : <button type="button" key={o.id} className="pa-opcao" disabled={!!o.bloqueio || !!erroCatalogo}
-                    onClick={() => { setEscolhida(o.id); setFase("revisar"); setErro(null); }}>
+                    onClick={() => escolher(o.id)}>
                     <CartaoOpcao o={o} />
                   </button>
               )}</div>
@@ -112,7 +149,11 @@ export function PainelAcaoToken({ pedido, nome, opcoes, alvos, erroCatalogo, onE
         </>}
         {fase === "revisar" && <>
           <Secao rotulo={titulo} acao={<button type="button" className="pa-trocar" disabled={ocupado} onClick={() => setFase("escolher")}>Trocar</button>} />
-          {opcao?.visual ? <CartaoVisual o={opcao} onClick={() => !ocupado && setFase("escolher")} /> : <div className="pa-escolhida">{opcao ? <CartaoOpcao o={opcao} /> : <span className="pa-vazio">Opção indisponível</span>}</div>}
+          {opcao?.visual ? <div className="pa-item">
+            <CartaoVisual o={rajada && opcao.visual.tipo === "arma" ? { ...opcao, visual: { ...opcao.visual, dano: rajada.dano } } : opcao} onClick={() => !ocupado && setFase("escolher")} />
+            {opcao.rajada && <Rajada r={opcao.rajada} disparos={disparos} efeito={rajada} disabled={ocupado || !!opcao.bloqueio}
+              onLigar={setRajadaLigada} onDisparos={setDisparosEscolhidos} />}
+          </div> : <div className="pa-escolhida">{opcao ? <CartaoOpcao o={opcao} /> : <span className="pa-vazio">Opção indisponível</span>}</div>}
           <Secao rotulo="Alvo" acao={<span className="hx-tag pa-dim">{opcao?.alvo === "proprio" ? "você" : `${alvos.length} marcado${alvos.length === 1 ? "" : "s"}`}</span>} />
           {opcao?.alvo === "proprio" ? <div className="pa-alvo-proprio"><span className="hx-display">{nome}</span><span className="hx-tag pa-dim">uso em si mesmo</span></div> : <>
             {!alvos.length && <div className="pa-alvo-vazio"><span aria-hidden="true">⌖</span><div><strong className="hx-display">Marque um token no mapa</strong><span className="hx-tag pa-dim"><kbd>{teclaAlvo}</kbd> + clique</span></div></div>}
@@ -173,6 +214,36 @@ function Recarga({ r, aberta, onAbrir, onEscolher }: {
   );
 }
 
+/** Gaveta da arma com Rajada: liga e escolhe quantos disparos, de 2 até o que a munição paga. */
+function Rajada({ r, disparos, efeito, disabled, onLigar, onDisparos }: {
+  r: NonNullable<OpcaoAcaoToken["rajada"]>; disparos: number; efeito: { penalidade: number; dispensa: string | null; regra: string | null } | null;
+  disabled: boolean; onLigar: (ligada: boolean) => void; onDisparos: (n: number) => void;
+}) {
+  const pode = r.possiveis >= 2;
+  return (
+    <div className="pa-rajada" data-testid="token-acao-rajada">
+      <div className="pa-rajada-linha">
+        <SwitchVtt rotulo="Rajada" checked={!!efeito} disabled={disabled || !pode} onChange={onLigar} testId="token-acao-rajada-chave" />
+        {!efeito ? <span className="pa-rajada-texto">{pode ? `até ${r.max} disparos` : "munição para 1 disparo"}</span>
+          : <span className="pa-rajada-quantos">
+              {r.max > 2 ? <span className="hx-passo">
+                <button type="button" disabled={disabled || disparos <= 2} onClick={() => onDisparos(disparos - 1)} aria-label="Um disparo a menos">−</button>
+                <span className="hx-display" aria-live="polite">{disparos}</span>
+                <button type="button" disabled={disabled || disparos >= r.possiveis} onClick={() => onDisparos(disparos + 1)} aria-label="Um disparo a mais">+</button>
+              </span> : <b className="pa-rajada-texto">{disparos}</b>}
+              <span className="pa-rajada-texto">disparos</span>
+            </span>}
+      </div>
+      {efeito && <div className="pa-rajada-conta pa-rajada-texto">
+        {efeito.dispensa
+          ? <TermoComDica className="pa-rajada-regra" termo={{ slug: "rajada", nome: efeito.dispensa, tipo: "propriedade", rotulo: "Rajada", descricao: efeito.regra ?? "" }}>{efeito.dispensa}</TermoComDica>
+          : <span data-tom="pena">−{Math.abs(efeito.penalidade)} no teste</span>}
+        {r.municao != null && <span>Munição <b>{r.municao} → {r.municao - disparos * r.porDisparo}</b></span>}
+      </div>}
+    </div>
+  );
+}
+
 /** Magias por nível (como o grimório); o resto numa seção só. */
 function grupos(categoria: PedidoAcaoToken["categoria"], opcoes: OpcaoAcaoToken[]): { rotulo: string; nivel?: number; cor?: string; opcoes: OpcaoAcaoToken[] }[] {
   const base = categoria === "atacar" ? "Arma" : categoria === "conjurar" ? "Magia" : "Item";
@@ -203,12 +274,12 @@ function CartaoVisual({ o, onClick, disabled }: { o: OpcaoAcaoToken; onClick: ()
         <span className="hx-ch-hex" style={{ position: "absolute", inset: 1.5, background: "#081925" }} />
         <span style={{ position: "relative", display: "grid" }}><Glifo v={vert} tam={16} /></span>
       </span>} subtitulo={v.tipoMagia || "—"} cor={corTipo(v.tipoMagia)} nota={nota} disabled={disabled} opacidade={o.bloqueio ? .55 : 1} onClick={onClick}
-      metricas={[{ valor: v.mana ?? "—", unidade: "mana", cor: CY }, { valor: v.acao.valor, unidade: v.acao.unidade || "ação", cor: AMB, tamanho: numerico ? 18 : 11 }]} />;
+      metricas={[{ valor: v.mana ?? "—", unidade: "mana", cor: CY }, ...(o.semPa && v.acao.unidade === "PA" ? [] : [{ valor: v.acao.valor, unidade: v.acao.unidade || "ação", cor: AMB, tamanho: numerico ? 18 : 11 }])]} />;
   }
   if (v.tipo === "arma") {
     const c = corCategoria(v.categoria) ?? "#ff5f74";
     // Mesmo molde do item: ícone da arma, perícia no lugar da categoria, dano e PA à direita.
-    return <CartaoListaHud nome={v.nome} subtitulo={v.pericia ?? "perícia não definida"} cor={c} nota={nota} disabled={disabled} opacidade={o.bloqueio ? .55 : 1} onClick={onClick}
+    return <CartaoListaHud nome={semArmaBase(v.nome)} subtitulo={v.pericia ?? "perícia não definida"} cor={c} nota={nota} disabled={disabled} opacidade={o.bloqueio ? .55 : 1} onClick={onClick}
       icone={<span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 36, height: 36, flexShrink: 0, border: `1px solid ${c}66`, background: c + "14" }}>
         <ItemCategoryIcon category={v.categoria} weaponName={v.nome} size={18} color={c} strokeWidth={1.5} />
       </span>}

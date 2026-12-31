@@ -39,7 +39,9 @@ character=setItemEmEncaixe(character,one.id,"arma_secundaria",catalog) as typeof
 assert.equal(character.inventario?.find(i=>i.id===shield.id)?.equipadoDefensivo,false);
 const support=buy("Aljava"), arrows=buy("Flecha simples"), bolts=buy("Virotes");
 const profiles=items.filter((i:any)=>i.categoria==="municao").map((i:any)=>({slug:i.slug,nome:i.nome,familia:i.ammoFamilia,armasCompativeis:i.ammoArmasCompativeis,kitQuantidade:i.ammoKitQuantidade}));
-const heavy=buy("AS-127 Wrecker (Rifle antimaterial)");const precision=buy("Precisão");
+// A arma vem cheia da compra; para testar a recarga, gasta tudo antes.
+const buyEmpty=(name:string)=>{const i=buy(name);assert.equal(i.municaoAtual,find(name).municaoMax);character={...character,inventario:character.inventario!.map(x=>x.id===i.id?{...x,municaoAtual:0}:x)};return i;};
+const heavy=buyEmpty("AS-127 Wrecker (Rifle antimaterial)");const precision=buy("Precisão");
 const heavyReload=reloadFromInventory(character,heavy.id,wrecker,profiles);
 assert.equal(heavyReload.carregada,1);assert.equal(heavyReload.custoPa,2);
 assert.equal(heavyReload.character.inventario?.find(i=>i.id===precision.id)?.quantidade,4);
@@ -53,10 +55,13 @@ const bow=buy("Arco curto");assert.equal(checkAttackAmmoBlock(character,items,{w
 const reload=reloadFromInventory(character,bow.id,find("Arco curto"),profiles);assert.equal(reload.custoPa,1);assert.equal(reload.carregada,1);character=reload.character as typeof character;
 assert.equal(checkAttackAmmoBlock(character,items,{weaponInstanceId:bow.id}),null);
 assert.equal(consumeAttackAmmo(character,items,{weaponInstanceId:bow.id}).character.inventario?.find(i=>i.id===bow.id)?.municaoAtual,0);
-const gun=buy("Carabina");buy("Fuzil");const backpackReload=reloadFromInventory(character,gun.id,find("Carabina"),profiles);assert.equal(backpackReload.custoPa,2);assert.equal(backpackReload.carregada,20);
-const energy=buy("Crioagulha"),cell=buy("Compacta");const swap=reloadFromInventory(character,energy.id,find("Crioagulha"),profiles);assert.equal(swap.carregada,8);assert(swap.character.inventario?.some(i=>i.itemSlug===cell.itemSlug&&i.cargasAtual===0),"Célula vazia preservada");
+const gun=buyEmpty("Carabina");buy("Fuzil");const backpackReload=reloadFromInventory(character,gun.id,find("Carabina"),profiles);assert.equal(backpackReload.custoPa,2);assert.equal(backpackReload.carregada,20);
+const energy=buyEmpty("Crioagulha"),cell=buy("Compacta");const swap=reloadFromInventory(character,energy.id,find("Crioagulha"),profiles);assert.equal(swap.carregada,8);assert(swap.character.inventario?.some(i=>i.itemSlug===cell.itemSlug&&i.cargasAtual===0),"Célula vazia preservada");
 const knife=find("Facas de Arremesso");const action={} as Parameters<typeof resolveAttackDetails>[1];
-assert.equal(resolveAttackDetails(character,action,knife,"arremesso").danoBase,"1d6");assert.equal(resolveAttackDetails(character,action,knife,"corpo_a_corpo").danoBase,"1d4");assert.equal(resolveAttackDetails(character,action,knife,"arremesso").skill,"precisao");
+// Arsenal 1.5: a arma arremessada também soma Corpo.
+assert.equal(resolveAttackDetails(character,action,knife,"arremesso").danoBase,`1d6+${character.atributos.corpo}`);
+assert(character.atributos.corpo>0);assert.equal(resolveAttackDetails(character,action,knife,"corpo_a_corpo").danoBase,`1d4+${character.atributos.corpo}`);
+assert.equal(resolveAttackDetails(character,action,knife,"arremesso").skill,"pontaria");
 for(const name of ["Crioagulha","Criojetor","Lança-crio"])assert(find(name).propertySlugs.includes("congelamento"));
 assert(find("Ofuscador").propertySlugs.includes("ofuscamento"));assert(find("Disruptor").propertySlugs.includes("disrupcao"));
 console.log("✓ Notion atual: 78 armas, mãos exclusivas, kits, dois ataques, suportes mistos, recarga e células preservadas");

@@ -1,4 +1,5 @@
 /** TOK-06/07: fixtures isoladas, dois participantes e gesto real no mapa. */
+import { BASE_URL } from "../../scripts/dev/authSession";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { config } from "dotenv";
@@ -44,18 +45,18 @@ try {
   await db(admin.from("campaign_members").insert({ campaign_id: campanha, user_id: j.id, role: "player", status: "active" }));
   await db(admin.from("characters").insert({ id: personagem, name: "Raven QA", status: "draft", campaign_id: campanha, owner_id: n.id,
     payload: personagemV12("Raven QA", { atributos: { corpo: 3, mente: 2, animo: 3 }, pericias: { luta: 2 }, estado_jogo: { pa_gastos: 99 } }) }));
-  await n.page.goto(`http://localhost:3000/mesas/${campanha}`, { waitUntil: "networkidle" });
+  await n.page.goto(`${BASE_URL}/mesas/${campanha}`, { waitUntil: "networkidle" });
   await n.page.waitForSelector(".rv-ferramentas", { timeout: 30000 });
   const cena = (await admin.from("vtt_scenes").select("id").eq("campaign_id", campanha).single()).data!.id;
   for (const [id, nome, q, visivel, character_id] of [[ator, "Raven QA", -4, true, personagem], [alvo, "Sentinela QA", 4, true, null], [oculto, "Segredo QA", 6, false, null]] as const) {
     await db(admin.from("vtt_tokens").insert({ id, scene_id: cena, campaign_id: campanha, nome, sigla: nome.slice(0, 2), q, r: 0, visivel, character_id }));
   }
-  await Promise.all([n.page.reload({ waitUntil: "networkidle" }), j.page.goto(`http://localhost:3000/mesas/${campanha}`, { waitUntil: "networkidle" })]);
+  await Promise.all([n.page.reload({ waitUntil: "networkidle" }), j.page.goto(`${BASE_URL}/mesas/${campanha}`, { waitUntil: "networkidle" })]);
   await token(j.page, alvo).waitFor();
   await clicar(n.page, ator);
-  await n.page.locator('.rv-cartao-token').waitFor({ timeout: 10000 });
+  await n.page.locator('[data-testid="combate-recursos"]').waitFor({ timeout: 10000 });
   await clicar(n.page, alvo, false, "Shift");
-  assert.equal(await n.page.locator('.rv-token.is-sel').count(), 2, "Shift+esquerdo mantém seleção múltipla");
+  assert.equal(await n.page.locator('.rv-token.is-sel:not(.rv-mao *)').count(), 2, "Shift+esquerdo mantém seleção múltipla");
   await n.page.keyboard.press("Escape");
   console.log("ok - clique normal abre status; Shift+esquerdo preserva multisseleção");
   const erroOculto = await j.client.rpc("set_vtt_target", { p_scene_id: cena, p_token_id: oculto, p_selected: true });
@@ -71,10 +72,12 @@ try {
   await esperar(async () => (await j.client.rpc("read_vtt_targets", { p_scene_id: cena })).data?.some((t: { autorId: string }) => t.autorId === j.id), "Cmd/Ctrl+clique persiste alvo");
   await esperar(async () => await token(n.page, alvo).locator(".rv-token-alvo").count() > 0, "outro participante vê alvo", 12000);
   assert.equal(await j.page.locator(".rv-menu-contextual").count(), 0, "Não abre menu ao targetar");
+  await clicar(n.page, ator); // larga a seleção dupla: em grupo o menu é outro
   await clicar(n.page, ator, true);
-  const acaoMenu = n.page.getByRole("menuitem", { name: /Ações rápidas/ });
+  const acaoMenu = n.page.getByTestId("combate-cartao").getByRole("button", { name: /^Ações rápidas/ });
+  await acaoMenu.waitFor({ timeout: 12000 });
   assert.equal(await acaoMenu.locator("svg").count(), 1);
-  assert.equal(await n.page.getByRole("menuitem", { name: "Marcar alvo" }).locator("svg").count(), 1);
+  assert.equal(await n.page.getByTestId("combate-cartao").getByRole("button", { name: /arcar alvo/ }).count(), 0, "Marcar é só por Cmd/Ctrl+clique");
   await n.page.screenshot({ path: "/tmp/tok07-menu.png" });
   await acaoMenu.click();
   await n.page.getByTestId("token-acoes-radial").getByRole("button", { name: "Atacar", exact: true }).click();
@@ -103,8 +106,7 @@ try {
   console.log("ok - janela não bloqueia mapa; target marcado com janela aberta habilita confirmar");
   await painel.getByRole("button", { name: "Confirmar ataque" }).click();
   await painel.waitFor({ state: "detached", timeout: 15000 });
-  await n.page.getByTestId("console-painel-rolagem").waitFor({ timeout: 15000 });
-  console.log("ok - confirmação fecha a janela de ação e deixa apenas a rolagem");
+  console.log("ok - confirmação fecha a janela de ação e já rola");
   await esperar(async () => {
     const r = await admin.from("table_logs").select("payload").eq("campaign_id", campanha).eq("type", "action_used");
     return r.data?.some(t => t.payload.alvoTokenId === alvo && t.payload.actorTokenId === ator) ?? false;

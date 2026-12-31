@@ -3,9 +3,10 @@
 import { useClassePublicada } from "@/features/ficha/console/useClassePublicada";
 import { applyWorkshop } from "@/lib/character/workshop";
 import { applyClassCommand, guardDefenseBonus, progression, resetRoundPaWithClass } from "@/lib/character/classManagement";
-import { ehCuraHabilidade, montarRegistroHabilidade, type CuraHabilidadeId } from "@/lib/character/classAbilityLog";
+import { ehCuraHabilidade, montarRegistroHabilidade, montarRegistrosManobra, type CuraHabilidadeId } from "@/lib/character/classAbilityLog";
+import { nasDuasMaos } from "@/lib/character/kits";
 import { somarPaGastos } from "@/lib/character/paGastos";
-import { d4DeExcesso, receberSobrecarga } from "@/lib/character/overload";
+import { d4DeExcesso, dadosDoSurto, receberSobrecarga } from "@/lib/character/overload";
 import { limiteSobrecarga, removerUltimoSurto, resolverRupturaV12, type EscolhaRuptura } from "@/lib/character/rupturaV12";
 import { marcaPorId, tracoPorDados } from "@/lib/rulesetV12/ruptura";
 import { reorderInventoryItem } from "@/lib/character/inventoryOrder";
@@ -54,6 +55,11 @@ import {
   detectCollapseOnResourceChange,
   pisoPeNegativo,
   advanceCollapseSegment,
+  colapsoAtivo,
+  colapsosAtivos,
+  passarRodadaDoColapso,
+  LADOS_DO_COLAPSO,
+  type TipoDeColapso,
   stabilizeCollapse,
   resumeCollapse,
   confirmReturnAfterCollapseOutcome,
@@ -84,6 +90,7 @@ import {
   purchaseItem,
   setItemLoadoutState,
   setItemEmEncaixe,
+  tirarDoEncaixe,
   applyToqueDeMidas,
   endToqueDeMidas,
   applyShieldDamage,
@@ -91,6 +98,7 @@ import {
   deriveActiveEffectsFromItemTemporaryEffects,
   removeItemFromInventory,
   adjustItemQuantity,
+  setItemPreco,
   deriveItemProperties,
   removeQuantityFromInventory,
   useItemOnCharacter,
@@ -125,18 +133,27 @@ import {
   ALJAVA_ITEM_SLUG,
   getAttackWeaponCandidates,
   resolveAttackDetails,
+  disparosPossiveis,
+  efeitoDaRajada,
+  municaoParaAtaque,
+  municaoPorDisparo,
+  perfilDaRajada,
   castSpell,
   rollSpellDamage,
   getSpellDamageEffect,
   getSpellHealEffect,
   aplicarEscolhasDeConjuracao,
+  formulasDaConjuracao,
   rollDamageFormula,
   rollSpellHeal,
   prepareSpellCastResolution,
   rollSpellAttack,
+  rolagemDoAcerto,
   learnSpell,
   forgetSpell,
   isSpellLearned,
+  getLearnedSpells,
+  faltaPreRequisito,
   getVertenteLevel,
   getVertenteCd,
   checkSpellVertenteLevel,
@@ -181,6 +198,7 @@ import type {
 import type { TechnicalContentItem } from "@/lib/content";
 import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";
 import { lerPermissaoNaFicha } from "@/lib/campaign/sessionActions";
+import { cobrarSobrecarga } from "@/lib/character/sobrecargaCobranca";
 import { resolverPericia, rollPericia, type PreparedRoll } from "@/lib/dice";
 import { addLog } from "@/lib/table/storage";
 import { mandarParaBandoAction } from "@/features/vtt/painel/acoes/bandoPainel";
@@ -188,8 +206,9 @@ import type { Campaign, TableLogVisibility } from "@/lib/table";
 import { aplicarComandoRpi, editarDossiePersonagem, lerCarteiraRpi, nivelDoModeloRpi, reconciliarCarteiraRpi } from "@/lib/character/identity";
 import { useCharacterRealtime } from "@/lib/realtime/useCharacterRealtime";
 import { describeRealtimeStatus } from "@/lib/realtime/tableRealtime";
-import { CharacterSheetTabs, type TabId } from "./components/CharacterSheetTabs";
+import { ABAS_DO_CONSOLE, CharacterSheetTabs, TABS, type TabId } from "./components/CharacterSheetTabs";
 import { CharacterConsole } from "@/features/ficha/console/CharacterConsole";
+import type { AbaId } from "@/features/ficha/console/tabs";
 import { ConsoleErrorBoundary } from "@/features/ficha/console/ConsoleErrorBoundary";
 import { useConsoleCloseOverride } from "@/features/ficha/console/ConsoleCloseContext";
 import { PainelAcaoToken, type OpcaoAcaoToken } from "@/features/vtt/shell/PainelAcaoToken";
@@ -198,9 +217,13 @@ import { canonicalVertenteId } from "@/lib/character/spells";
 import { PainelRolagem } from "@/features/ficha/console/panels/PainelRolagem";
 import { contextoAcaoTokenAction, usarItemEmAliadoAction } from "@/features/vtt/painel/acoes/targetsPainel";
 import { declararAtaqueAction } from "@/features/vtt/painel/acoes/ataquePainel";
-import type { AlvoAcaoToken, ContextoAcaoToken, PedidoAcaoToken } from "@/features/vtt/dominio/targets";
+import { type AlvoAcaoToken, type ContextoAcaoToken, inimigosDaFicha, type PedidoAcaoToken } from "@/features/vtt/dominio/targets";
+import type { VisibilidadeNoMapa } from "@/lib/vtt/visibilidade";
+import { ataqueCorpoACorpo } from "@/lib/character/attackWeapon";
 import { deriveItemUseKind, getItemUsePreview, getItemUsePaCost, formulasRoladasDoItem, dadosDaFormula, rngDeFaces } from "@/lib/character/itemUse";
 import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
+import { COR_DOS_DADOS_DA_MAGIA } from "@/features/vtt/dados3d/coresDosDados";
+import { ehMagista } from "@/features/vtt/combate/arsenal";
 import { registrarRolagemPericiaAction } from "@/features/vtt/painel/acoes/rolagemPainel";
 import { fazerManutencaoClasseAction } from "@/features/vtt/painel/acoes/habilidadesClasse";
 import type { TurnWindow } from "@/lib/table/turnTrack";
@@ -254,6 +277,7 @@ const RECURSO_LABELS: Record<keyof CharacterResources, string> = {
 interface Props {
   acaoToken?: PedidoAcaoToken | null;
   alvosNoMapa?: AlvoAcaoToken[];
+  visibilidadeNoMapa?: VisibilidadeNoMapa[];
   regras: CharacterRulesPayload | null;
   usandoFallback: boolean;
   personagensIniciais: CharacterRecord[];
@@ -294,13 +318,6 @@ interface Props {
   initialCampaignId: string | null;
   initialCharacterId: string | null;
   /**
-   * Janela de turno do combate que a MESA está rodando, quando a ficha
-   * é aberta de dentro dela. `undefined` fora da mesa (rota `/ficha`
-   * direta, `/dev/character-sheet`), onde o valor antigo — vindo de
-   * `campaigns.turn_track` — continua valendo.
-   */
-  janelaDeTurno?: TurnWindow | null;
-  /**
    * "dev" (`/dev/character-sheet`) mantém todo o comportamento de
    * diagnóstico (lista global de personagens, seletor livre de mesa, aba
    * Debug). "product" (`/ficha`) exige que `initialCampaignId`/
@@ -316,7 +333,7 @@ interface Props {
    * `activeTab`; não é seletor de personagem nem retorno de ficha
    * (isso é Fase 5). Ignorado se não for um TabId válido.
    */
-  initialTab?: TabId;
+  initialTab?: TabId | AbaId;
   comandoAberto?: { familia: "a" | "m"; id: string; sequencia: number } | null;
 }
 
@@ -351,9 +368,30 @@ function parseRecursoAtual(rawValue: number, piso = 0): number {
 /** Rótulo do tooltip de uma ação de combate, pelo `tipo` do conteúdo. */
 const ROTULO_DA_ACAO: Record<string, string> = { acao: "ação", reacao: "reação", acao_reacao: "ação ou reação", acao_livre: "ação livre" };
 
+const comPaGastos = (c: Character, pa: number): Character => ((c.estado_jogo?.pa_gastos ?? 0) === pa ? c : { ...c, estado_jogo: { ...c.estado_jogo, pa_gastos: pa } });
+
+/** O que já foi escolhido no mapa: espera a ficha carregar, executa uma vez e devolve o erro, se houver. */
+function AcaoDireta({ pedido, opcao, erro, executar, aoTerminar }: { pedido: object; opcao: OpcaoAcaoToken | null; erro: string | null; executar: (o: OpcaoAcaoToken) => Promise<void>; aoTerminar: (erro: string | null) => void }) {
+  const foi = useRef<object | null>(null), ref = useRef({ executar, aoTerminar });
+  ref.current = { executar, aoTerminar };
+  useEffect(() => {
+    if (foi.current === pedido) return;
+    if (erro || opcao?.bloqueio) { foi.current = pedido; ref.current.aoTerminar(erro ?? opcao!.bloqueio!); return; }
+    if (opcao) {
+      foi.current = pedido;
+      ref.current.executar(opcao).then(() => ref.current.aoTerminar(null), (e) => ref.current.aoTerminar(e instanceof Error ? e.message : "Não foi possível usar."));
+      return;
+    }
+    const prazo = setTimeout(() => { if (foi.current !== pedido) { foi.current = pedido; ref.current.aoTerminar("Este item não está mais com você."); } }, 12000);
+    return () => clearTimeout(prazo);
+  }, [pedido, opcao, erro]);
+  return null;
+}
+
 export default function CharacterSheetClient({
   acaoToken,
   alvosNoMapa = [],
+  visibilidadeNoMapa = [],
   regras,
   usandoFallback,
   personagensIniciais,
@@ -378,7 +416,6 @@ export default function CharacterSheetClient({
   companionModelsError,
   initialCampaignId,
   initialCharacterId,
-  janelaDeTurno,
   mode,
   initialTab,
   comandoAberto,
@@ -389,13 +426,17 @@ export default function CharacterSheetClient({
    * resultado. Fora da mesa (/dev), `null` e o sorteio de sempre.
    */
   const rolarNaMesa = useRolarNaMesa();
-  async function facesNaMesa(formulas: string[], cor: string, corpo?: "brasa"): Promise<{ value: number; sides: number }[] | null> {
-    const pedido = formulas.flatMap((f, i) => dadosDaFormula(f).map((sides, j) => ({ id: `efeito-${i}-${j}`, sides, corpo })));
+  async function facesNaMesa(formulas: string[], cor: string | string[], corpo?: "brasa", visibilidade?: TableLogVisibility): Promise<{ value: number; sides: number }[] | null> {
+    const cores = Array.isArray(cor) ? cor : null;
+    const pedido = formulas.flatMap((f, i) => dadosDaFormula(f).map((sides, j) => ({ id: `efeito-${i}-${j}`, sides, corpo, ...(cores ? { accent: cores[i] } : {}) })));
     if (!rolarNaMesa || !pedido.length) return null;
-    const fisicos = await rolarNaMesa(pedido, cor);
+    const fisicos = await rolarNaMesa(pedido, cores ? cores[0] : (cor as string), undefined, visibilidade);
     // A física devolve na ordem em que os corpos pararam: volta à ordem do pedido.
     return pedido.map((d) => ({ value: fisicos.find((f) => f.id === d.id)?.value ?? 1, sides: d.sides }));
   }
+  const d10 = () => 1 + Math.floor(Math.random() * 10);
+  /** Quem é magista rola junto o Dado de Sobrecarga: a troca é no cartão do chat. */
+  const dadoDeSobrecarga = () => (ehMagista(characterRef.current) ? d10() : null);
   const characterRef = useRef(character);
   characterRef.current = character;
   // Último payload conhecido como "igual ao banco" — atualizado sempre
@@ -467,7 +508,7 @@ export default function CharacterSheetClient({
   const [personagens, setPersonagens] = useState<CharacterRecord[]>(personagensIniciais);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<TabId>(initialTab ?? "geral");
+  const [activeTab, setActiveTab] = useState<TabId>(TABS.find((t) => t === initialTab) ?? "geral");
   /**
    * Console do Personagem — janela flutuante sobre a ficha (aditiva).
    * Em `mode === "product"` (rota real /ficha, usada pelos cards de
@@ -701,16 +742,6 @@ export default function CharacterSheetClient({
     const d = computeDerivedStats(aliado.atributos, regras, aliado.mana_bonus_ruptura ?? 0, characterDerivedFormulas(aliado));
     return { pvMax: d.pv_max, peMax: d.pe_max };
   };
-  // Janela atual da trilha de turnos (checkpoint pós-v0.94, fase 1;
-  // achado da rodada de consolidação — sem isto, `buildActionConsoleItems`/
-  // `executeActionOnCharacter` nunca recebiam a janela real, então o
-  // bloqueio de PA>2 em Rápidos nunca disparava de verdade na ficha).
-  // Janela de turno: fonte ÚNICA, `vtt_turn_tracks`, entregue por quem
-  // abriu a ficha (`janelaDeTurno`). A leitura antiga era
-  // `campaigns.turn_track` via `mesas` — outro sistema de combate, que
-  // o VTT nunca escreveu e que em modo product era sempre `[]`: as
-  // regras de janela (teto de PA em Rápidos) nunca disparavam.
-  const currentTurnWindow = janelaDeTurno ?? null;
   const reactionAvailability = useMemo(
     () => getReactionAvailability(character, derivados.reacoes_por_rodada, reactionRules),
     [character, derivados.reacoes_por_rodada, reactionRules],
@@ -732,7 +763,7 @@ export default function CharacterSheetClient({
         regras?.pericias.map((pericia) => pericia.id) ?? [],
         reactionRules,
         { items: itemsIniciais, properties: propertiesIniciais, runes: runesIniciais },
-        currentTurnWindow,
+        null,
         false,
         activeEffects,
       ),
@@ -748,7 +779,6 @@ export default function CharacterSheetClient({
       propertiesIniciais,
       runesIniciais,
       activeEffects,
-      currentTurnWindow,
     ],
   );
 
@@ -775,7 +805,7 @@ export default function CharacterSheetClient({
       ? (character.inventario ?? []).find((i) => i.id === effectiveSelectedAttackWeaponId) ?? null
       : null;
     const weaponModel = weaponInstance ? itemsIniciais.find((m) => m.slug === weaponInstance.itemSlug) ?? null : null;
-    return resolveAttackDetails(character, attackActionContent, weaponModel, weaponInstance?.modoAtaqueEscolhido);
+    return resolveAttackDetails(character, attackActionContent, weaponModel);
   }, [attackActionContent, character, effectiveSelectedAttackWeaponId, itemsIniciais]);
 
   /**
@@ -1054,7 +1084,7 @@ export default function CharacterSheetClient({
    *
    * O Console rolava só no log local (`addLogEntry`) — volátil, da
    * sessão da ficha, invisível pra todo mundo. Quem estava na mesa não
-   * via a pessoa rolar Balística; o rolador 3D do VTT, sim, porque
+   * via a pessoa rolar Pontaria; o rolador 3D do VTT, sim, porque
    * chama `registrarRolagemPericiaAction`. Agora o Console chama a
    * MESMA ação: um vocabulário só de rolagem no `table_logs`, com o
    * mesmo payload que o feed já sabe desenhar.
@@ -1426,13 +1456,15 @@ export default function CharacterSheetClient({
   /**
    * `pontos` surtos de uma vez (Surto de Urgência): cada um entra na
    * trilha com o próprio dado, mas o dano psíquico sai somado num só
-   * desconto de PE e num só card. `danosRolados[i]` é o dado do i-ésimo.
+   * desconto de PE e num só card. Os dados de todos caem juntos na mesa.
    */
-  async function handleUseOverloadSurge(tipo: string, danosRolados?: number[], pontos = 1) {
+  async function handleUseOverloadSurge(tipo: string, pontos = 1) {
     const nowIso = new Date().toISOString();
     const sobrecargaAntes = character.sobrecarga_usada_dia ?? 0;
     const overloadRules = regras?.sobrecarga;
     const maxSurtos = limiteSobrecarga(characterRef.current, overloadRules);
+    const faces = await facesNaMesa(Array.from({ length: pontos }, () => dadosDoSurto(tipo, overloadRules)).flat(), "#8d62e8");
+    const sorte = faces ? rngDeFaces(faces) : undefined;
     const d4 = await rolarD4DeIntegridade(pontos);
     let usadosD4 = 0;
     let atual = characterRef.current;
@@ -1442,7 +1474,7 @@ export default function CharacterSheetClient({
     const warnings: string[] = [];
     for (let i = 0; i < pontos; i++) {
       const n = d4DeExcesso(atual.sobrecarga_usada_dia ?? 0, maxSurtos);
-      const r = useOverloadSurge(atual, tipo, nowIso, undefined, overloadRules, maxSurtos, danosRolados?.[i], d4.slice(usadosD4, usadosD4 + n));
+      const r = useOverloadSurge(atual, tipo, nowIso, sorte, overloadRules, maxSurtos, undefined, d4.slice(usadosD4, usadosD4 + n));
       usadosD4 += n;
       if (!r.surge) { if (!ultimo) warnings.push(...r.warnings); break; }
       ultimo = r;
@@ -1473,7 +1505,7 @@ export default function CharacterSheetClient({
     characterRef.current = comDano.character;
     setCharacter(comDano.character);
     if (comDano.meta.collapseStarted) {
-      addLogEntry("recurso", "Colapso iniciado (PE no limite) — Inconsciente aplicado.");
+      addLogEntry("recurso", "Colapso mental: Delirando.");
       void persistCollapseEvent("collapse_started", { tipo: comDano.meta.collapseStarted });
     }
     const dadoUnico = getOverloadSurgeDamageDie(overloadRules);
@@ -1595,7 +1627,6 @@ export default function CharacterSheetClient({
           character: finalCharacter,
           resource,
           damageAmount: resource === "pv" ? pvDelta : peDelta,
-          rules: regras?.colapso,
           round: finalCharacter.current_round,
           scene: finalCharacter.current_scene,
           nowIso,
@@ -1618,7 +1649,7 @@ export default function CharacterSheetClient({
    * tudo combinado num único `setCharacter`, para nunca existir um
    * estado intermediário inconsistente.
    */
-  function updateRecursoAtual(id: keyof CharacterResources, rawValue: number, opcoes?: { confirmarRetorno?: boolean }) {
+  function updateRecursoAtual(id: keyof CharacterResources, rawValue: number, opcoes?: { confirmarRetorno?: boolean; temporario?: number }) {
     const anterior = character.recursos_atuais?.[id] ?? 0;
     const novo = parseRecursoAtual(rawValue, id === "pe" ? pisoPeNegativo(derivados.pe_max) : 0);
 
@@ -1633,11 +1664,17 @@ export default function CharacterSheetClient({
 
       const retornoConfirmado = opcoes?.confirmarRetorno === true && (
         id === "pv" && character.colapso?.desfecho === "morte" && novo >= 1
-        || id === "pe" && character.colapso?.desfecho === "coma" && novo >= pisoPeNegativo(derivados.pe_max) + 1
+        || id === "pe" && [character.colapso, character.colapso_simultaneo].some((q) => q?.desfecho === "coma") && novo >= pisoPeNegativo(derivados.pe_max) + 1
       );
-      const finalCharacter = retornoConfirmado
+      let finalCharacter = retornoConfirmado
         ? confirmReturnAfterCollapseOutcome(result.character, nowIso)
         : result.character;
+      const idTemporario = id === "pv" ? "pv_temporario" : id === "mana" ? "mana_temporaria" : null;
+      const temporarioAntes = idTemporario ? character.recursos_atuais?.[idTemporario] ?? 0 : 0;
+      if (idTemporario && opcoes?.temporario !== undefined && opcoes.temporario !== temporarioAntes) {
+        finalCharacter = { ...finalCharacter, recursos_atuais: { ...finalCharacter.recursos_atuais, [idTemporario]: opcoes.temporario } };
+        addLogEntry("recurso", `${RECURSO_LABELS[idTemporario]}: ${temporarioAntes} → ${opcoes.temporario}`);
+      }
       characterRef.current = finalCharacter;
       setCharacter(finalCharacter);
       if (novo !== anterior) {
@@ -1647,7 +1684,7 @@ export default function CharacterSheetClient({
         void handleAutoHealRemovals(result.meta.autoRemovedConditions ?? [], beforePvPe.pv, id === "pv" ? novo : beforePvPe.pv);
       }
       if (result.meta.collapseStarted) {
-        addLogEntry("recurso", `Colapso iniciado (${result.meta.collapseStarted === "pv" ? "PV" : "PE"} a 0) — Inconsciente aplicado.`);
+        addLogEntry("recurso", result.meta.collapseStarted === "pv" ? "Colapso físico: Morrendo e Caído." : "Colapso mental: Delirando.");
         void persistCollapseEvent("collapse_started", { tipo: result.meta.collapseStarted });
       }
       if (result.meta.collapseEnded) {
@@ -1655,8 +1692,8 @@ export default function CharacterSheetClient({
         void persistCollapseEvent("collapse_ended", { tipo: result.meta.collapseEnded, motivo: "cura" });
       }
       if (retornoConfirmado) {
-        addLogEntry("recurso", `${character.colapso?.desfecho === "morte" ? "Morte" : "Coma"} encerrado por retorno confirmado — personagem volta à atividade; cicatriz pendente.`);
-        void persistCollapseEvent("collapse_ended", { tipo: id, motivo: "retorno_confirmado", desfechoAnterior: character.colapso?.desfecho });
+        addLogEntry("recurso", `${id === "pv" ? "Morte" : "Coma"} encerrado por retorno confirmado: volta à atividade, com cicatriz pendente.`);
+        void persistCollapseEvent("collapse_ended", { tipo: id, motivo: "retorno_confirmado", desfechoAnterior: id === "pv" ? "morte" : "coma" });
       }
       if ((result.meta.collapseAdvanceLogs?.length ?? 0) > 0) {
         for (const line of result.meta.collapseAdvanceLogs ?? []) addLogEntry("recurso", line);
@@ -1707,47 +1744,56 @@ export default function CharacterSheetClient({
     }
   }
 
-  /** Botão "Estabilizar Colapso" — interrompe avanço de segmento, NUNCA cura nem remove Inconsciente (regra explícita do PRD). */
-  function handleStabilizeCollapse() {
-    const nowIso = new Date().toISOString();
-    setCharacter((prev) => stabilizeCollapse(prev, nowIso));
-    addLogEntry("recurso", "Colapso estabilizado — avanço de segmento interrompido (não cura).");
-    void persistCollapseEvent("collapse_stabilized", { tipo: character.colapso?.tipo ?? null });
+  const NOME_DO_COLAPSO = { pv: "Colapso físico", pe: "Colapso mental" } as const;
+  const tipoDoColapso = (tipo?: TipoDeColapso): TipoDeColapso | null => tipo ?? colapsosAtivos(characterRef.current)[0]?.tipo ?? null;
+
+  /** Botão "Estabilizar": o marcador para. Não cura nem tira Morrendo, Delirando ou Inconsciente. */
+  function handleStabilizeCollapse(qual?: TipoDeColapso) {
+    const nowIso = new Date().toISOString(), tipo = tipoDoColapso(qual);
+    if (!tipo) return;
+    setCharacter((prev) => stabilizeCollapse(prev, nowIso, tipo));
+    addLogEntry("recurso", `${NOME_DO_COLAPSO[tipo]} estabilizado: o marcador parou.`);
+    void persistCollapseEvent("collapse_stabilized", { tipo });
   }
 
-  /** Botão "Retomar" — desfaz o Estabilizar: o avanço de segmento volta a valer. */
-  function handleResumeCollapse() {
-    if (!character.colapso?.ativo || !character.colapso.estabilizado) return;
-    setCharacter((prev) => resumeCollapse(prev));
-    addLogEntry("recurso", "Colapso retomado — avanço de segmento volta a valer.");
-    void persistCollapseEvent("collapse_resumed", { tipo: character.colapso?.tipo ?? null, segmentos: character.colapso?.segmentos ?? null });
+  /** Botão "Retomar": desfaz o Estabilizar. */
+  function handleResumeCollapse(qual?: TipoDeColapso) {
+    const tipo = tipoDoColapso(qual), colapso = tipo && colapsoAtivo(characterRef.current, tipo);
+    if (!tipo || !colapso?.estabilizado) return;
+    setCharacter((prev) => resumeCollapse(prev, tipo));
+    addLogEntry("recurso", `${NOME_DO_COLAPSO[tipo]} retomado: o marcador voltou a correr.`);
+    void persistCollapseEvent("collapse_resumed", { tipo, segmentos: colapso.segmentos });
   }
 
-  /** Botão "Avançar segmento manualmente" — sem fim de rodada automático ainda (checkpoint v0.38). */
-  function handleAdvanceCollapseSegmentManual() {
-    const nowIso = new Date().toISOString();
-    const result = advanceCollapseSegment(character, "manual", nowIso);
+  /** Clicar no próximo segmento do marcador. */
+  function handleAdvanceCollapseSegmentManual(qual?: TipoDeColapso) {
+    const tipo = tipoDoColapso(qual);
+    if (!tipo) return;
+    const result = advanceCollapseSegment(characterRef.current, "manual", new Date().toISOString(), tipo);
     setCharacter(result.character);
-    addLogEntry("recurso", `Colapso — segmento avançado manualmente: ${result.segmentos}/${MAX_COLLAPSE_SEGMENTS}.`);
-    void persistCollapseEvent("collapse_advanced", { segmentos: result.segmentos, motivo: "manual", tipo: character.colapso?.tipo ?? null });
+    addLogEntry("recurso", `${NOME_DO_COLAPSO[tipo]}: marcador em ${result.segmentos} de ${MAX_COLLAPSE_SEGMENTS}.`);
+    void persistCollapseEvent("collapse_advanced", { segmentos: result.segmentos, motivo: "manual", tipo });
   }
 
-  /** Atalho do Console em 3/3 — resolve só o teste decisivo, sem encerrar a rodada. */
-  async function handleResolveCollapseDecisiveTest(dados: number[]) {
+  /** O teste de Colapso feito pela ficha, sem encerrar a rodada. */
+  async function handleResolveCollapseTest(tipo: TipoDeColapso, dado: number, d4?: number[]) {
     const current = characterRef.current;
-    if (!current.colapso?.ativo || current.colapso.estabilizado || current.colapso.segmentos < MAX_COLLAPSE_SEGMENTS) return;
+    if (!colapsoAtivo(current, tipo) || colapsoAtivo(current, tipo)?.estabilizado) return;
+    const cobrado = d4 ? cobrarSobrecarga(current, limiteSobrecarga(current, regras?.sobrecarga), d4) : null;
 
     const result = resolveCollapseEndRound({
-      character: current,
-      rules: regras?.colapso,
+      character: cobrado?.character ?? current,
       round: current.current_round ?? 1,
       scene: current.current_scene ?? 1,
       nowIso: new Date().toISOString(),
-      dados,
+      dados: [dado],
+      tipo,
+      manual: true,
     });
 
     characterRef.current = result.character;
     setCharacter(result.character);
+    if (cobrado) addLogEntry("recurso", `Dado de Sobrecarga no teste de Colapso: ${cobrado.cobranca.titulo} (${cobrado.cobranca.detalhe}).`);
     for (const line of result.logs) addLogEntry("recurso", line);
     for (const warning of result.warnings) addLogEntry("recurso", `⚠ ${warning}`);
 
@@ -1768,30 +1814,9 @@ export default function CharacterSheetClient({
     }
   }
 
-  /**
-   * Botões "Teste de Colapso — Corpo/Mente CD 7" — rola sem perícia
-   * (só o atributo puro, como pede o PRD 10.7: "teste simples de
-   * Corpo/Mente"); resultado abaixo de 7 avança 1 segmento.
-   */
-  function handleRollCollapseTest(atributoId: "corpo" | "mente") {
-    const atributoDef = regras?.atributos.find((a) => a.id === atributoId);
-    const resultado = rollPericia({
-      atributoId,
-      atributoNome: atributoDef?.nome ?? atributoId,
-      atributoValor: character.atributos[atributoId],
-      modificador: 0,
-      cd: 7,
-    });
-    const nowIso = new Date().toISOString();
-    addLogEntry(
-      "recurso",
-      `Teste de Colapso — ${atributoDef?.nome ?? atributoId} CD 7: total ${resultado.total} — ${resultado.sucesso ? "mantém" : "avança segmento"}.`,
-    );
-    if (!resultado.sucesso) {
-      const result = advanceCollapseSegment(character, `teste_${atributoId}`, nowIso);
-      setCharacter(result.character);
-      void persistCollapseEvent("collapse_advanced", { segmentos: result.segmentos, motivo: `teste_${atributoId}`, total: resultado.total, tipo: character.colapso?.tipo ?? null });
-    }
+  /** Rola 1d10 e aplica o teste de Colapso daquele tipo. */
+  function handleRollCollapseTest(tipo: TipoDeColapso) {
+    void handleResolveCollapseTest(tipo, 1 + Math.floor(Math.random() * LADOS_DO_COLAPSO));
   }
 
   /**
@@ -1958,13 +1983,10 @@ export default function CharacterSheetClient({
     const scene = current.current_scene ?? 1;
     const nowIso = new Date().toISOString();
 
-    // Colapso (checkpoint v0.51): teste/avanço/desfecho de fim de rodada
-    // ANTES das condições, a partir da regra canônica `regras.colapso`
-    // (mesma ordem de `endRound.ts` da mesa). Um colapso iniciado pelo
-    // dano de condição desta rodada só é testado na próxima.
+    // O teste de Colapso vem antes das condições, como em `endRound.ts`.
+    // Quem caiu nesta rodada só testa no fim da próxima.
     const collapseResult = resolveCollapseEndRound({
       character: current,
-      rules: regras?.colapso,
       round,
       scene,
       nowIso,
@@ -1976,11 +1998,10 @@ export default function CharacterSheetClient({
       round,
       scene,
       nowIso,
-      collapseRules: regras?.colapso,
     });
 
     let nextCharacter = resolved.character;
-    nextCharacter = resetRoundPaWithClass(nextCharacter);
+    nextCharacter = resetRoundPaWithClass(passarRodadaDoColapso(nextCharacter));
     nextCharacter = resetRoundReactionState(nextCharacter);
 
     const paReduction = applyRoundScopedPaReductions({
@@ -2060,7 +2081,6 @@ export default function CharacterSheetClient({
       outcome,
       conditions: conditionContents,
       nowIso,
-      collapseRules: regras?.colapso,
     });
     characterRef.current = result.character;
     setCharacter(result.character);
@@ -2320,10 +2340,11 @@ export default function CharacterSheetClient({
     }
 
     const nowIso = new Date().toISOString();
-    const faces = await facesNaMesa(formulasRoladasDoItem(itemModelo), "#22d3aa");
+    const faces = await facesNaMesa(formulasRoladasDoItem(itemModelo), "#22d3aa", undefined, contexto?.logVisibility);
+    const paAntes = current.estado_jogo?.pa_gastos ?? 0, semPa = contexto?.semPa === true;
     const result = useItemOnCharacter({
       rng: faces ? rngDeFaces(faces) : undefined,
-      character: current,
+      character: semPa ? comPaGastos(current, 0) : current,
       instance,
       item: itemModelo,
       paMax: derivados.pa_max,
@@ -2335,8 +2356,9 @@ export default function CharacterSheetClient({
 
     if (!result.ok) {
       addLogEntry("recurso", result.reason ?? "Não foi possível usar o item.");
-      return;
+      return result.reason ?? undefined;
     }
+    if (semPa) { result.character = comPaGastos(result.character, paAntes); result.paCost = null; }
 
     characterRef.current = result.character;
     setCharacter(result.character);
@@ -2685,11 +2707,11 @@ export default function CharacterSheetClient({
     addLogEntry("recurso", `Desequipado: ${instance?.itemNome ?? "item"}.`);
   }
 
-  function handleSetMitAtual(instanceId: string, value: number) {
+  function handleSetMitAtual(instanceId: string, value: number, regiao?: string) {
     const current = characterRef.current;
     const instance = current.inventario?.find((i) => i.id === instanceId);
     const item = instance ? itemsIniciais.find((i) => i.slug === instance.itemSlug) : undefined;
-    const next = setItemMitAtual(current, instanceId, value, item?.mitMax ?? null);
+    const next = setItemMitAtual(current, instanceId, value, item?.mitMax ?? null, regiao);
     characterRef.current = next;
     setCharacter(next);
   }
@@ -2869,10 +2891,16 @@ export default function CharacterSheetClient({
    * separadamente antes de poder ser conjurada (mesmo padrão de
    * Talentos, v0.48).
    */
-  function handleLearnSpell(slug: string) {
+  function handleLearnSpell(slug: string, escolha?: "ranking") {
     if (spellsIniciais.find(s => s.slug === slug)?.disponivelCatalogo === false) return;
     const current = characterRef.current;
-    const next = learnSpell(current, slug, new Date().toISOString());
+    // v1.2: sem a Perícia do pré-requisito não se aprende. Magias além das vagas seguem livres (o narrador pode conceder).
+    const alvo = spellsIniciais.find(s => s.slug === slug);
+    if ((current as { schema_version?: number }).schema_version === 2 && !isSpellLearned(current, slug) && faltaPreRequisito(alvo?.estatisticas.preRequisito, current.pericias)) {
+      addLogEntry("condicao", `${alvo?.nome ?? slug} exige ${alvo?.estatisticas.preRequisito}.`);
+      return;
+    }
+    const next = learnSpell(current, slug, new Date().toISOString(), escolha);
     if (next === current) return;
     characterRef.current = next;
     setCharacter(next);
@@ -2887,7 +2915,7 @@ export default function CharacterSheetClient({
   /**
    * Define o nível investido numa vertente (checkpoint pós-v0.69) —
    * usado para calcular a CD de resistência das magias dessa vertente
-   * (regra do VTT: `6 + nível`, nunca `5 + nível`). Só editável em Modo
+   * (regra do VTT: `6 + 2 × nível`). Só editável em Modo
    * Evolução (mesmo padrão de atributos/perícias).
    */
   function handleSetVertenteLevel(vertente: string, value: number) {
@@ -3013,12 +3041,14 @@ export default function CharacterSheetClient({
       addLogEntry("recurso", `${spell.nome} ainda não foi aprendida.`);
       return;
     }
-    const result = castSpell({ character: current, spell, paMax: derivados.pa_max, manaMax: derivados.mana_max, custoManaEscolhido });
+    const semPa = contexto?.semPa === true;
+    const result = castSpell({ character: semPa ? comPaGastos(current, 0) : current, spell, paMax: derivados.pa_max, manaMax: derivados.mana_max, custoManaEscolhido });
     if (!result.ok) {
       addLogEntry("recurso", result.reason ?? "Conjuração não realizada.");
       return;
     }
     if (result.reason) addLogEntry("recurso", result.reason);
+    if (semPa) result.character = comPaGastos(result.character, current.estado_jogo?.pa_gastos ?? 0);
     const characterAposMagia = result.character;
     characterRef.current = characterAposMagia;
     setCharacter(characterAposMagia);
@@ -3026,16 +3056,22 @@ export default function CharacterSheetClient({
     // Chegou aqui só se castSpell aprovou — nível de vertente já foi validado
     // DENTRO de castSpell (checkpoint pós-v0.70, bloqueio real, não só aviso).
     const vertenteLevel = getVertenteLevel(current, spell.vertente);
-    const resolution = prepareSpellCastResolution(spell, undefined, vertenteLevel);
+    // Conjurar muda estado real (PA/Mana): grava antes de os dados rolarem.
+    await persistAutomatedActionExecution(result.character);
+    const pedidos = formulasDaConjuracao(spell, escolhaAplicada.rolagens, vertenteLevel);
+    const faces = await facesNaMesa(pedidos.map((p) => p.formula), pedidos.map((p) => COR_DOS_DADOS_DA_MAGIA[p.tipo]), undefined, contexto?.logVisibility);
+    const sorte = faces ? rngDeFaces(faces) : undefined;
+    const resolution = prepareSpellCastResolution(spell, sorte, vertenteLevel);
+    const avulsas = escolhaAplicada.rolagens.map((r) => `${r.rotulo}: ${rollDamageFormula(r.formula, sorte)} (${r.formula})`);
     const temporariaConsumida = (result.manaTemporariaBefore ?? 0) - (result.manaTemporariaAfter ?? 0);
     // Custo variável (escolha de nível, tempo etc.): registra a conjuração e deixa o gasto para a mesa.
     const manaTexto = result.manaCostUnknown
       ? `Mana não descontada (custo ${spell.estatisticas.custoManaTexto ?? "variável"} — desconte à mão)`
       : `Mana ${result.manaBefore} → ${result.manaAfter}${temporariaConsumida > 0 ? ` (${temporariaConsumida} da Mana temporária)` : ""}`;
-    const partes: string[] = [`PA ${result.paBefore} → ${result.paAfter}`, manaTexto];
+    const partes: string[] = [...(semPa ? [] : [`PA ${result.paBefore} → ${result.paAfter}`]), manaTexto];
     if (spell.estatisticas.conjuracaoTexto && spell.estatisticas.custo_pa === 0) partes.unshift(`conjuração: ${spell.estatisticas.conjuracaoTexto.toLowerCase()}`);
     partes.unshift(...escolhaAplicada.rotulos);
-    for (const r of escolhaAplicada.rolagens) partes.push(`${r.rotulo}: ${rollDamageFormula(r.formula)} (${r.formula})`);
+    partes.push(...avulsas);
     if (resolution.damage) {
       partes.push(
         `dano ${resolution.damage.fixo ? "fixo" : "rolado"} ${resolution.damage.result} (${resolution.damage.formula}/${resolution.damage.tipoDano}${resolution.damage.subtipoDano ? `/${resolution.damage.subtipoDano}` : ""})`,
@@ -3050,24 +3086,26 @@ export default function CharacterSheetClient({
     // Ataque mágico (checkpoint pós-v0.70) — só rola quando o payload estrutura
     // perícia+atributo de acerto (atributoAtaque "vertente"); nunca inventa fallback.
     const attackRoll = resolution.attackProfile.isAttack
-      ? rollSpellAttack({ spell, character: current, vertenteLevel })
+      ? rollSpellAttack({ spell, character: current, vertenteLevel, dado: pedidos.at(-1)?.tipo === "sobrecarga" ? faces?.at(-2)?.value : undefined })
       : null;
+    const sobrecargaDoAcerto = attackRoll ? faces?.at(-1)?.value ?? d10() : null;
     if (resolution.attackProfile.isAttack) {
       if (attackRoll) {
         addLogEntry(
           "recurso",
-          `Ataque mágico — ${current.nome} conjurou ${spell.nome}: total ${attackRoll.total}${resolution.damage ? `, dano ${resolution.damage.result} (${resolution.damage.tipoDano})` : ""}. Resolva em /dev/table.`,
+          `Ataque mágico — ${current.nome} conjurou ${spell.nome}: total ${attackRoll.total} (Dado de Sobrecarga: ${sobrecargaDoAcerto})${resolution.damage ? `, dano ${resolution.damage.result} (${resolution.damage.tipoDano})` : ""}. Resolva em /dev/table.`,
         );
       } else if (resolution.attackProfile.notRollableReason) {
         addLogEntry("recurso", `Ataque mágico — ${resolution.attackProfile.notRollableReason}`);
       }
     }
 
-    // Conjurar muda estado real (PA/Mana) — persiste automaticamente quando conectado, mesmo padrão de item/talento.
-    await persistAutomatedActionExecution(result.character);
-
     if (selectedCampaignId) {
       try {
+        if (attackRoll) await addLog({
+          campaignId: selectedCampaignId, characterId: characterId ?? undefined, type: "rolagem_pericia", visibility: contexto?.logVisibility ?? "public",
+          payload: rolagemDoAcerto(attackRoll, sobrecargaDoAcerto, { id: characterId ?? null, nome: current.nome }, spell.nome),
+        });
         await addLog({
           campaignId: selectedCampaignId,
           characterId: characterId ?? undefined,
@@ -3094,11 +3132,11 @@ export default function CharacterSheetClient({
             duracao: spell.estatisticas.duracaoTexto ?? null,
             preRequisito: spell.estatisticas.preRequisito ?? null,
             conjuracaoTexto: spell.estatisticas.custo_pa === 0 ? spell.estatisticas.conjuracaoTexto ?? null : null,
-            escolhas: escolhaAplicada.rotulos,
+            escolhas: [...escolhaAplicada.rotulos, ...avulsas],
             manaPaga: result.manaCostUnknown ? null : (custoManaEscolhido ?? spell.estatisticas.custo_mana ?? null),
             resolucao: resolution.resolucao,
             usaReacao: spell.estatisticas.usa_reacao,
-            paCost: spell.estatisticas.custo_pa,
+            paCost: semPa ? null : spell.estatisticas.custo_pa,
             paBefore: result.paBefore,
             paAfter: result.paAfter,
             manaCost: spell.estatisticas.custo_mana,
@@ -3162,22 +3200,24 @@ export default function CharacterSheetClient({
   }
 
   /** "Rolar dano" (aba Magias, checkpoint v0.50) — atalho de rolagem para magias com efeito de dano. */
-  function handleRollSpellDamage(slug: string) {
+  async function handleRollSpellDamage(slug: string) {
     const spell = spellsIniciais.find((s) => s.slug === slug);
     if (!spell) return;
     const dano = getSpellDamageEffect(spell);
     if (!dano) return;
-    const resultado = rollSpellDamage(spell);
+    const faces = await facesNaMesa(dano.dado ? [dano.dado] : [], COR_DOS_DADOS_DA_MAGIA.dano);
+    const resultado = rollSpellDamage(spell, faces ? rngDeFaces(faces) : undefined);
     if (resultado == null) return;
     addLogEntry("recurso", `${spell.nome}: ${resultado} de dano ${dano.tipo_dano}${dano.subtipo_dano ? ` (${dano.subtipo_dano})` : ""} (${dano.dado ?? `fixo ${dano.valor}`}).`);
   }
 
   /** "Rolar cura" (aba Magias) — só registra o resultado; quem aplica no alvo é a mesa. */
-  function handleRollSpellHeal(slug: string) {
+  async function handleRollSpellHeal(slug: string) {
     const spell = spellsIniciais.find((s) => s.slug === slug);
     if (!spell) return;
     const cura = getSpellHealEffect(spell);
-    const resultado = rollSpellHeal(spell);
+    const faces = await facesNaMesa(cura?.dado ? [cura.dado] : [], "#22d3aa");
+    const resultado = rollSpellHeal(spell, faces ? rngDeFaces(faces) : undefined);
     if (!cura || resultado == null) return;
     addLogEntry("recurso", `${spell.nome}: cura ${resultado} de ${cura.recurso === "pe" ? "PE" : "PV"} (${cura.dado ?? `fixo ${cura.valor}`}).`);
   }
@@ -3415,6 +3455,10 @@ export default function CharacterSheetClient({
           // servidor); o que não pode é ela reescrever a tela.
           if (selo !== seloGravacaoRef.current || gravacaoPendenteRef.current) continue;
           lastSyncedCharacterRef.current = record.payload;
+          // A ficha mudou enquanto esta gravação ia e voltava, e o autosave
+          // dessa mudança ainda está nos 400ms de espera: repor o que foi
+          // enviado apagaria a mudança. O timer dela continua valendo.
+          if (characterRef.current !== alvo.personagem && JSON.stringify(characterRef.current) !== JSON.stringify(alvo.personagem)) continue;
           characterRef.current = record.payload;
           setCharacter(record.payload);
           setSaveState("saved");
@@ -3619,6 +3663,16 @@ export default function CharacterSheetClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [character, sheetMode, pendingRemoteCharacter]);
 
+  // Fechar a ficha (ou abri-la em outra aba) dentro dos 400ms acima
+  // cancelava o timer e perdia a última mudança: ao desmontar, grava já.
+  const gravarAoSairRef = useRef(() => {});
+  gravarAoSairRef.current = () => {
+    if (sheetMode === "evolucao" || pendingRemoteCharacter) return;
+    if (JSON.stringify(characterRef.current) === JSON.stringify(lastSyncedCharacterRef.current)) return;
+    void persistCharacterAuto(characterRef.current, "Mudança na ficha");
+  };
+  useEffect(() => () => gravarAoSairRef.current(), []);
+
   async function persistEvolucao(nextCharacter: Character) {
     await persistCharacterAuto(nextCharacter, "Evolução aplicada");
   }
@@ -3641,7 +3695,7 @@ export default function CharacterSheetClient({
     if (saindoDaEvolucao) void persistEvolucao(characterRef.current);
   }
 
-  async function handleUseAction(actionId: string, armaId?: string | null, contexto?: ContextoAcaoToken, opcaoInteracao?: string) {
+  async function handleUseAction(actionId: string, armaId?: string | null, contexto?: ContextoAcaoToken, opcaoInteracao?: string, disparos = 1) {
     const nowMs = Date.now();
     const lastExecution = lastActionExecutionRef.current;
     if (
@@ -3666,7 +3720,7 @@ export default function CharacterSheetClient({
       regras?.pericias.map((pericia) => pericia.id) ?? [],
       reactionRules,
       { items: itemsIniciais, properties: propertiesIniciais, runes: runesIniciais },
-      currentTurnWindow,
+      null,
       false,
       activeEffects,
     );
@@ -3679,7 +3733,7 @@ export default function CharacterSheetClient({
 
     // Fase 4 (v0.59) / checkpoint pós-v0.50 (Atacar ligado às armas):
     // detecta pelo efeito "resolver_ataque" no payload da ação — sem
-    // automatizar Rajada/Dispersão, alvo, distância, MIT/PD ou crítico.
+    // automatizar Dispersão, MIT/PD ou crítico.
     const temEfeitoAtaque = Array.isArray(
       (actionContent.payload_automacao as Record<string, unknown> | undefined)?.efeitos,
     ) && ((actionContent.payload_automacao as Record<string, unknown>).efeitos as unknown[]).some(
@@ -3695,11 +3749,12 @@ export default function CharacterSheetClient({
     const attackWeaponModel: ItemContent | null = attackWeaponInstance
       ? itemsIniciais.find((m) => m.slug === attackWeaponInstance.itemSlug) ?? null
       : null;
+    const municaoDoAtaque = disparos * municaoPorDisparo(attackWeaponModel);
 
     if (temEfeitoAtaque && attackWeaponModel?.usesAmmunition && attackWeaponInstanceId) {
-      const bloqueio = checkAttackAmmoBlock(currentCharacter, itemsIniciais, { weaponInstanceId: attackWeaponInstanceId });
+      const bloqueio = checkAttackAmmoBlock(currentCharacter, itemsIniciais, { weaponInstanceId: attackWeaponInstanceId, quantidade: municaoDoAtaque });
       const bloqueioMensagem: Record<string, string> = {
-        sem_municao: "Arma sem munição. Recarregue antes de atacar.",
+        sem_municao: "Munição insuficiente. Recarregue antes de atacar.",
         aljava_nao_selecionada: "Selecione qual Aljava este arco usa antes de atacar.",
         flecha_nao_selecionada: "Selecione o tipo de flecha na aljava antes de atacar.",
         flecha_sem_estoque: "Flecha selecionada sem estoque na aljava. Escolha outra ou recarregue.",
@@ -3721,7 +3776,7 @@ export default function CharacterSheetClient({
       derivados.reacoes_por_rodada,
       nowIso,
       reactionRules,
-      currentTurnWindow,
+      null,
       false,
       activeEffects,
       opcaoInteracao,
@@ -3732,7 +3787,8 @@ export default function CharacterSheetClient({
 
     let attackLogFields: Record<string, unknown> = {};
     if (temEfeitoAtaque) {
-      const resolved = resolveAttackDetails(characterRef.current, actionContent, attackWeaponModel, attackWeaponInstance?.modoAtaqueEscolhido);
+      const rajada = efeitoDaRajada(perfilDaRajada(attackWeaponModel), disparos, contexto?.distanciaMetros);
+      const resolved = resolveAttackDetails(characterRef.current, actionContent, attackWeaponModel, undefined, { disparos, bonusPorDisparo: rajada.bonusPorDisparo });
 
       let ammoConsumed = false;
       let ammoBefore: number | null = null;
@@ -3742,7 +3798,7 @@ export default function CharacterSheetClient({
       let arrowType: string | null = null;
 
       if (attackWeaponModel?.usesAmmunition && attackWeaponInstanceId) {
-        const afterAttack = consumeAttackAmmo(characterRef.current, itemsIniciais, { weaponInstanceId: attackWeaponInstanceId });
+        const afterAttack = consumeAttackAmmo(characterRef.current, itemsIniciais, { weaponInstanceId: attackWeaponInstanceId, quantidade: municaoDoAtaque });
         if (afterAttack.consumedFromInstanceId) {
           const beforeInst = (currentCharacter.inventario ?? []).find((i) => i.id === afterAttack.consumedFromInstanceId);
           characterRef.current = afterAttack.character;
@@ -3779,6 +3835,7 @@ export default function CharacterSheetClient({
         damageType: resolved.tipoDano,
         damageSubtype: resolved.subtipoDano,
         damageStructured: resolved.danoEstruturado,
+        disparos,
         ammoConsumed,
         ammoBefore,
         ammoAfter,
@@ -3832,7 +3889,7 @@ export default function CharacterSheetClient({
         : "";
       addLogEntry(
         "acao_combate",
-        `Ataque: ${attackLogFields.weaponName} — perícia ${attackLogFields.attackSkill ?? "?"}, dano-base ${danoTexto}${municaoTexto}.`,
+        `Ataque: ${attackLogFields.weaponName}${disparos > 1 ? ` (rajada de ${disparos})` : ""} — perícia ${attackLogFields.attackSkill ?? "?"}, dano-base ${danoTexto}${municaoTexto}.`,
       );
     }
 
@@ -4049,6 +4106,12 @@ export default function CharacterSheetClient({
     nome: string;
     visibilidade: "public" | "gm";
     penalidadeAlcance?: number;
+    penalidadeRajada?: number;
+    forca?: number;
+    antesDeRolar?: () => Promise<void>;
+    /** Ajuste fechado antes de rolar não gastou nada: volta para a janela Atacar. */
+    recibo: { pago: boolean };
+    aDistancia?: boolean;
     onRolado?: (entrada: { atributoId: string; periciaId: string | null; modificador: number; dados: number[] }) => void;
   } | null>(null);
 
@@ -4074,8 +4137,12 @@ export default function CharacterSheetClient({
 
   const aliadosDaMesa = aliadosClasse?.campanha === selectedCampaignId ? aliadosClasse.dados : [];
   const vitaisPorAliado = new Map(aliadosDaMesa.map((aliado) => [aliado.id, aliado]));
+  // Com dois tokens do mesmo personagem na cena, só a ação aberta por um deles diz qual vale.
+  const tokensDele = visibilidadeNoMapa.filter((t) => t.characterId === characterId);
+  const tokenDaRolagem = acaoToken ? tokensDele.find((t) => t.tokenId === acaoToken.tokenId) : tokensDele.length === 1 ? tokensDele[0] : undefined;
   const consoleApi: ConsoleApi = {
     somenteLeitura,
+    visibilidadeDoToken: tokenDaRolagem?.marcas,
     escalpos: {
       catalogo: escalposIniciais,
       erro: escalposError,
@@ -4091,14 +4158,14 @@ export default function CharacterSheetClient({
     magias: {
       spells: spellsIniciais,
       catalogError: spellsError,
-      magiasAprendidas: character.magias_aprendidas ?? [],
+      magiasAprendidas: getLearnedSpells(character),
       niveisVertente: character.niveis_vertente ?? {},
       sheetMode,
       onLearn: handleLearnSpell,
       onForget: handleForgetSpell,
       onCast: (slug, custoManaEscolhido, escolhas) => void handleCastSpell(slug, undefined, custoManaEscolhido, escolhas),
-      onRollDamage: handleRollSpellDamage,
-      onRollHeal: handleRollSpellHeal,
+      onRollDamage: (slug) => void handleRollSpellDamage(slug),
+      onRollHeal: (slug) => void handleRollSpellHeal(slug),
       onSetVertenteLevel: handleSetVertenteLevel,
     },
     gravacao: { estado: saveState, erro: errorMessage },
@@ -4167,9 +4234,9 @@ export default function CharacterSheetClient({
           condicoes: (a.character.condicoes_ativas ?? []).filter(c => c.ativa).map(c => c.nome),
           ...vitaisPorAliado.get(a.id),
         })),
-        ...alvosNoMapa.filter(a => a.characterId !== characterId && !alliesAtivos.some(b => b.id === a.characterId) &&
+        ...inimigosDaFicha(alvosNoMapa, characterId).filter(a => !alliesAtivos.some(b => b.id === a.characterId) &&
           !(a.characterId && vitaisPorAliado.has(a.characterId)))
-          .map(a => ({ id: a.characterId ?? a.tokenId, nome: a.nome, aliado: a.lado === "aliado" })),
+          .map(a => ({ id: a.characterId ?? a.tokenId, nome: a.nome, aliado: false })),
       ],
       executar: (comando) => {
         if (somenteLeitura || curaClasseEmVooRef.current) return;
@@ -4184,16 +4251,15 @@ export default function CharacterSheetClient({
         setCharacter(result.character);
         if (comando.type === "use") addLogEntry("recurso", `Classe — uso de ${comando.id}: custos e disponibilidade atualizados.`);
         if (!selectedCampaignId || !characterId) return;
-        const uso = montarRegistroHabilidade(comando, antes, result.character, (id) =>
-          consoleApi.classe?.alvos.find((alvo) => alvo.id === id)?.nome
-        );
-        if (uso) void addLog({
-          campaignId: selectedCampaignId,
-          characterId,
-          type: "class_ability_used",
-          visibility: "public",
-          payload: uso,
-        }).catch(avisarFalhaLogMesa);
+        const nomeDoAlvo = (id: string) => consoleApi.classe?.alvos.find((alvo) => alvo.id === id)?.nome;
+        const uso = montarRegistroHabilidade(comando, antes, result.character, nomeDoAlvo);
+        const registros = [...(uso ? [uso] : []), ...montarRegistrosManobra(comando, antes, result.character, nomeDoAlvo)];
+        // Em sequência: os dois dados da Manobra Composta entram no chat na ordem em que foram escolhidos.
+        void (async () => {
+          for (const payload of registros) {
+            await addLog({ campaignId: selectedCampaignId, characterId, type: "class_ability_used", visibility: "public", payload });
+          }
+        })().catch(avisarFalhaLogMesa);
       },
     },
     editarIdentidade: (dados, rpiId) => {
@@ -4222,7 +4288,7 @@ export default function CharacterSheetClient({
         modificador: 0,
       });
       addLogEntry("rolagem_pericia", `Console — ${def?.nome ?? id}: ${r.dados.join(", ")} → d10 ${r.dadoEscolhido}, total ${r.total}.`);
-      void publicarRolagemNaMesa(id, null, r.dados, 0);
+      void publicarRolagemNaMesa(id, null, r.dados, 0, null, "public", null, dadoDeSobrecarga());
       return r;
     },
     rolarPericia: (periciaId) => {
@@ -4241,7 +4307,7 @@ export default function CharacterSheetClient({
         modificador: 0,
       });
       addLogEntry("rolagem_pericia", `Console — ${def?.nome ?? periciaId}: ${r.dados.join(", ")} → d10 ${r.dadoEscolhido}, total ${r.total}.`);
-      void publicarRolagemNaMesa(atributoId, periciaId, r.dados, 0);
+      void publicarRolagemNaMesa(atributoId, periciaId, r.dados, 0, null, "public", null, dadoDeSobrecarga());
       return r;
     },
     mesa: selectedCampaignId && characterId ? { campaignId: selectedCampaignId, characterId } : null,
@@ -4366,7 +4432,7 @@ export default function CharacterSheetClient({
       // A penalidade de Reação entra como modificador da rolagem, então
       // vai junto pra mesa — senão o total publicado não bateria com o
       // que a pessoa viu na ficha.
-      void publicarRolagemNaMesa(atributoId, periciaId, r.dados, modificadorDefesa);
+      void publicarRolagemNaMesa(atributoId, periciaId, r.dados, modificadorDefesa, null, "public", null, dadoDeSobrecarga());
       return {
         resultado: r,
         usouReacao: mutation.meta.usedReaction === true,
@@ -4388,14 +4454,14 @@ export default function CharacterSheetClient({
     },
     definirEstiloToken: (estilo) => {
       if (somenteLeitura) return;
-      const next = { ...characterRef.current, token_moldura: { moldura: estilo.moldura, cor: estilo.cor, brilho: estilo.brilho } };
+      const next = { ...characterRef.current, token_moldura: { moldura: estilo.moldura, cor: estilo.cor, brilho: estilo.brilho, ...(estilo.olhos ? { olhos: estilo.olhos } : {}) } };
       characterRef.current = next;
       setCharacter(next);
     },
     ajustarPa: (delta) => ajustarPaConsole(delta),
     ajustarReacoes: (delta) => ajustarReacoesConsole(delta),
 
-    usarSobrecarga: (tipo, danosRolados, pontos) => void handleUseOverloadSurge(tipo, danosRolados, pontos),
+    usarSobrecarga: (tipo, pontos) => void handleUseOverloadSurge(tipo, pontos),
     dadoDoSurto: getOverloadSurgeDamageDie(regras?.sobrecarga),
     removerSobrecarga: () => void handleRemoveOverloadSurge(),
     adicionarSobrecarga: () => void handleAddOverload(),
@@ -4407,7 +4473,7 @@ export default function CharacterSheetClient({
     ruptura: { resolver: handleResolverRuptura },
 
     avancarColapso: handleAdvanceCollapseSegmentManual,
-    aplicarTesteDecisivoColapso: (dados) => void handleResolveCollapseDecisiveTest(dados),
+    aplicarTesteDeColapso: (tipo, dado, d4) => void handleResolveCollapseTest(tipo, dado, d4),
     estabilizarColapso: handleStabilizeCollapse,
     retomarColapso: handleResumeCollapse,
 
@@ -4431,16 +4497,14 @@ export default function CharacterSheetClient({
       }
       handleSetItemEstado(instanceId, "acesso_rapido");
     },
-    desequipar: (instanceId: string) => {
+    desequipar: (instanceId, slot) => {
       const instancia = character.inventario?.find((i) => i.id === instanceId);
       if (instancia?.equipadoDefensivo) handleUnequipDefensive(instanceId);
-      else handleSetItemEstado(instanceId, "mochila");
-    },
-    definirModoAtaque: (id, modo) => {
-      const instance = characterRef.current.inventario?.find(i => i.id === id);
-      if (!instance || !catalogoItens.get(instance.itemSlug)?.modosAtaque?.some(m => m.id === modo)) return;
-      const next = {...characterRef.current,inventario:characterRef.current.inventario?.map(i=>i.id===id?{...i,modoAtaqueEscolhido:modo}:i)};
-      characterRef.current=next;setCharacter(next);
+      else if (instancia && slot && nasDuasMaos(instancia)) {
+        const next = tirarDoEncaixe(characterRef.current, instanceId, slot, catalogoItens);
+        characterRef.current = next;
+        setCharacter(next);
+      } else handleSetItemEstado(instanceId, "mochila");
     },
     definirMit: handleSetMitAtual,
     definirMunicao: handleSetMunicaoAtual,
@@ -4484,6 +4548,11 @@ export default function CharacterSheetClient({
     },
     ajustarQuantidade: (instanceId, delta) => {
       const next = adjustItemQuantity(characterRef.current, instanceId, delta);
+      characterRef.current = next;
+      setCharacter(next);
+    },
+    definirPrecoDoItem: (instanceId, preco) => {
+      const next = setItemPreco(characterRef.current, instanceId, preco);
       characterRef.current = next;
       setCharacter(next);
     },
@@ -4555,8 +4624,12 @@ export default function CharacterSheetClient({
       const acao = actionConsoleItems.find(a => a.id === attackActionContent.id);
       opcoes = attackWeaponCandidates.map(c => {
         const modelo = itemsIniciais.find(i => i.slug === c.itemSlug) ?? null;
-        const resolucao = resolveAttackDetails(character, attackActionContent, modelo, character.inventario?.find(i => i.id === c.instanceId)?.modoAtaqueEscolhido);
-        const municao = c.instanceId && modelo?.usesAmmunition ? checkAttackAmmoBlock(character, itemsIniciais, { weaponInstanceId: c.instanceId }) : null;
+        const instancia = character.inventario?.find(i => i.id === c.instanceId);
+        const resolucao = resolveAttackDetails(character, attackActionContent, modelo);
+        const porDisparo = municaoPorDisparo(modelo);
+        const municao = c.instanceId && modelo?.usesAmmunition ? checkAttackAmmoBlock(character, itemsIniciais, { weaponInstanceId: c.instanceId, quantidade: porDisparo }) : null;
+        const perfilRajada = perfilDaRajada(modelo);
+        const municaoAtual = c.instanceId && modelo?.usesAmmunition ? municaoParaAtaque(character, itemsIniciais, c.instanceId) : null;
         return { id: c.instanceId ?? "__desarmado__", nome: c.nome, custo: acao?.custoLabel ?? "Custo indisponível", aviso: acao?.warning, alvo: "obrigatorio", pericia: resolucao.skill,
           fatos: [{ rotulo: "Dano-base", valor: resolucao.danoBase ?? "—" }, { rotulo: "Perícia", valor: regras?.pericias.find(p => p.id === resolucao.skill)?.nome ?? resolucao.skill ?? "—" }],
           recarga: (() => {
@@ -4568,13 +4641,20 @@ export default function CharacterSheetClient({
           visual: { tipo: "arma", nome: c.nome, categoria: modelo?.categoria ?? "arma", dano: resolucao.danoBase ?? null,
             pericia: regras?.pericias.find(p => p.id === resolucao.skill)?.nome ?? resolucao.skill ?? null,
             pa: ((n) => Number.isNaN(n) ? null : n)(Number.parseInt(acao?.custoLabel ?? "", 10)) },
-          detalhe: "Após confirmar, abre a rolagem. Com alvo, o ataque segue no chat: o alvo defende, você escolhe a região pela margem e o narrador aplica o dano.",
-          bloqueio: !acao?.enabled ? acao?.disabledReason ?? "Ação indisponível." : municao === "sem_municao" ? "Arma descarregada. Recarregue antes de atacar." : municao ? "Munição indisponível; confira arma e aljava na ficha." : !resolucao.skill ? "Perícia de ataque não definida no catálogo." : null };
+          rajada: perfilRajada ? {
+            max: perfilRajada.max, possiveis: disparosPossiveis(perfilRajada.max, municaoAtual, porDisparo), municao: municaoAtual, porDisparo,
+            resolver: (disparos, distancia) => {
+              const efeito = efeitoDaRajada(perfilRajada, disparos, distancia);
+              return { ...efeito, dano: resolveAttackDetails(character, attackActionContent, modelo, undefined, { disparos, bonusPorDisparo: efeito.bonusPorDisparo }).danoBase };
+            },
+          } : undefined,
+          detalhe: "Confirmar já rola o ataque. Com alvo, o ataque segue no chat: o alvo defende, você escolhe a região pela margem e o narrador aplica o dano.",
+          bloqueio: !acao?.enabled ? acao?.disabledReason ?? "Ação indisponível." : municao === "sem_municao" ? (municaoAtual ? "Munição insuficiente para um disparo." : "Arma descarregada. Recarregue antes de atacar.") : municao ? "Munição indisponível; confira arma e aljava na ficha." : !resolucao.skill ? "Perícia de ataque não definida no catálogo." : null };
       });
     } else if (acaoToken.categoria === "conjurar") {
       opcoes = spellsIniciais.filter(s => s.status === "published" && isSpellLearned(character, s.slug)).map(s => {
-        const teste = castSpell({ character, spell: s, paMax: derivados.pa_max, manaMax: derivados.mana_max });
-        return { id: s.slug, nome: s.nome, custo: `${s.estatisticas.custo_pa} PA · ${s.estatisticas.custo_mana ?? "não definido"} Mana`, alvo: "opcional",
+        const teste = castSpell({ character: acaoToken.semPa ? comPaGastos(character, 0) : character, spell: s, paMax: derivados.pa_max, manaMax: derivados.mana_max });
+        return { id: s.slug, nome: s.nome, semPa: acaoToken.semPa, custo: `${acaoToken.semPa ? "" : `${s.estatisticas.custo_pa} PA · `}${s.estatisticas.custo_mana ?? "não definido"} Mana`, alvo: "opcional",
           fatos: [{ rotulo: "Alcance", valor: s.estatisticas.alcanceTexto ?? "—" }],
           visual: { tipo: "magia", nivel: s.estatisticas.nivel, vertente: canonicalVertenteId(s.vertente), tipoMagia: s.estatisticas.tipo_magia ?? "", mana: s.estatisticas.custo_mana,
             acao: acaoDaMagia({ pa: s.estatisticas.custo_pa, conjuracao: s.estatisticas.custo_pa === 0 && s.estatisticas.conjuracaoTexto && !/\bPA$/i.test(s.estatisticas.conjuracaoTexto) ? s.estatisticas.conjuracaoTexto : null }) },
@@ -4598,24 +4678,36 @@ export default function CharacterSheetClient({
           bloqueio: i.quantidade <= 0 ? "Sem estoque." : preview.blockedReason } satisfies OpcaoAcaoToken];
       });
     }
-    const executar = async (opcao: OpcaoAcaoToken, alvoId: string | null) => {
+    const executar = async (opcao: OpcaoAcaoToken, alvoId: string | null, disparos = 1, rolagem: { forca: number } | "ajustar" = "ajustar") => {
       const r = await contextoAcaoTokenAction(acaoToken.tokenId, alvoId);
       if (!r.ok || !r.dados) throw new Error(r.erro ?? "Contexto indisponível.");
       if (r.dados.actorCharacterId !== characterId || r.dados.campaignId !== selectedCampaignId) throw new Error("O personagem mudou. Reabra as ações do token.");
+      if (acaoToken.semPa) r.dados.semPa = true;
       const antes = characterRef.current;
       if (acaoToken.categoria === "atacar") {
         if (!attackActionContent || !getAttackWeaponCandidates(antes, itemsIniciais).some(c => (c.instanceId ?? "__desarmado__") === opcao.id)) throw new Error("Arma indisponível.");
         const weaponInst=antes.inventario?.find(i=>i.id===opcao.id);
-        const range=r.dados.distanciaMetros != null ? weaponRangeAt(weaponInst ? catalogoItens.get(weaponInst.itemSlug) ?? null : null,r.dados.distanciaMetros,weaponInst?.modoAtaqueEscolhido) : null;
+        const arma=weaponInst ? catalogoItens.get(weaponInst.itemSlug) ?? null : null;
+        const range=r.dados.distanciaMetros != null ? weaponRangeAt(arma,r.dados.distanciaMetros) : null;
         if(range && !range.allowed) throw new Error(`Alvo fora do alcance (${range.maximum} m).`);
-        const ok = await handleUseAction(attackActionContent.id, opcao.id === "__desarmado__" ? null : opcao.id, r.dados);
-        if (!ok) throw new Error("Ataque bloqueado. Confira PA, condições e munição.");
         const ctx = r.dados;
+        const recibo = { pago: false };
+        // PA e munição saem uma vez só, junto da rolagem que pagam.
+        const pagar = async () => {
+          if (recibo.pago) return;
+          if (!await handleUseAction(attackActionContent.id, opcao.id === "__desarmado__" ? null : opcao.id, ctx, undefined, disparos)) throw new Error("Ataque bloqueado. Confira PA, condições e munição.");
+          recibo.pago = true;
+        };
+        if (rolagem !== "ajustar") await pagar();
         const desarmado = opcao.id === "__desarmado__" ? resolveAttackDetails(antes, attackActionContent, null) : null;
         if (opcao.pericia) setRolagemToken({
           pericia: opcao.pericia,
+          recibo,
+          ...(rolagem === "ajustar" ? { antesDeRolar: pagar } : { forca: rolagem.forca }),
           penalidadeAlcance: range?.penalty ?? 0,
-          nome: `Atacar · ${opcao.nome}${ctx.alvoNome ? ` → ${ctx.alvoNome}` : ""}`,
+          penalidadeRajada: efeitoDaRajada(perfilDaRajada(arma), disparos, r.dados.distanciaMetros).penalidade,
+          aDistancia: !!arma && !ataqueCorpoACorpo(arma),
+          nome: `${disparos > 1 ? `Rajada de ${disparos}` : "Atacar"} · ${opcao.nome}${ctx.alvoNome ? ` → ${ctx.alvoNome}` : ""}`,
           visibilidade: ctx.logVisibility,
           // Com alvo, a rolagem abre o ATAQUE CONTESTADO no chat: a
           // defesa, a região (pela margem) e o dano seguem no cartão.
@@ -4626,22 +4718,26 @@ export default function CharacterSheetClient({
               alvoTokenId: ctx.alvoTokenId!,
               armaInstanceId: opcao.id === "__desarmado__" ? null : opcao.id,
               armaNome: opcao.nome,
+              disparos,
               ...entrada,
               desarmado: desarmado ? { danoFormula: desarmado.danoBase, tipoDano: desarmado.tipoDano, subtipoDano: desarmado.subtipoDano } : null,
             }).then((d) => { if (!d.ok) addLogEntry("recurso", `Ataque não registrado na mesa: ${d.erro ?? "erro desconhecido"}.`); });
           } : undefined,
         });
+        return;
       } else if (acaoToken.categoria === "conjurar") await handleCastSpell(opcao.id, r.dados);
       else if (r.dados.alvoCharacterId && r.dados.alvoCharacterId !== characterId && r.dados.alvoTokenId) {
         // O jogador não grava a ficha de outro: o banco aplica no aliado e consome aqui.
         const modelo = catalogoItens.get(antes.inventario?.find(i => i.id === opcao.id)?.itemSlug ?? "");
-        const faces = modelo ? await facesNaMesa(formulasRoladasDoItem(modelo), "#22d3aa") : null;
+        const faces = modelo ? await facesNaMesa(formulasRoladasDoItem(modelo), "#22d3aa", undefined, r.dados.logVisibility) : null;
         const uso = await usarItemEmAliadoAction(acaoToken.tokenId, r.dados.alvoTokenId, opcao.id, faces?.map(f => f.value) ?? null);
         if (!uso.ok || !uso.dados) throw new Error(uso.erro ?? "Não foi possível usar o item.");
         const u = uso.dados;
-        const depois = normalizeCharacter(u.source.payload);
+        const semPa = r.dados.semPa === true, salvo = normalizeCharacter(u.source.payload);
+        const depois = semPa ? comPaGastos(salvo, antes.estado_jogo?.pa_gastos ?? 0) : salvo;
         characterRef.current = depois;
         setCharacter(depois);
+        if (semPa) { u.paCusto = null; await persistAutomatedActionExecution(depois); }
         const partes = [
           ...(u.paCusto != null ? [`PA ${u.paAntes} → ${u.paDepois}`] : []),
           ...(u.consumido ? [`quantidade ${u.quantidadeAntes} → ${u.quantidadeDepois}`] : []),
@@ -4656,17 +4752,22 @@ export default function CharacterSheetClient({
             dadosRolados: faces?.map(f => f.value) ?? [], formulaRolada: u.mudancas.map(m => m.dado).join(" + ") || null, targetRemovedConditions: u.removidas, reminders: u.lembretes, ...r.dados } }).catch(() => {});
         return;
       } else if (alvoId && !r.dados.alvoCharacterId) throw new Error("Itens só podem ser usados em personagens. Desmarque o alvo para usar em si mesmo.");
-      else await handleUseItem(opcao.id, undefined, r.dados);
+      else { const motivo = await handleUseItem(opcao.id, undefined, r.dados); if (motivo) throw new Error(motivo); }
       if (characterRef.current === antes) throw new Error("Ação não executada. Confira os recursos e as condições de uso na ficha.");
     };
+    if (acaoToken.direto) {
+      const erroDoCatalogo = acaoToken.categoria === "conjurar" ? spellsError : itemsError;
+      return <AcaoDireta pedido={acaoToken} opcao={opcoes.find((o) => o.id === acaoToken.opcaoId) ?? null} erro={erroDoCatalogo ?? null}
+        executar={(o) => executar(o, acaoToken.direto!.alvoId)} aoTerminar={(erro) => { acaoToken.direto!.aoTerminar(erro); consoleCloseOverride?.(); }} />;
+    }
     return <>
-      <PainelAcaoToken key={`${acaoToken.tokenId}:${acaoToken.categoria}`} pedido={acaoToken} nome={character.nome} opcoes={opcoes} alvos={alvosNoMapa}
+      <PainelAcaoToken key={`${acaoToken.tokenId}:${acaoToken.categoria}`} pedido={acaoToken} nome={character.nome} opcoes={opcoes} alvos={alvosNoMapa.filter((a) => a.marcado)}
         erroCatalogo={acaoToken.categoria === "atacar" ? combatActionsError : acaoToken.categoria === "conjurar" ? spellsError : itemsError}
-        erroGravacao={consoleApi.erro} onExecutar={executar}
+        erroGravacao={consoleApi.erro} onExecutar={executar} oculto={!!rolagemToken}
         onRecarregar={acaoToken.categoria === "atacar" ? (opcaoId, fonteId) => recarregarDaFonteEscolhida(opcaoId, fonteId) : undefined}
         onConcluir={() => { if (acaoToken.categoria !== "atacar") consoleCloseOverride?.(); }}
         onFechar={() => { setRolagemToken(null); consoleCloseOverride?.(); }} />
-      {rolagemToken && <PainelRolagem api={consoleApi} prefill={{ tipo: "pericia", periciaId: rolagemToken.pericia }} acaoToken={rolagemToken} onFechar={() => { setRolagemToken(null); consoleCloseOverride?.(); }} />}
+      {rolagemToken && <PainelRolagem api={consoleApi} prefill={{ tipo: "pericia", periciaId: rolagemToken.pericia }} acaoToken={rolagemToken} onFechar={() => { setRolagemToken(null); if (rolagemToken.recibo.pago) consoleCloseOverride?.(); }} />}
     </>;
   }
 
@@ -4689,19 +4790,20 @@ export default function CharacterSheetClient({
             // "Mercado" da mesa pede a aba antiga "inventario": no Console é a Mochila (onde fica a loja provisória).
             // "acoes" vem da roda tática do token e tem o mesmo id no Console.
             abaInicial={initialTab === "inventario" ? "mochila" : initialTab === "geral" ? "personagem"
-              : (["personagem", "equipamentos", "mochila", "magias", "escalpos", "caracteristicas", "classe", "acoes", "ruptura"] as string[]).includes(initialTab ?? "")
-                ? initialTab as Parameters<typeof CharacterConsole>[0]["abaInicial"] : undefined}
+              : ABAS_DO_CONSOLE.find((a) => a === initialTab)}
           />
         </ConsoleErrorBoundary>
       )}
-      <button
-        type="button"
-        data-testid="abrir-console"
-        onClick={() => setConsoleAberto(true)}
-        style={{ ...buttonStyle, marginBottom: 12 }}
-      >
-        Abrir Console do Personagem
-      </button>
+      {!(mode === "product" && consoleAberto) && (
+        <button
+          type="button"
+          data-testid="abrir-console"
+          onClick={() => setConsoleAberto(true)}
+          className="botao" style={{ marginBottom: 12 }}
+        >
+          Abrir Console do Personagem
+        </button>
+      )}
       {/* A legenda dizia 'Edição é local até clicar em "Salvar
           personagem"'. Desde o autosave isso é falso, e o botão não
           existe mais. Só sobrou o aviso do ambiente de dev. */}
@@ -4718,7 +4820,7 @@ export default function CharacterSheetClient({
           <span data-testid="ficha-data-sync-status" style={{ fontSize: 11, color: CHARACTER_DATA_SYNC_LABEL[characterDataSyncState].cor }}>
             {CHARACTER_DATA_SYNC_LABEL[characterDataSyncState].texto}
           </span>
-          <button data-testid="ficha-recarregar" onClick={refetchCharacterFromRealtime} style={{ ...buttonStyle, padding: "3px 10px", fontSize: 11 }}>
+          <button data-testid="ficha-recarregar" onClick={refetchCharacterFromRealtime} className="botao botao--neutro botao--p">
             Atualizar agora
           </button>
         </div>
@@ -4750,10 +4852,10 @@ export default function CharacterSheetClient({
           }}
         >
           <span>⚠ Há uma versão mais recente no servidor. Recarregar estado?</span>
-          <button data-testid="ficha-remoto-recarregar" onClick={handleAcceptRemoteCharacter} style={{ ...buttonStyle, padding: "3px 10px", fontSize: 12 }}>
+          <button data-testid="ficha-remoto-recarregar" onClick={handleAcceptRemoteCharacter} className="botao botao--neutro botao--p">
             Recarregar do servidor
           </button>
-          <button data-testid="ficha-remoto-manter-local" onClick={handleKeepLocalCharacter} style={{ ...buttonStyle, padding: "3px 10px", fontSize: 12, opacity: 0.8 }}>
+          <button data-testid="ficha-remoto-manter-local" onClick={handleKeepLocalCharacter} className="botao botao--outline botao--neutro botao--p">
             Manter minha versão
           </button>
         </div>
@@ -4783,13 +4885,13 @@ export default function CharacterSheetClient({
             ✚ Removida(s) automaticamente por cura (PV {autoHealBanner.pvAnterior} → {autoHealBanner.pvNovo}):{" "}
             <strong>{autoHealBanner.nomes.join(", ")}</strong>.
           </span>
-          <button data-testid="auto-heal-desfazer-button" onClick={handleUndoAutoHeal} style={buttonStyle}>
+          <button data-testid="auto-heal-desfazer-button" onClick={handleUndoAutoHeal} className="botao botao--outline botao--neutro botao--p">
             Desfazer
           </button>
           <button
             data-testid="auto-heal-dispensar-button"
             onClick={() => setAutoHealBanner(null)}
-            style={{ ...buttonStyle, opacity: 0.7 }}
+            className="botao botao--ghost botao--neutro botao--p"
           >
             Dispensar
           </button>
@@ -4977,8 +5079,8 @@ export default function CharacterSheetClient({
           onLearn={handleLearnSpell}
           onForget={handleForgetSpell}
           onCast={(slug) => void handleCastSpell(slug)}
-          onRollDamage={handleRollSpellDamage}
-          onRollHeal={handleRollSpellHeal}
+          onRollDamage={(slug) => void handleRollSpellDamage(slug)}
+          onRollHeal={(slug) => void handleRollSpellHeal(slug)}
           onSetVertenteLevel={handleSetVertenteLevel}
         />
       )}

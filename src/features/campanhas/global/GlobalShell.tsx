@@ -19,7 +19,7 @@
  */
 
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
+  createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -129,13 +129,19 @@ export function HudCursor({ enabled }: { enabled: boolean }) {
   const raf = useRef(0);
   const hovering = useRef(false);
 
-  useEffect(() => {
+  // De layout, e não `useEffect`: se um Suspense esconder a casca, o React
+  // desfaz este efeito na hora e o cursor do sistema volta.
+  useLayoutEffect(() => {
     if (!enabled || !desenha) return;
     if (!window.matchMedia("(pointer: fine)").matches) return;
 
     const onMove = (e: MouseEvent) => {
+      // Primeiro movimento: o anel nasce no ponteiro, não vem do canto da tela.
+      if (ring.current.x <= -300) ring.current = { x: e.clientX, y: e.clientY };
       mouse.current = { x: e.clientX, y: e.clientY };
       if (dotRef.current) dotRef.current.style.transform = `translate(${e.clientX - 3}px, ${e.clientY - 3}px)`;
+      // Só agora o cursor do sistema pode sumir (ver cursor.css).
+      document.documentElement.dataset.cursorHud = "ativo";
       const target = e.target as HTMLElement | null;
       const hoverable = target?.closest?.("button, a, input, select, textarea, [role='tab'], [role='button'], [data-cursor-action='true'], label");
       if (hoverable && !hovering.current) {
@@ -172,6 +178,7 @@ export function HudCursor({ enabled }: { enabled: boolean }) {
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
       cancelAnimationFrame(raf.current);
+      delete document.documentElement.dataset.cursorHud;
     };
   }, [enabled, desenha]);
 

@@ -320,6 +320,19 @@ export const GRUPOS_CARDS: Grupo[] = [
           }, { id: "wf3-b" }),
         ],
       },
+      {
+        chave: "contestado",
+        titulo: "Ataque da mesa, com a conta aberta",
+        nota: "O dano entrou sozinho. Em [ + ], a rolagem do ataque e a da defesa.",
+        entradas: [
+          log("attack_damage_applied", {
+            workflowId: "wf-4", danoDireto: true, armaNome: "Cutelo", atacanteNome: "Gravenight", alvoNome: "Natsu", alvoCharacterId: "p9",
+            dadosAtaque: [4], parcelasAtaque: [{ nome: "Corpo", valor: 1 }, { nome: "Pontaria", valor: 3 }], modificadorAtaque: -1, totalAtaque: 7,
+            defesaNome: "Esquivar", dadosDefesa: [3], parcelasDefesa: [{ nome: "Corpo", valor: 1 }, { nome: "Reflexos", valor: 1 }], modificadorDefesa: 0, totalDefesa: 5,
+            acertou: true, margem: 2, dano: 5, danoTipo: "cortante", regiao: "cabeca", danoAplicado: true, pvAntes: 18, pvDepois: 13,
+          }),
+        ],
+      },
     ],
   },
   {
@@ -432,7 +445,7 @@ export const GRUPOS_CARDS: Grupo[] = [
         nota: "Estabilizar é ALÍVIO — o acento vira verde. Deixar vermelho manteria o alarme depois que o perigo passou.",
         entradas: [
           log("collapse_stabilized", { characterNome: "Corvo", tipo: "pv", segmentos: 2, motivo: "Primeiros socorros aplicados a tempo." }),
-          log("collapse_ended", { characterNome: "Corvo", tipo: "pv", desfecho: "Consciência recuperada" }),
+          log("collapse_ended", { characterNome: "Corvo", tipo: "pv", motivo: "Recuperou 4 PV." }),
         ],
       },
       {
@@ -440,7 +453,7 @@ export const GRUPOS_CARDS: Grupo[] = [
         titulo: "Desfecho",
         nota: "O último segmento não é mais um aviso: é resultado, e fecha o card numa faixa.",
         entradas: [
-          log("collapse_outcome", { characterNome: "Estivador", tipo: "pe", segmentos: 3, desfecho: "Colapso mental completo", motivo: "Terceiro segmento alcançado." }),
+          log("collapse_outcome", { characterNome: "Estivador", tipo: "pe", segmentos: 3, desfecho: "coma", motivo: "Último teste: 6 no dado." }),
         ],
       },
     ],

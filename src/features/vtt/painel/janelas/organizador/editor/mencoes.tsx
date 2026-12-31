@@ -162,6 +162,9 @@ export function buscarAlvos(ctx: ContextoMencoesValor, consulta: string): ItemAr
   }
   const itens: ItemArroba[] = lista.map((a) => ({ tipo: "alvo", a }));
   const nome = consulta.trim();
+  // O `@` aceita espaços: sem resultado e já com seis palavras, é uma frase, e o
+  // Enter tem de quebrar a linha em vez de criar uma página com ela.
+  if (!lista.length && nome.split(/\s+/).length > 5) return [];
   if (nome && !ctx.alvos.some((a) => normalizar(a.nome) === q)) {
     for (const menu of ctx.menusCriar ?? MENUS_CRIAR) itens.push({ tipo: "criar", menu, nome });
   }
@@ -174,6 +177,8 @@ export interface EstadoArroba {
   rect: DOMRect | null;
   escolher: (i: ItemArroba) => void;
 }
+
+export const CHAVE_ARROBA = new PluginKey("og-arroba");
 
 export const Arroba = Extension.create<{
   buscar: (consulta: string) => ItemArroba[];
@@ -189,15 +194,16 @@ export const Arroba = Extension.create<{
       Suggestion<ItemArroba, ItemArroba>({
         editor: this.editor,
         char: "@",
-        pluginKey: new PluginKey("og-arroba"),
+        pluginKey: CHAVE_ARROBA,
         allowSpaces: true,
         allow: ({ state, range }) => state.doc.resolve(range.from).parent.type.name !== "codeBlock",
         items: ({ query }) => opts.buscar(query),
         command: ({ editor, range, props }) => opts.inserir(editor, range, props),
         render: () => {
-          const publicar = (p: SuggestionProps<ItemArroba, ItemArroba>) => opts.onEstado({
-            itens: p.items, consulta: p.query, rect: p.clientRect?.() ?? null, escolher: (i) => p.command(i),
-          });
+          const publicar = (p: SuggestionProps<ItemArroba, ItemArroba>) => {
+            if (p.loading) return;
+            opts.onEstado({ itens: p.items, consulta: p.query, rect: p.clientRect?.() ?? null, escolher: (i) => p.command(i) });
+          };
           return {
             onStart: publicar,
             onUpdate: publicar,

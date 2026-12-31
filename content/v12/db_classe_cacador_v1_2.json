@@ -82,24 +82,23 @@
           }
         ],
         "pericias_valor_3": [
-          "balistica",
           "biologia",
           "furtividade",
           "logica",
           "luta",
           "percepcao",
-          "precisao"
+          "pontaria"
         ],
         "pericias_valor_2": [
           "arcanismo",
-          "balistica",
           "biologia",
+          "finesse",
           "furtividade",
           "logica",
           "luta",
           "mobilidade",
           "percepcao",
-          "precisao",
+          "pontaria",
           "psicologia",
           "reflexos",
           "sociedade",

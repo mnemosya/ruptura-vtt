@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createInitialCharacter, normalizeCharacter, normalizeItemContent, purchaseItem } from "../../src/lib/character";
 import { normalizeTechnicalContentItem } from "../../src/lib/content/technicalLibrary";
+import { nivelDoModeloRpi } from "../../src/lib/character/identity";
 import { catalogWithMarketEscalpos, marketEscalpoParents } from "../../src/lib/character/marketEscalpos";
 
 const db = JSON.parse(readFileSync("content/db_escalpos_normalizado_v1_3.json", "utf8"));
@@ -11,7 +12,8 @@ const catalog = catalogWithMarketEscalpos([ordinary], escalpos);
 const saleable = escalpos.filter((e: ReturnType<typeof normalizeTechnicalContentItem>) => e.status === "published" && e.preco !== null && e.preco > 0);
 assert.equal(catalog.size, saleable.length + 1);
 assert.equal(catalog.get("adaga"), ordinary);
-const source = saleable[0];
+// RPI vai para a carteira de identidade, não para a mochila (test-rpi-identidade cobre).
+const source = saleable.find((e: { slug: string }) => !nivelDoModeloRpi(e.slug));
 assert.ok(source);
 const item = catalog.get(source.slug)!;
 assert.equal(item.nome, source.nome);

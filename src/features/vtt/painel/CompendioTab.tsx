@@ -14,25 +14,32 @@ import { useEffect, useId, useMemo, useState } from "react";
 import Image from "next/image";
 import { ArrowUpRight, BookOpen, CloudDownload, Loader2 } from "lucide-react";
 import { tituloCapitulo } from "@/features/compendio/modelo";
+import { ultimoLidoNoLivro } from "@/features/compendio/ultimoLido";
 import { BotaoParteLivro } from "@/features/compendio/BotaoParteLivro";
 import { dadosDaParte } from "@/features/compendio/SumarioLivro";
 import cidadeVosek from "@content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 import "./compendio-aba.css";
 import { BotaoAba, BuscaDiretorio, CabecalhoGrupo, LinhaDiretorio, RodapeAcoes } from "./Diretorio";
 import { EsqueletoLista, EstadoErro, EstadoVazio } from "./Estados";
-import { listarCapitulosAction, podeSincronizarAction, regrasARevisarAction, sincronizarAgoraAction } from "@/features/compendio/acoes";
+import { esquecerLivro, lerLinhas } from "@/features/compendio/livroEmMemoria";
+import { podeSincronizarAction, regrasARevisarAction, sincronizarAgoraAction } from "@/features/compendio/acoes";
 import { agruparPorSecao, buscarNoLivro, rotuloCapitulo, type DestinoLivro, type LinhaCapitulo } from "@/features/compendio/modelo";
 
 type Estado = { fase: "ocioso" } | { fase: "carregando" } | { fase: "erro"; mensagem: string } | { fase: "pronto"; linhas: LinhaCapitulo[] };
 
+const SEM_LINHAS: LinhaCapitulo[] = [];
+
 export function CompendioTab({
   campaignId,
   visivel,
+  livroAberto = false,
   onAbrir,
   fixtureVisual,
 }: {
   campaignId: string;
   visivel: boolean;
+  /** Ao fechar o livro, o botão de leitura relê onde ela parou. */
+  livroAberto?: boolean;
   onAbrir: (destino: DestinoLivro | null) => void;
   /** Linhas prontas para a galeria de estilos (sem servidor). */
   fixtureVisual?: LinhaCapitulo[];
@@ -62,14 +69,17 @@ export function CompendioTab({
       (mudou === 0 ? "Livro já estava em dia." : `${atualizados} capítulo(s) atualizado(s), ${criados} novo(s), ${arquivados} arquivado(s).`) +
         (falhas.length ? ` Falhas: ${falhas.join("; ")}` : ""),
     );
-    if (mudou > 0) carregar();
+    if (mudou > 0) {
+      esquecerLivro();
+      carregar();
+    }
     conferirRegras();
   }
 
   function carregar() {
     if (fixtureVisual) return setEstado({ fase: "pronto", linhas: fixtureVisual });
     setEstado({ fase: "carregando" });
-    void listarCapitulosAction(campaignId).then((r) =>
+    void lerLinhas(campaignId).then((r) =>
       setEstado(r.ok && r.dados ? { fase: "pronto", linhas: r.dados } : { fase: "erro", mensagem: r.erro ?? "Não foi possível carregar o Compêndio." }),
     );
   }
@@ -85,9 +95,13 @@ export function CompendioTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visivel]);
 
-  const linhas = estado.fase === "pronto" ? estado.linhas : [];
+  const linhas = estado.fase === "pronto" ? estado.linhas : SEM_LINHAS;
   const grupos = useMemo(() => agruparPorSecao(linhas), [linhas]);
   const resultados = useMemo(() => buscarNoLivro(linhas, busca), [linhas, busca]);
+  const [ultimoLido, setUltimoLido] = useState<DestinoLivro | null>(null);
+  useEffect(() => {
+    if (!livroAberto) setUltimoLido(ultimoLidoNoLivro(linhas));
+  }, [livroAberto, linhas]);
   const buscando = busca.trim().length >= 2;
 
   return (
@@ -131,21 +145,22 @@ export function CompendioTab({
         )}
 
         {estado.fase === "pronto" && !buscando && linhas.length > 0 && (() => {
-          const primeiro = grupos[0]?.capitulos[0];
+          const retomado = ultimoLido && linhas.find((c) => c.pageId === ultimoLido.pageId);
+          const leitura = retomado || grupos[0]?.capitulos[0];
           return (
             <div className="cp-inicio" data-testid="painel-compendio-inicio">
+              {leitura && (
+                <button type="button" className="cp-ler" onClick={() => onAbrir(retomado ? ultimoLido : { pageId: leitura.pageId })} data-testid="painel-compendio-comecar">
+                  <span><b>{retomado ? "Retomar leitura" : "Começar a ler"}</b><small>{leitura.numero != null && `${numero(leitura.numero)} · `}{tituloCapitulo(leitura.titulo)}</small></span>
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </button>
+              )}
               <div className="cp-capa">
                 <Image src={cidadeVosek} alt="" fill sizes="360px" className="cp-capa-img" />
                 <span className="cp-capa-lema">A ordem é uma fachada</span>
                 <b className="cp-capa-titulo">Ruptura</b>
                 <span className="cp-capa-pe"><span>Acima, o controle.</span><span>Abaixo, a fagulha.</span></span>
               </div>
-              {primeiro && (
-                <button type="button" className="cp-ler" onClick={() => onAbrir({ pageId: primeiro.pageId })} data-testid="painel-compendio-comecar">
-                  <span><b>Começar a ler</b><small>{numero(primeiro.numero)} · {tituloCapitulo(primeiro.titulo)}</small></span>
-                  <ArrowUpRight size={16} aria-hidden="true" />
-                </button>
-              )}
               <ul className="cp-partes cp-partes--capas">
                 {grupos.map((grupo, i) => {
                   const expandida = parte === grupo.secao;

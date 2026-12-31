@@ -113,7 +113,7 @@ export function VitrineObjetos() {
           onDesmarcar={SEM_EFEITO}
           rascunho={fase === "editando" ? ({ nome: "Barricada de contêineres", cobertura: "maior", bloqueiaMovimento: true, bloqueiaLinhaDeVisao: true, pdMax: "20" } as unknown as Parameters<typeof PainelObjetos>[0]["rascunho"]) : null}
           onRascunho={SEM_EFEITO}
-          salvandoEdicao={false}
+          opaco={false} onOpaco={() => {}} salvandoEdicao={false}
           onIniciarEdicao={SEM_EFEITO}
           onSalvarEdicao={SEM_EFEITO}
           onCancelarEdicao={SEM_EFEITO}
@@ -241,7 +241,6 @@ export function VitrineMenuContextual() {
         <MenuContextual
           posicao={{ x: 320, y: 260 }}
           onFechar={SEM_EFEITO}
-          codigo="Célula"
           alvo="12, -4"
           itens={[
             { id: "focar", rotulo: "Centralizar aqui", onSelecionar: SEM_EFEITO },

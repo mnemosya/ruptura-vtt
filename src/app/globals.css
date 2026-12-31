@@ -27,6 +27,10 @@
 /* Reservas com a medida das fontes de verdade (sem salto quando elas chegam). */
 @import "../styles/fontes-reserva.css";
 @import "../styles/dica.css";
+/* A barra de rolagem única do app. */
+@import "../styles/rolagem.css";
+/* O pack de botões. */
+@import "../styles/botoes.css";
 
 :root {
   color-scheme: dark;
@@ -39,7 +43,7 @@
  * `visibility` não mexe no layout nem na opacidade do botão (o balão
  * continua opaco quando volta).
  */
-[data-dicas-ocultas] :is(.ca-dica, .rv-ferr-tooltip, .rv-tooltip-terreno, .cr-dica, .rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .rv-mk-dica, .rv-menu-item-dica, .fj-campo__tooltip, .hx-prop-dica, .rc-termo-dica) {
+[data-dicas-ocultas] :is(.ca-dica, .rv-ferr-tooltip, .rv-tooltip-terreno, .cr-dica, .rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .rv-mk-dica, .fj-campo__tooltip, .hx-prop-dica, .rc-termo-dica) {
   visibility: hidden !important;
 }
 

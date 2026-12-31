@@ -34,7 +34,6 @@ import { HudCursor } from "@/features/campanhas/global/GlobalShell";
 import { ProvedorConsoleDaMesa } from "./ConsoleDaMesa";
 import { ProvedorJanelasDaMesa } from "@/features/vtt/shell/JanelasDaMesa";
 import { ProvedorMesaDados } from "@/features/vtt/dados3d/ContextoMesaDados";
-import { ProvedorTrilhaDaMesa } from "./TrilhaDaMesa";
 import { OnlineSessionProvider } from "./OnlineSessionProvider";
 import "@/styles/mesa.css";
 
@@ -55,7 +54,7 @@ export function CampaignShell({ campaignId, children }: { campaignId: string; ch
   const cursorHabilitado = useCursorHabilitado();
 
   return (
-    <OnlineSessionProvider><ProvedorTrilhaDaMesa campaignId={campaignId}>
+    <OnlineSessionProvider>
       {/* A mesa de dados envolve a campanha INTEIRA, não só o mapa: o
           Console é uma janela desta casca e rola pelos mesmos d8 de
           verdade que a ferramenta do mapa. Quem DESENHA a física é quem
@@ -73,6 +72,6 @@ export function CampaignShell({ campaignId, children }: { campaignId: string; ch
           </ProvedorConsoleDaMesa>
         </ProvedorJanelasDaMesa>
       </ProvedorMesaDados>
-    </ProvedorTrilhaDaMesa></OnlineSessionProvider>
+    </OnlineSessionProvider>
   );
 }

@@ -242,13 +242,13 @@ export function LinhaPasta(p: PropsLinhaPasta) {
           />
           <span className="rv-pasta-confirma-acoes">
             <button
-              type="button" className="rv-btn rv-btn--perigo"
+              type="button" className="botao botao--vermelho botao--outline botao--p"
               data-testid="pasta-excluir-confirmar"
               disabled={confirmacao.trim() !== p.pasta.nome}
               title={confirmacao.trim() !== p.pasta.nome ? `Digite "${p.pasta.nome}" para liberar` : undefined}
               onClick={() => { setConfirmandoExclusao(false); p.onExcluir(confirmacao.trim()); }}
             >Excluir</button>
-            <button type="button" className="rv-btn rv-btn--ghost" onClick={() => setConfirmandoExclusao(false)}>
+            <button type="button" className="botao botao--neutro botao--ghost botao--p" onClick={() => setConfirmandoExclusao(false)}>
               Cancelar
             </button>
           </span>

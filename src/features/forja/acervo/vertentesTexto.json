@@ -3,27 +3,27 @@
     "prog": [
       {
         "lv": 1,
-        "n": 4,
+        "n": 3,
         "cd": 7
       },
       {
         "lv": 2,
-        "n": 8,
+        "n": 6,
         "cd": 8
       },
       {
         "lv": 3,
-        "n": 11,
+        "n": 9,
         "cd": 9
       },
       {
         "lv": 4,
-        "n": 13,
+        "n": 11,
         "cd": 10
       },
       {
         "lv": 5,
-        "n": 14,
+        "n": 12,
         "cd": 11
       }
     ],
@@ -47,12 +47,12 @@
     "levels": [
       {
         "lv": 1,
-        "note": "No 1º nível de Biótica, escolha quatro magias de nível 1.",
+        "note": "No 1º nível de Biótica, escolha três magias de nível 1.",
         "spells": []
       },
       {
         "lv": 2,
-        "note": "No 2º nível de Biótica, escolha quatro magias de nível 2 ou inferior.",
+        "note": "No 2º nível de Biótica, escolha três magias de nível 2 ou inferior.",
         "spells": []
       },
       {
@@ -76,27 +76,27 @@
     "prog": [
       {
         "lv": 1,
-        "n": 4,
+        "n": 3,
         "cd": 7
       },
       {
         "lv": 2,
-        "n": 8,
+        "n": 6,
         "cd": 8
       },
       {
         "lv": 3,
-        "n": 11,
+        "n": 9,
         "cd": 9
       },
       {
         "lv": 4,
-        "n": 13,
+        "n": 11,
         "cd": 10
       },
       {
         "lv": 5,
-        "n": 14,
+        "n": 12,
         "cd": 11
       }
     ],
@@ -119,12 +119,12 @@
     "levels": [
       {
         "lv": 1,
-        "note": "No 1º nível de Cinética, escolha quatro magias de nível 1.",
+        "note": "No 1º nível de Cinética, escolha três magias de nível 1.",
         "spells": []
       },
       {
         "lv": 2,
-        "note": "No 2º nível de Cinética, escolha quatro magias de nível 2 ou inferior.",
+        "note": "No 2º nível de Cinética, escolha três magias de nível 2 ou inferior.",
         "spells": []
       },
       {
@@ -148,27 +148,27 @@
     "prog": [
       {
         "lv": 1,
-        "n": 4,
+        "n": 3,
         "cd": 7
       },
       {
         "lv": 2,
-        "n": 8,
+        "n": 6,
         "cd": 8
       },
       {
         "lv": 3,
-        "n": 11,
+        "n": 9,
         "cd": 9
       },
       {
         "lv": 4,
-        "n": 13,
+        "n": 11,
         "cd": 10
       },
       {
         "lv": 5,
-        "n": 14,
+        "n": 12,
         "cd": 11
       }
     ],
@@ -193,12 +193,12 @@
     "levels": [
       {
         "lv": 1,
-        "note": "No 1º nível de Cognitiva, escolha quatro magias de nível 1.",
+        "note": "No 1º nível de Cognitiva, escolha três magias de nível 1.",
         "spells": []
       },
       {
         "lv": 2,
-        "note": "No 2º nível de Cognitiva, escolha quatro magias de nível 2 ou inferior.",
+        "note": "No 2º nível de Cognitiva, escolha três magias de nível 2 ou inferior.",
         "spells": []
       },
       {
@@ -222,27 +222,27 @@
     "prog": [
       {
         "lv": 1,
-        "n": 4,
+        "n": 3,
         "cd": 7
       },
       {
         "lv": 2,
-        "n": 8,
+        "n": 6,
         "cd": 8
       },
       {
         "lv": 3,
-        "n": 11,
+        "n": 9,
         "cd": 9
       },
       {
         "lv": 4,
-        "n": 13,
+        "n": 11,
         "cd": 10
       },
       {
         "lv": 5,
-        "n": 14,
+        "n": 12,
         "cd": 11
       }
     ],
@@ -266,12 +266,12 @@
     "levels": [
       {
         "lv": 1,
-        "note": "No 1º nível de Energética, escolha quatro magias de nível 1.",
+        "note": "No 1º nível de Energética, escolha três magias de nível 1.",
         "spells": []
       },
       {
         "lv": 2,
-        "note": "No 2º nível de Energética, escolha quatro magias de nível 2 ou inferior.",
+        "note": "No 2º nível de Energética, escolha três magias de nível 2 ou inferior.",
         "spells": []
       },
       {
@@ -295,27 +295,27 @@
     "prog": [
       {
         "lv": 1,
-        "n": 4,
+        "n": 3,
         "cd": 7
       },
       {
         "lv": 2,
-        "n": 8,
+        "n": 6,
         "cd": 8
       },
       {
         "lv": 3,
-        "n": 11,
+        "n": 9,
         "cd": 9
       },
       {
         "lv": 4,
-        "n": 13,
+        "n": 11,
         "cd": 10
       },
       {
         "lv": 5,
-        "n": 14,
+        "n": 12,
         "cd": 11
       }
     ],
@@ -341,12 +341,12 @@
     "levels": [
       {
         "lv": 1,
-        "note": "No 1º nível de Material, escolha quatro magias de nível 1.",
+        "note": "No 1º nível de Material, escolha três magias de nível 1.",
         "spells": []
       },
       {
         "lv": 2,
-        "note": "No 2º nível de Material, escolha quatro magias de nível 2 ou inferior.",
+        "note": "No 2º nível de Material, escolha três magias de nível 2 ou inferior.",
         "spells": []
       },
       {
@@ -370,27 +370,27 @@
     "prog": [
       {
         "lv": 1,
-        "n": 4,
+        "n": 3,
         "cd": 7
       },
       {
         "lv": 2,
-        "n": 8,
+        "n": 6,
         "cd": 8
       },
       {
         "lv": 3,
-        "n": 11,
+        "n": 9,
         "cd": 9
       },
       {
         "lv": 4,
-        "n": 13,
+        "n": 11,
         "cd": 10
       },
       {
         "lv": 5,
-        "n": 14,
+        "n": 12,
         "cd": 11
       }
     ],
@@ -415,12 +415,12 @@
     "levels": [
       {
         "lv": 1,
-        "note": "No 1º nível de Sináptica, escolha quatro magias de nível 1.",
+        "note": "No 1º nível de Sináptica, escolha três magias de nível 1.",
         "spells": []
       },
       {
         "lv": 2,
-        "note": "No 2º nível de Sináptica, escolha quatro magias de nível 2 ou inferior.",
+        "note": "No 2º nível de Sináptica, escolha três magias de nível 2 ou inferior.",
         "spells": []
       },
       {

@@ -24,7 +24,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ConsoleNoVtt, precarregarConsole } from "@/features/vtt/painel/janelas/ConsoleNoVtt";
 import type { PedidoAberturaConsole } from "@/features/ficha/console/ConsoleCloseContext";
-import type { AlvoAcaoToken, PedidoAcaoToken } from "@/features/vtt/dominio/targets";
+import type { AlvoAcaoToken, PedidoAcaoToken, PedidoDaFicha } from "@/features/vtt/dominio/targets";
+import type { VisibilidadeNoMapa } from "@/lib/vtt/visibilidade";
+
+/** O lado do VTT: se a mesa pode fazer isto agora, e o começo. */
+export interface AcoesNoMapa { pode: (characterId: string, pedido: PedidoDaFicha) => boolean; fazer: (characterId: string, pedido: PedidoDaFicha) => void }
 
 interface ApiConsoleDaMesa {
   /**
@@ -41,15 +45,18 @@ interface ApiConsoleDaMesa {
   abrirComando: (characterId: string, comando: { familia: "a" | "m"; id: string }) => void;
   abrirAcaoToken: (characterId: string, pedido: PedidoAcaoToken) => void;
   definirAlvosNoMapa: (alvos: AlvoAcaoToken[]) => void;
+  /** O VTT conta a visibilidade marcada nos tokens que a pessoa controla, para a rolagem sugerir. */
+  definirVisibilidadeNoMapa: (tokens: VisibilidadeNoMapa[]) => void;
   fecharAcaoToken: () => void;
   /**
-   * Atacar com UMA arma a partir da ficha: abre o mesmo painel do atalho
-   * Shift+Q, já na arma, esperando o alvo. `false` quando não há mapa
-   * (fora do VTT) ou o personagem não tem um token só nesta cena.
+   * Agir a partir da ficha: ela fecha e o mapa abre a tela do combate com a
+   * escolha feita. `false` quando não há mapa (fora do VTT), o personagem não
+   * tem um token só nesta cena ou a mesa não faz isto agora.
    */
-  atacarCom: (characterId: string, armaId: string) => boolean;
-  /** O VTT diz qual token é do personagem nesta cena (ou `null`). */
-  registrarTokenDoPersonagem: (achar: ((characterId: string) => string | null) | null) => void;
+  agirCom: (characterId: string, pedido: PedidoDaFicha) => boolean;
+  /** Se `agirCom` faria: a ficha muda o que mostra antes do clique. */
+  podeAgir: (characterId: string, pedido: PedidoDaFicha) => boolean;
+  registrarAcoesNoMapa: (acoes: AcoesNoMapa | null) => void;
   registrarRodapeConsole: (rodape: HTMLDivElement | null) => void;
   /** Aquecimento (hover/foco) — baixa bundle e catálogos antes do clique. */
   aquecer: () => void;
@@ -97,20 +104,23 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
     setDe(null);
   }, []);
   const [alvosNoMapa, definirAlvosNoMapa] = useState<AlvoAcaoToken[]>([]);
+  const [visibilidadeNoMapa, definirVisibilidadeNoMapa] = useState<VisibilidadeNoMapa[]>([]);
   const abrirAcaoToken = useCallback((characterId: string, pedido: PedidoAcaoToken) => {
     setPedidoAbertura({ minimizado: false });
     setAcaoToken(pedido);
     setDe(characterId);
   }, []);
   const [fechadaEm, setFechadaEm] = useState(0);
-  const acharTokenRef = useRef<((characterId: string) => string | null) | null>(null);
-  const registrarTokenDoPersonagem = useCallback((achar: ((characterId: string) => string | null) | null) => { acharTokenRef.current = achar; }, []);
-  const atacarCom = useCallback((characterId: string, armaId: string) => {
-    const tokenId = acharTokenRef.current?.(characterId) ?? null;
-    if (!tokenId) return false;
-    abrirAcaoToken(characterId, { tokenId, categoria: "atacar", opcaoId: armaId });
+  const acoesNoMapaRef = useRef<AcoesNoMapa | null>(null);
+  const registrarAcoesNoMapa = useCallback((acoes: AcoesNoMapa | null) => { acoesNoMapaRef.current = acoes; }, []);
+  const podeAgir = useCallback((characterId: string, pedido: PedidoDaFicha) => !!acoesNoMapaRef.current?.pode(characterId, pedido), []);
+  const agirCom = useCallback((characterId: string, pedido: PedidoDaFicha) => {
+    if (!podeAgir(characterId, pedido)) return false;
+    acoesNoMapaRef.current!.fazer(characterId, pedido);
+    setAcaoToken(null);
+    setDe(null);
     return true;
-  }, [abrirAcaoToken]);
+  }, [podeAgir]);
 
   const [abaInicial, setAbaInicial] = useState<string | null>(null);
   const abrir = useCallback((characterId: string, aba?: string, minimizado = false) => {
@@ -148,8 +158,8 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
   const aquecer = useCallback(() => precarregarConsole(campaignId), [campaignId]);
 
   const api = useMemo(
-    () => ({ abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, definirAlvosNoMapa, atacarCom, registrarTokenDoPersonagem, registrarRodapeConsole, aquecer, aberto: de !== null, fechadaEm }),
-    [abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, atacarCom, registrarTokenDoPersonagem, aquecer, de, fechadaEm],
+    () => ({ abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, definirAlvosNoMapa, definirVisibilidadeNoMapa, agirCom, podeAgir, registrarAcoesNoMapa, registrarRodapeConsole, aquecer, aberto: de !== null, fechadaEm }),
+    [abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, agirCom, podeAgir, registrarAcoesNoMapa, aquecer, de, fechadaEm],
   );
 
   /**
@@ -203,7 +213,7 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
   return (
     <Contexto.Provider value={api}>
       {children}
-      <ConsoleNoVtt campaignId={campaignId} characterId={de} abaInicial={abaInicial} pedidoAbertura={pedidoAbertura} destinoDock={noVtt ? rodapeConsole : undefined} comandoAberto={comandoAberto} onFechar={fechar} acaoToken={acaoToken} alvosNoMapa={alvosNoMapa} />
+      <ConsoleNoVtt campaignId={campaignId} characterId={de} abaInicial={abaInicial} pedidoAbertura={pedidoAbertura} destinoDock={noVtt ? rodapeConsole : undefined} comandoAberto={comandoAberto} onFechar={fechar} acaoToken={acaoToken} alvosNoMapa={alvosNoMapa} visibilidadeNoMapa={visibilidadeNoMapa} />
     </Contexto.Provider>
   );
 }

@@ -1,50 +1,99 @@
 /**
- * Colapso por PV/PE 0 — checkpoint v0.38 (PRD 10.7), completado com o
- * ciclo automático de fim de rodada no checkpoint v0.51 (achado A3 da
- * auditoria v0.50).
+ * Colapso (livro, cap. 13).
  *
- * v0.38: detecta o início (PV ou PE cai a 0) e o fim por cura (PV ou PE
- * volta a 1+), aplica/remove Inconsciente via o sistema de condições já
- * existente (v0.32), e oferece avanço manual de segmento + estabilização.
+ * PV em 0 deixa Morrendo; PE em −⌈máximo/2⌉ deixa Delirando. No fim de cada
+ * rodada, a partir da seguinte à do Colapso, 1d10 + Corpo (ou Mente): menos
+ * de 8 enche um dos três segmentos, e o mesmo faz qualquer dano da mesma
+ * dimensão. No terceiro a pessoa fica Inconsciente e só um 10 no dado evita a
+ * morte (ou o coma). Os dois Colapsos podem correr juntos.
  *
- * v0.51 (`resolveCollapseEndRound`): teste automático de fim de rodada
- * (Corpo se colapso de PV, Mente se de PE), avanço de segmento em falha,
- * e desfecho de morte/coma no 3º segmento — TUDO derivado da regra
- * canônica `regras_personagem.colapso`
- * (`db_regras_personagem_normalizado_v1_4.json`), nunca de limiares
- * hardcoded aqui. Função pura com RNG injetável (mesmo padrão de
- * `applyConditionEndRoundDamage`), sem tabela de regra paralela.
+ * Módulo puro, com RNG injetável. As Condições do Colapso são derivadas do
+ * marcador por `sincronizarCondicoesDoColapso`: ninguém as põe ou tira à mão.
  */
 
-import type { ActiveCondition, Character, CollapseRulesPayload } from "./types";
+import type { ActiveCondition, Character, ColapsoDaFicha } from "./types";
 
-/** Marcador de 3 segmentos do Colapso (PRD 10.7) — exportado para a UI nunca repetir o número mágico. */
+export type TipoDeColapso = "pv" | "pe";
+
 export const MAX_COLLAPSE_SEGMENTS = 3;
+/** 1d10 + Atributo: 8 ou mais segura o marcador. */
+export const CD_DO_COLAPSO = 8;
+export const LADOS_DO_COLAPSO = 10;
+/** Com o marcador cheio, só este número no dado. */
+export const DADO_DO_ULTIMO_TESTE = 10;
+/** Quem já caiu desde o último descanso longo começa com até tantos segmentos. */
+export const MAX_SEGMENTOS_AO_CAIR_DE_NOVO = 2;
 
-const COLLAPSE_INCONSCIENTE_ORIGENS = ["Colapso (PV a 0)", "Colapso (PE a 0)"] as const;
+export const ATRIBUTO_DO_COLAPSO: Record<TipoDeColapso, "corpo" | "mente"> = { pv: "corpo", pe: "mente" };
+export const CONDICAO_DO_COLAPSO: Record<TipoDeColapso, "morrendo" | "delirando"> = { pv: "morrendo", pe: "delirando" };
+/** Para magias, características e equipamentos, as três contam como Inconsciente. */
+export const CONTAM_COMO_INCONSCIENTE: readonly string[] = ["inconsciente", "morrendo", "delirando"];
 
-function buildCollapseInconsciente(nowIso: string, tipo: "pv" | "pe"): ActiveCondition {
+const ATRIBUTO_POR_EXTENSO: Record<TipoDeColapso, string> = { pv: "Corpo", pe: "Mente" };
+const CONDICAO_POR_EXTENSO: Record<TipoDeColapso, string> = { pv: "Morrendo", pe: "Delirando" };
+const ORIGEM: Record<TipoDeColapso, string> = { pv: "Colapso físico", pe: "Colapso mental" };
+
+// ── Os Colapsos da ficha ────────────────────────────────────────────
+
+/** Ainda corre, ou acabou em morte ou coma. */
+const vale = (q: ColapsoDaFicha | null | undefined): q is ColapsoDaFicha => !!q && (q.ativo || !!q.desfecho);
+const osDois = (c: Pick<Character, "colapso" | "colapso_simultaneo">) => [c.colapso, c.colapso_simultaneo];
+
+/** Os que estão correndo, o físico primeiro. */
+export function colapsosAtivos(c: Pick<Character, "colapso" | "colapso_simultaneo">): (ColapsoDaFicha & { tipo: TipoDeColapso })[] {
+  return osDois(c).filter((q): q is ColapsoDaFicha & { tipo: TipoDeColapso } => !!q?.ativo && !!q.tipo);
+}
+export const colapsoAtivo = (c: Pick<Character, "colapso" | "colapso_simultaneo">, tipo: TipoDeColapso) => colapsosAtivos(c).find((q) => q.tipo === tipo) ?? null;
+
+/** Guarda os Colapsos: com os dois valendo, o físico fica em `colapso`. Sem nenhum, `ultimo` conta como acabou. */
+function comColapsos(c: Character, lista: readonly ColapsoDaFicha[], ultimo?: ColapsoDaFicha): Character {
+  const { colapso: _a, colapso_simultaneo: _b, ...resto } = c;
+  const valem = lista.filter(vale).sort((a, b) => Number(a.tipo === "pe") - Number(b.tipo === "pe"));
+  // Morto, o delírio não importa mais.
+  const [primeiro, segundo] = valem[0]?.desfecho === "morte" ? [valem[0]] : valem;
+  const principal = primeiro ?? ultimo;
+  return { ...resto, ...(principal ? { colapso: principal } : {}), ...(segundo ? { colapso_simultaneo: segundo } : {}) } as Character;
+}
+function trocar(c: Character, tipo: TipoDeColapso, novo: ColapsoDaFicha): Character {
+  return comColapsos(c, [...osDois(c).filter((q): q is ColapsoDaFicha => vale(q) && q.tipo !== tipo), novo], novo);
+}
+
+// ── Condições ───────────────────────────────────────────────────────
+
+/** Vem do marcador: sai com ele, não à mão. */
+export const condicaoDoColapso = (x: { conditionId?: string | null; origem?: string | null; ativa?: boolean }) => x.ativa !== false && CONTAM_COMO_INCONSCIENTE.includes(x.conditionId ?? "") && (x.origem ?? "").startsWith("Colapso");
+
+/** Deixa as Condições da ficha como o marcador manda. Devolve o MESMO objeto quando já estão. */
+export function sincronizarCondicoesDoColapso(c: Character, nowIso?: string): Character {
+  const lista = c.condicoes_ativas ?? [], pede = new Map<string, ColapsoDaFicha>();
+  for (const q of osDois(c)) {
+    if (!vale(q) || !q.tipo) continue;
+    if (q.ativo) pede.set(CONDICAO_DO_COLAPSO[q.tipo], q);
+    if (q.desfecho || q.segmentos >= MAX_COLLAPSE_SEGMENTS) pede.set("inconsciente", q);
+  }
+  const sobra = lista.filter((x) => condicaoDoColapso(x) && !pede.has(x.conditionId!));
+  const falta = [...pede].filter(([slug]) => !lista.some((x) => x.ativa !== false && x.conditionId === slug));
+  if (!sobra.length && !falta.length) return c;
   return {
-    id: crypto.randomUUID(),
-    conditionId: "inconsciente",
-    nome: "Inconsciente",
-    descricao: "Caído + sem ação ou reação.",
-    origem: tipo === "pv" ? "Colapso (PV a 0)" : "Colapso (PE a 0)",
-    duracao: "Enquanto o colapso estiver ativo",
-    aplicadaEm: nowIso,
-    removidaEm: null,
-    ativa: true,
+    ...c,
+    condicoes_ativas: [
+      ...lista.map((x) => (sobra.includes(x) ? { ...x, ativa: false, removidaEm: nowIso ?? c.colapso?.encerradoEm ?? null } : x)),
+      ...falta.map(([slug, q]): ActiveCondition => ({
+        // Id fixo: ler a mesma ficha duas vezes dá a mesma condição.
+        id: `colapso:${slug}:${q.iniciadoEm ?? ""}`, conditionId: slug, nome: slug === "inconsciente" ? "Inconsciente" : CONDICAO_POR_EXTENSO[q.tipo!],
+        origem: ORIGEM[q.tipo!], duracao: "Enquanto o Colapso durar", aplicadaEm: q.iniciadoEm ?? nowIso ?? "", removidaEm: null, ativa: true,
+      })),
+    ],
   };
 }
 
-/** Remove só o Inconsciente que o PRÓPRIO colapso aplicou — nunca um Inconsciente aplicado manualmente por outro motivo. */
-function endCollapseInconsciente(condicoes: ActiveCondition[], nowIso: string): ActiveCondition[] {
-  return condicoes.map((c) =>
-    c.ativa && c.conditionId === "inconsciente" && (COLLAPSE_INCONSCIENTE_ORIGENS as readonly string[]).includes(c.origem ?? "")
-      ? { ...c, ativa: false, removidaEm: nowIso }
-      : c,
-  );
+/** Quem cai fica Caído, e continua Caído depois de voltar. */
+function comCaido(c: Character, tipo: TipoDeColapso, nowIso: string): Character {
+  if ((c.condicoes_ativas ?? []).some((x) => x.ativa !== false && x.conditionId === "caido")) return c;
+  return { ...c, condicoes_ativas: [...(c.condicoes_ativas ?? []), { id: `caido:${tipo}:${nowIso}`, conditionId: "caido", nome: "Caído", origem: "Queda no Colapso", aplicadaEm: nowIso, removidaEm: null, ativa: true }] };
 }
+
+// ── Começo e fim ────────────────────────────────────────────────────
 
 export interface ResourceSnapshot {
   pv: number;
@@ -55,87 +104,50 @@ export interface CollapseDetectionResult {
   character: Character;
   started: boolean;
   ended: boolean;
-  tipo: "pv" | "pe" | null;
+  tipo: TipoDeColapso | null;
   warnings: string[];
 }
 
+function comecar(c: Character, tipo: TipoDeColapso, nowIso: string): Character {
+  const antes = c.colapsos_desde_descanso?.[tipo] ?? 0;
+  const novo: ColapsoDaFicha = {
+    ativo: true, tipo, segmentos: Math.min(MAX_SEGMENTOS_AO_CAIR_DE_NOVO, antes), estabilizado: false, recente: true,
+    iniciadoEm: nowIso, encerradoEm: null, cicatrizPendente: false, ultimoEvento: `iniciado_${tipo}`,
+  };
+  const caiu = { ...trocar(c, tipo, novo), colapsos_desde_descanso: { ...c.colapsos_desde_descanso, [tipo]: antes + 1 } };
+  return sincronizarCondicoesDoColapso(tipo === "pv" ? comCaido(caiu, tipo, nowIso) : caiu, nowIso);
+}
+
+function encerrar(c: Character, tipo: TipoDeColapso, nowIso: string): Character {
+  const q = colapsoAtivo(c, tipo);
+  if (!q) return c;
+  const { recente: _r, ...resto } = q;
+  return sincronizarCondicoesDoColapso(trocar(c, tipo, { ...resto, ativo: false, encerradoEm: nowIso, cicatrizPendente: true, ultimoEvento: "encerrado_cura" }), nowIso);
+}
+
 /**
- * Detecta início/fim de colapso a partir de uma variação de PV/PE.
- * Início: recurso cai de >0 para <=0, sem colapso já ativo. Fim (cura):
- * o recurso do TIPO já colapsado sobe de <=0 para 1+ — encerra e marca
- * `cicatrizPendente: true`. Se já há colapso ativo de um tipo e o
- * OUTRO recurso também cai a 0, isso não inicia um segundo colapso
- * (PRD não descreve colapso duplo) — fica registrado como warning.
+ * Compara PV e PE de antes e depois de uma mudança: cruzar o limite começa o
+ * Colapso daquele tipo; voltar para cima dele encerra.
  */
 export function detectCollapseOnResourceChange(
   character: Character,
   before: ResourceSnapshot,
   after: ResourceSnapshot,
   nowIso: string,
-  /**
-   * PISO do PE — o valor negativo em que o Colapso mental dispara.
-   * PE pode ficar negativo até −⌈pe_max/2⌉, e é ao ATINGIR esse limite
-   * (não ao cruzar o zero) que o Colapso começa: entre 0 e o piso o
-   * personagem está se arrebentando, não desmaiado.
-   *
-   * Zero por padrão, que é o comportamento antigo — os caminhos que
-   * só mexem em PV (ataque, condições de fim de rodada, talentos)
-   * passam o PE inalterado e nunca chegam nesta comparação.
-   */
+  /** Onde o PE derruba: −⌈pe_max/2⌉. Quem só mexe em PV pode omitir. */
   pisoPe = 0,
 ): CollapseDetectionResult {
-  const colapso = character.colapso;
-  const warnings: string[] = [];
-
-  if (!colapso || !colapso.ativo) {
-    if (before.pv > 0 && after.pv <= 0) {
-      return {
-        character: {
-          ...character,
-          colapso: { ativo: true, tipo: "pv", segmentos: 0, estabilizado: false, iniciadoEm: nowIso, encerradoEm: null, cicatrizPendente: false, ultimoEvento: "iniciado_pv" },
-          condicoes_ativas: [...(character.condicoes_ativas ?? []), buildCollapseInconsciente(nowIso, "pv")],
-        },
-        started: true,
-        ended: false,
-        tipo: "pv",
-        warnings,
-      };
+  let c = character, started = false, ended = false, tipo: TipoDeColapso | null = null;
+  for (const [t, limite] of [["pv", 0], ["pe", pisoPe]] as const) {
+    if (colapsoAtivo(c, t)) {
+      if (after[t] > limite && after[t] > before[t]) { c = encerrar(c, t, nowIso); ended = true; tipo = t; }
+    } else if (before[t] > limite && after[t] <= limite) {
+      c = comecar(c, t, nowIso); started = true; tipo = t;
     }
-    if (before.pe > pisoPe && after.pe <= pisoPe) {
-      return {
-        character: {
-          ...character,
-          colapso: { ativo: true, tipo: "pe", segmentos: 0, estabilizado: false, iniciadoEm: nowIso, encerradoEm: null, cicatrizPendente: false, ultimoEvento: "iniciado_pe" },
-          condicoes_ativas: [...(character.condicoes_ativas ?? []), buildCollapseInconsciente(nowIso, "pe")],
-        },
-        started: true,
-        ended: false,
-        tipo: "pe",
-        warnings,
-      };
-    }
-    return { character, started: false, ended: false, tipo: null, warnings };
   }
-
-  // Colapso já ativo — checa cura do mesmo tipo.
-  if (colapso.tipo === "pv" && before.pv <= 0 && after.pv >= 1) {
-    return { character: endCollapseByHealing(character, nowIso), started: false, ended: true, tipo: "pv", warnings };
-  }
-  if (colapso.tipo === "pe" && before.pe <= pisoPe && after.pe >= pisoPe + 1) {
-    return { character: endCollapseByHealing(character, nowIso), started: false, ended: true, tipo: "pe", warnings };
-  }
-
-  if (colapso.tipo === "pv" && before.pe > pisoPe && after.pe <= pisoPe) {
-    warnings.push("PE também caiu a 0 durante um colapso de PV já ativo — sem regra de colapso duplo no PRD; nada foi alterado além do registrado.");
-  }
-  if (colapso.tipo === "pe" && before.pv > 0 && after.pv <= 0) {
-    warnings.push("PV também caiu a 0 durante um colapso de PE já ativo — sem regra de colapso duplo no PRD; nada foi alterado além do registrado.");
-  }
-
-  return { character, started: false, ended: false, tipo: null, warnings };
+  return { character: c, started, ended, tipo, warnings: [] };
 }
 
-/** Avança 1 segmento (máx. 3) do colapso ativo — sempre manual (sem fim de rodada automático ainda). */
 export interface AdvanceSegmentResult {
   character: Character;
   segmentos: number;
@@ -143,109 +155,84 @@ export interface AdvanceSegmentResult {
   warnings: string[];
 }
 
-export function advanceCollapseSegment(character: Character, reason: string, nowIso: string): AdvanceSegmentResult {
-  const colapso = character.colapso;
-  if (!colapso || !colapso.ativo) {
-    return { character, segmentos: colapso?.segmentos ?? 0, thirdSegmentReached: false, warnings: ["Nenhum colapso ativo — nada avançado."] };
-  }
-  const segmentos = Math.min(MAX_COLLAPSE_SEGMENTS, colapso.segmentos + 1);
-  const thirdSegmentReached = segmentos >= MAX_COLLAPSE_SEGMENTS;
-  const warnings: string[] = [];
-  if (thirdSegmentReached) {
-    warnings.push(
-      colapso.tipo === "pv"
-        ? "3º segmento atingido — risco de morte (PRD 10.7). Resolução final (morte) não automatizada; registre manualmente."
-        : "3º segmento atingido — risco de coma/fora de jogo (PRD 10.7). Resolução final não automatizada; registre manualmente.",
-    );
-  }
-  return {
-    character: { ...character, colapso: { ...colapso, segmentos, ultimoEvento: `avancado:${reason}` } },
-    segmentos,
-    thirdSegmentReached,
-    warnings,
-  };
+/** Enche mais um segmento, até 3. */
+export function advanceCollapseSegment(character: Character, reason: string, nowIso: string, tipo?: TipoDeColapso): AdvanceSegmentResult {
+  const q = tipo ? colapsoAtivo(character, tipo) : colapsosAtivos(character)[0];
+  if (!q) return { character, segmentos: character.colapso?.segmentos ?? 0, thirdSegmentReached: false, warnings: ["Nenhum Colapso ativo: nada avançado."] };
+  const segmentos = Math.min(MAX_COLLAPSE_SEGMENTS, q.segmentos + 1), thirdSegmentReached = segmentos >= MAX_COLLAPSE_SEGMENTS;
+  const mudado = trocar(character, q.tipo, { ...q, segmentos, ultimoEvento: `avancado:${reason}` });
+  return { character: sincronizarCondicoesDoColapso(thirdSegmentReached ? comCaido(mudado, q.tipo, nowIso) : mudado, nowIso), segmentos, thirdSegmentReached, warnings: [] };
 }
 
-/** Estabilizar interrompe o avanço de segmento — NÃO cura, NÃO remove Inconsciente (regra explícita do PRD). */
-export function stabilizeCollapse(character: Character, nowIso: string): Character {
-  if (!character.colapso?.ativo) return character;
-  return { ...character, colapso: { ...character.colapso, estabilizado: true, ultimoEvento: "estabilizado" } };
+/** O Kit de Estabilização para o marcador; as Condições continuam. */
+export function stabilizeCollapse(character: Character, _nowIso: string, tipo?: TipoDeColapso): Character {
+  const q = tipo ? colapsoAtivo(character, tipo) : colapsosAtivos(character).find((x) => !x.estabilizado);
+  return q ? trocar(character, q.tipo, { ...q, estabilizado: true, ultimoEvento: "estabilizado" }) : character;
 }
 
-/**
- * Retomar tira a estabilização: o avanço de segmento volta a valer (teste de
- * fim de rodada e dano adicional). Desfaz o `stabilizeCollapse`.
- */
-export function resumeCollapse(character: Character): Character {
-  if (!character.colapso?.ativo || !character.colapso.estabilizado) return character;
-  return { ...character, colapso: { ...character.colapso, estabilizado: false, ultimoEvento: "retomado" } };
+/** Desfaz a estabilização posta por engano. */
+export function resumeCollapse(character: Character, tipo?: TipoDeColapso): Character {
+  const q = colapsosAtivos(character).find((x) => x.estabilizado && (!tipo || x.tipo === tipo));
+  return q ? trocar(character, q.tipo, { ...q, estabilizado: false, ultimoEvento: "retomado" }) : character;
 }
 
-/** Encerra o colapso por cura (1+ no recurso colapsado) — remove só o Inconsciente aplicado pelo colapso e marca cicatriz pendente. */
-export function endCollapseByHealing(character: Character, nowIso: string): Character {
-  if (!character.colapso?.ativo) return character;
-  return {
-    ...character,
-    colapso: { ...character.colapso, ativo: false, encerradoEm: nowIso, cicatrizPendente: true, ultimoEvento: "encerrado_cura" },
-    condicoes_ativas: endCollapseInconsciente(character.condicoes_ativas ?? [], nowIso),
-  };
+/** Recuperou o que faltava. */
+export function endCollapseByHealing(character: Character, nowIso: string, tipo?: TipoDeColapso): Character {
+  const t = tipo ?? colapsosAtivos(character)[0]?.tipo;
+  return t ? encerrar(character, t, nowIso) : character;
+}
+
+/** Acerta o marcador à mão, ou com o que a mesa rolou. Tirar o desfecho reabre o Colapso. */
+export function comMarcador(character: Character, tipo: TipoDeColapso, x: { segmentos: number; estabilizado: boolean; desfecho: "morte" | "coma" | null }, nowIso: string): Character {
+  const q = osDois(character).find((y) => vale(y) && y.tipo === tipo);
+  if (!q) return character;
+  const { recente: _r, ...resto } = q, segmentos = Math.max(0, Math.min(MAX_COLLAPSE_SEGMENTS, x.segmentos));
+  const novo = trocar(character, tipo, {
+    ...resto, ativo: !x.desfecho, segmentos, estabilizado: x.estabilizado, desfecho: x.desfecho, encerradoEm: x.desfecho ? nowIso : null,
+    ultimoEvento: x.desfecho ? `desfecho_${x.desfecho}` : x.estabilizado ? "estabilizado" : "ajustado",
+  });
+  return sincronizarCondicoesDoColapso(segmentos >= MAX_COLLAPSE_SEGMENTS && q.segmentos < segmentos ? comCaido(novo, tipo, nowIso) : novo, nowIso);
 }
 
 /** Retorno narrativamente confirmado depois de morte/coma; nunca é chamado só porque um número mudou. */
 export function confirmReturnAfterCollapseOutcome(character: Character, nowIso: string): Character {
-  if (!character.colapso?.desfecho) return character;
-  return {
-    ...character,
-    colapso: {
-      ...character.colapso,
-      ativo: false,
-      desfecho: null,
-      encerradoEm: nowIso,
-      cicatrizPendente: true,
-      ultimoEvento: "retorno_confirmado",
-    },
-    condicoes_ativas: endCollapseInconsciente(character.condicoes_ativas ?? [], nowIso),
-  };
+  const q = osDois(character).find((x) => x?.desfecho);
+  if (!q?.tipo) return character;
+  return sincronizarCondicoesDoColapso(trocar(character, q.tipo, { ...q, ativo: false, desfecho: null, encerradoEm: nowIso, cicatrizPendente: true, ultimoEvento: "retorno_confirmado" }), nowIso);
 }
 
-// ---------------------------------------------------------------------
-// Fim de rodada automático (checkpoint v0.51) — teste/avanço/desfecho
-// data-driven a partir de `regras_personagem.colapso`.
-// ---------------------------------------------------------------------
-
-/** Rola "maior de Nd8" ou consome faces já roladas pela arena 3D. */
-function rollHighestD8(quantidade: number, rng: () => number, faces?: number[]): { dados: number[]; maior: number } {
-  const n = Math.max(0, Math.trunc(quantidade));
-  const fornecidos = (faces ?? []).slice(0, n).map((face) => Math.max(1, Math.min(8, Math.trunc(face))));
-  const dados = [...fornecidos, ...Array.from({ length: Math.max(0, n - fornecidos.length) }, () => 1 + Math.floor(rng() * 8))];
-  return { dados, maior: dados.length > 0 ? Math.max(...dados) : 0 };
+/** O descanso longo zera a conta de quantas vezes a pessoa já caiu. */
+export function zerarColapsosDoDescanso(character: Character): Character {
+  if (!character.colapsos_desde_descanso) return character;
+  const { colapsos_desde_descanso: _c, ...resto } = character;
+  return resto as Character;
 }
 
-/**
- * Extrai o limiar do teste imediato do 3º segmento do NOME da chave
- * `resultado_N` do payload (ex.: `terceiro_segmento.resultado_8` → 8) —
- * o "8" mora no conteúdo canônico, não no código. Devolve `null` se a
- * regra não declarar essa chave (fallback defensivo).
- */
-export function parseTerceiroSegmentoThreshold(rules: CollapseRulesPayload | null | undefined): number | null {
-  const ts = rules?.terceiro_segmento;
-  if (!ts) return null;
-  for (const key of Object.keys(ts)) {
-    const match = /^resultado_(\d+)$/.exec(key);
-    if (match) return Number(match[1]);
-  }
-  return null;
+/** A rodada em que o Colapso começou já acabou: no fim da próxima há teste. */
+export function passarRodadaDoColapso(character: Character): Character {
+  return colapsosAtivos(character).filter((q) => q.recente).reduce((c, { recente: _r, ...q }) => trocar(c, q.tipo, q), character);
 }
+
+/** Dano da mesma dimensão em quem já caiu: mais um segmento. Depois do kit, é um novo Colapso. */
+export function danoEmQuemColapsou(character: Character, tipo: TipoDeColapso, nowIso: string): { character: Character; novo: boolean } {
+  const q = colapsoAtivo(character, tipo);
+  if (!q) return { character, novo: false };
+  return q.estabilizado ? { character: comecar(character, tipo, nowIso), novo: true } : { character: advanceCollapseSegment(character, "dano", nowIso, tipo).character, novo: false };
+}
+
+// ── Testes ──────────────────────────────────────────────────────────
 
 export type CollapseEndRoundOutcome =
-  | "no_collapse" // sem colapso ativo — nenhum teste.
-  | "stabilized" // estabilizado — avanço interrompido, sem teste (PRD 10.7).
-  | "no_rule" // regra canônica ausente/incompleta — fallback defensivo, nada aplicado.
-  | "maintained" // teste ≥ limiar — segmento mantido.
-  | "advanced" // falha — avançou 1 segmento (ainda antes do 3º).
-  | "third_segment_survived" // no 3º segmento, teste imediato ≥ limiar — mantém por mais uma rodada.
-  | "death" // 3º segmento, falha, colapso de PV (físico).
-  | "coma"; // 3º segmento, falha, colapso de PE (mental).
+  | "no_collapse"
+  | "stabilized"
+  /** Começou nesta rodada: ainda não testa. */
+  | "too_early"
+  | "maintained"
+  | "advanced"
+  /** 10 no dado: mais uma rodada. */
+  | "third_segment_survived"
+  | "death"
+  | "coma";
 
 export interface CollapseEndRoundTableLog {
   type: string;
@@ -255,8 +242,9 @@ export interface CollapseEndRoundTableLog {
 export interface CollapseEndRoundResult {
   character: Character;
   outcome: CollapseEndRoundOutcome;
-  tipo: "pv" | "pe" | null;
+  tipo: TipoDeColapso | null;
   atributo?: string;
+  /** As faces roladas, na ordem. */
   rollDados?: number[];
   rollTotal?: number;
   threshold?: number;
@@ -267,253 +255,82 @@ export interface CollapseEndRoundResult {
   warnings: string[];
 }
 
-/** Mapeia o desfecho textual do payload (`falha[tipo]`) para o enum interno. */
-function mapDesfecho(falhaValor: string | undefined, tipo: "pv" | "pe"): "morte" | "coma" {
-  if (falhaValor === "morte") return "morte";
-  if (falhaValor && falhaValor.startsWith("coma")) return "coma";
-  // Fallback defensivo alinhado ao tipo do gatilho, se o texto do payload variar.
-  return tipo === "pv" ? "morte" : "coma";
-}
+interface Rolagem { round: number; scene: number; nowIso: string; rolar: () => number }
 
-/**
- * Resolve o teste imediato do 3º segmento (PRD 10.7: "8 mantém por mais
- * uma rodada; falha encerra → PV morte / PE coma"). Chamado tanto quando
- * uma falha regular ACABA de empurrar ao 3º segmento (`teste_imediato`)
- * quanto quando o personagem já estava no 3º de uma rodada anterior.
- */
-function resolveThirdSegmentTest(params: {
-  character: Character;
-  colapso: NonNullable<Character["colapso"]>;
-  rules: CollapseRulesPayload;
-  gatilho: NonNullable<CollapseRulesPayload["gatilhos"]>[number];
-  atributoId: string;
-  atributoValor: number;
-  segmentos: number;
-  round: number;
-  scene: number;
-  nowIso: string;
-  rng: () => number;
-  dados?: number[];
-}): CollapseEndRoundResult {
-  const { character, colapso, rules, gatilho, atributoId, atributoValor, segmentos, round, scene, nowIso, rng, dados } = params;
-  const tipo = colapso.tipo === "pe" ? "pe" : "pv";
-  const threshold = parseTerceiroSegmentoThreshold(rules);
-
-  if (threshold == null) {
-    return {
-      character,
-      outcome: "no_rule",
-      tipo,
-      segmentosBefore: colapso.segmentos,
-      segmentosAfter: segmentos,
-      logs: [],
-      tableLogs: [],
-      warnings: ["Regra do 3º segmento de Colapso sem limiar (`resultado_N`) no payload — desfecho não resolvido automaticamente."],
-    };
-  }
-
-  const { dados: dadosRolados, maior } = rollHighestD8(atributoValor, rng, dados);
-  const mantem = maior >= threshold;
-  const recursoLabel = tipo === "pv" ? "Corpo" : "Mente";
-
-  if (mantem) {
-    const nextColapso = { ...colapso, segmentos, ultimoEvento: "terceiro_segmento_mantido" };
-    return {
-      character: { ...character, colapso: nextColapso },
-      outcome: "third_segment_survived",
-      tipo,
-      atributo: atributoId,
-      rollDados: dadosRolados,
-      rollTotal: maior,
-      threshold,
-      segmentosBefore: colapso.segmentos,
-      segmentosAfter: segmentos,
-      logs: [`Colapso (${tipo.toUpperCase()}): 3º segmento — teste de ${recursoLabel} ${maior} ≥ ${threshold}, mantém por mais uma rodada.`],
-      tableLogs: [
-        {
-          type: "collapse_third_segment_test",
-          payload: { tipo, atributo: atributoId, rollTotal: maior, threshold, result: "survived", segmentos, round, scene },
-        },
-      ],
-      warnings: [],
-    };
-  }
-
-  // Desfecho vem do payload canônico: `terceiro_segmento.falha[gatilho.tipo]`
-  // (ex.: fisico → "morte", mental → "coma_profundo_fora_de_jogo").
-  const desfecho = mapDesfecho(rules.terceiro_segmento?.falha?.[gatilho.tipo], tipo);
-  const nextColapso = {
-    ...colapso,
-    segmentos,
-    ativo: false,
-    desfecho,
-    encerradoEm: nowIso,
-    ultimoEvento: desfecho === "morte" ? "desfecho_morte" : "desfecho_coma",
+/** O último teste: só o 10 no dado, sem somar nada. */
+function ultimoTeste(character: Character, tipo: TipoDeColapso, x: Rolagem): CollapseEndRoundResult {
+  const q = colapsoAtivo(character, tipo)!, dado = x.rolar(), passou = dado === DADO_DO_ULTIMO_TESTE, atributo = ATRIBUTO_DO_COLAPSO[tipo];
+  const base = { tipo, atributo, rollDados: [dado], rollTotal: dado, threshold: DADO_DO_ULTIMO_TESTE, segmentosBefore: q.segmentos, segmentosAfter: q.segmentos, warnings: [] as string[] };
+  const payload = { tipo, atributo, rollTotal: dado, threshold: DADO_DO_ULTIMO_TESTE, segmentos: q.segmentos, round: x.round, scene: x.scene };
+  if (passou) return {
+    ...base, character: trocar(character, tipo, { ...q, ultimoEvento: "terceiro_segmento_mantido" }), outcome: "third_segment_survived",
+    logs: [`${ORIGEM[tipo]}: último teste, 10 no dado. Resiste mais uma rodada.`], tableLogs: [{ type: "collapse_third_segment_test", payload: { ...payload, result: "survived" } }],
   };
-  const desfechoLabel = desfecho === "morte" ? "morte" : "coma / fora de jogo";
+  const desfecho = tipo === "pv" ? "morte" as const : "coma" as const;
+  const fim = trocar(character, tipo, { ...q, ativo: false, desfecho, encerradoEm: x.nowIso, ultimoEvento: `desfecho_${desfecho}` });
   return {
-    character: { ...character, colapso: nextColapso },
-    outcome: desfecho === "morte" ? "death" : "coma",
-    tipo,
-    atributo: atributoId,
-    rollDados: dadosRolados,
-    rollTotal: maior,
-    threshold,
-    segmentosBefore: colapso.segmentos,
-    segmentosAfter: segmentos,
-    logs: [`Colapso (${tipo.toUpperCase()}): 3º segmento — teste de ${recursoLabel} ${maior} < ${threshold} → ${desfechoLabel}.`],
-    tableLogs: [
-      {
-        type: "collapse_outcome",
-        payload: { tipo, atributo: atributoId, rollTotal: maior, threshold, desfecho, segmentos, round, scene },
-      },
-    ],
-    warnings: [`${desfecho === "morte" ? "Morte" : "Coma"} por Colapso (${tipo.toUpperCase()}) — resolução narrativa final a cargo do narrador.`],
+    ...base, character: sincronizarCondicoesDoColapso(fim, x.nowIso), outcome: tipo === "pv" ? "death" : "coma",
+    logs: [`${ORIGEM[tipo]}: último teste, ${dado} no dado. ${tipo === "pv" ? "Morte" : "Coma profundo"}.`], tableLogs: [{ type: "collapse_outcome", payload: { ...payload, desfecho } }],
   };
 }
 
+function testar(character: Character, tipo: TipoDeColapso, manual: boolean, x: Rolagem): CollapseEndRoundResult {
+  const q = colapsoAtivo(character, tipo)!, antes = q.segmentos, atributo = ATRIBUTO_DO_COLAPSO[tipo];
+  const base = { character, tipo, segmentosBefore: antes, segmentosAfter: antes, logs: [] as string[], tableLogs: [] as CollapseEndRoundTableLog[], warnings: [] as string[] };
+  if (q.estabilizado) return { ...base, outcome: "stabilized" };
+  if (q.recente && !manual) return { ...base, character: passarRodadaDoColapso(character), outcome: "too_early" };
+  if (antes >= MAX_COLLAPSE_SEGMENTS) return ultimoTeste(character, tipo, x);
+
+  const dado = x.rolar(), total = dado + Math.trunc(character.atributos?.[atributo] ?? 0), passou = total >= CD_DO_COLAPSO;
+  const { recente: _r, ...corrido } = q, sem = trocar(character, tipo, { ...corrido, ultimoEvento: "fim_rodada_mantido" });
+  const avanco = passou ? null : advanceCollapseSegment(sem, "teste", x.nowIso, tipo), segmentos = avanco?.segmentos ?? antes;
+  const r: CollapseEndRoundResult = {
+    ...base, character: avanco?.character ?? sem, outcome: passou ? "maintained" : "advanced", atributo, rollDados: [dado], rollTotal: total, threshold: CD_DO_COLAPSO, segmentosAfter: segmentos,
+    logs: [`${ORIGEM[tipo]}: teste de ${ATRIBUTO_POR_EXTENSO[tipo]}, ${total}. ${passou ? `Marcador em ${antes} de ${MAX_COLLAPSE_SEGMENTS}` : `O marcador vai a ${segmentos} de ${MAX_COLLAPSE_SEGMENTS}`}.`],
+    tableLogs: [{ type: "collapse_end_round_test", payload: { tipo, atributo, rollTotal: total, threshold: CD_DO_COLAPSO, result: passou ? "maintained" : "advanced", segmentos, round: x.round, scene: x.scene } }],
+  };
+  // O último teste é na hora; quem rola à mão joga o próximo dado.
+  if (!avanco?.thirdSegmentReached || manual) return r;
+  const fim = ultimoTeste(r.character, tipo, x);
+  return { ...fim, rollDados: [dado, ...fim.rollDados!], segmentosBefore: antes, logs: [...r.logs, ...fim.logs], tableLogs: [...r.tableLogs, ...fim.tableLogs] };
+}
+
+const GRAVIDADE: readonly CollapseEndRoundOutcome[] = ["no_collapse", "too_early", "stabilized", "maintained", "advanced", "third_segment_survived", "coma", "death"];
+
 /**
- * Resolve o Colapso no fim de rodada a partir da regra canônica
- * `regras_personagem.colapso`. Ordem de decisão:
- *   - sem colapso ativo → nada;
- *   - estabilizado → avanço interrompido (PRD), sem teste;
- *   - sem regra/gatilho canônico para o recurso → fallback defensivo
- *     (não inventa teste);
- *   - já no último segmento → teste imediato do 3º segmento (8+ mantém);
- *   - senão → teste regular (Corpo/Mente); ≥ `falha_se_menor_que` mantém,
- *     abaixo avança 1 segmento; se o avanço atingir o último segmento,
- *     dispara o teste imediato na mesma resolução (`teste_imediato`).
- * Puro: não persiste nada, RNG injetável. NÃO inicia colapso novo (isso
- * é `detectCollapseOnResourceChange`) nem processa "dano adicional da
- * mesma dimensão" (isso é `resolveCollapseAdditionalDamage`, logo
- * abaixo) — só o ciclo de teste de fim de rodada.
+ * O fim da rodada de quem está em Colapso: um teste para cada um que corre.
+ * `manual`: a pessoa pediu o teste, então ele vale já, e o último teste fica
+ * para a próxima rolagem. `dados`: as faces que a mesa já viu cair.
  */
 export function resolveCollapseEndRound(params: {
   character: Character;
-  rules: CollapseRulesPayload | null | undefined;
   round: number;
   scene: number;
   nowIso: string;
   rng?: () => number;
-  /** Faces já exibidas pela arena 3D; usadas no teste decisivo quando o personagem já está em 3/3. */
   dados?: number[];
+  tipo?: TipoDeColapso;
+  manual?: boolean;
 }): CollapseEndRoundResult {
-  const { character, rules, round, scene, nowIso } = params;
-  const rng = params.rng ?? Math.random;
-  const colapso = character.colapso;
-  const segBefore = colapso?.segmentos ?? 0;
-  const tipo: "pv" | "pe" | null = colapso?.tipo === "pe" ? "pe" : colapso?.tipo === "pv" ? "pv" : null;
-
-  const base = {
-    character,
-    tipo,
-    segmentosBefore: segBefore,
-    segmentosAfter: segBefore,
-    logs: [] as string[],
-    tableLogs: [] as CollapseEndRoundTableLog[],
-    warnings: [] as string[],
-  };
-
-  if (!colapso || !colapso.ativo || tipo == null) {
-    return { ...base, outcome: "no_collapse" };
+  const rng = params.rng ?? Math.random, faces = [...(params.dados ?? [])];
+  const x: Rolagem = { round: params.round, scene: params.scene, nowIso: params.nowIso, rolar: () => faces.shift() ?? 1 + Math.floor(rng() * LADOS_DO_COLAPSO) };
+  const parado = params.character.colapso?.segmentos ?? 0;
+  let r: CollapseEndRoundResult = { character: params.character, outcome: "no_collapse", tipo: params.character.colapso?.tipo ?? null, segmentosBefore: parado, segmentosAfter: parado, logs: [], tableLogs: [], warnings: [] };
+  for (const { tipo } of colapsosAtivos(params.character)) {
+    if ((params.tipo && params.tipo !== tipo) || !colapsoAtivo(r.character, tipo)) continue;
+    const novo = testar(r.character, tipo, params.manual === true, x), maior = GRAVIDADE.indexOf(novo.outcome) >= GRAVIDADE.indexOf(r.outcome) ? novo : r;
+    r = { ...maior, character: novo.character, logs: [...r.logs, ...novo.logs], tableLogs: [...r.tableLogs, ...novo.tableLogs], warnings: [...r.warnings, ...novo.warnings] };
   }
-  if (colapso.estabilizado) {
-    return { ...base, outcome: "stabilized", logs: [`Colapso (${tipo.toUpperCase()}) estabilizado — sem teste de fim de rodada (avanço interrompido).`] };
-  }
-
-  const gatilho = (rules?.gatilhos ?? []).find((g) => g.recurso === tipo);
-  const teste = gatilho?.teste_fim_rodada;
-  if (!gatilho || !teste || typeof teste.atributo !== "string" || typeof teste.falha_se_menor_que !== "number") {
-    return { ...base, outcome: "no_rule", warnings: [`Sem regra canônica de Colapso para o recurso "${tipo}" — nenhum teste automático aplicado.`] };
-  }
-
-  const maxSegments = typeof rules?.segmentos === "number" && rules.segmentos > 0 ? rules.segmentos : MAX_COLLAPSE_SEGMENTS;
-  const atributoId = teste.atributo; // "corpo" | "mente"
-  const atributoValor = (character.atributos as unknown as Record<string, number>)[atributoId] ?? 0;
-  const recursoLabel = tipo === "pv" ? "Corpo" : "Mente";
-
-  // Já no último segmento (sobreviveu ao teste imediato numa rodada anterior) — reteste imediato.
-  if (segBefore >= maxSegments) {
-    return resolveThirdSegmentTest({
-      character, colapso, rules: rules!, gatilho, atributoId, atributoValor, segmentos: segBefore, round, scene, nowIso, rng, dados: params.dados,
-    });
-  }
-
-  // Teste regular de fim de rodada.
-  const threshold = teste.falha_se_menor_que;
-  const { dados, maior } = rollHighestD8(atributoValor, rng);
-
-  if (maior >= threshold) {
-    const nextColapso = { ...colapso, ultimoEvento: "fim_rodada_mantido" };
-    return {
-      ...base,
-      character: { ...character, colapso: nextColapso },
-      outcome: "maintained",
-      atributo: atributoId,
-      rollDados: dados,
-      rollTotal: maior,
-      threshold,
-      logs: [`Colapso (${tipo.toUpperCase()}): teste de ${recursoLabel} ${maior} ≥ ${threshold}, segmento mantido (${segBefore}/${maxSegments}).`],
-      tableLogs: [
-        { type: "collapse_end_round_test", payload: { tipo, atributo: atributoId, rollTotal: maior, threshold, result: "maintained", segmentos: segBefore, round, scene } },
-      ],
-    };
-  }
-
-  // Falha — avança 1 segmento.
-  const segAfter = Math.min(maxSegments, segBefore + 1);
-  const advancedColapso = { ...colapso, segmentos: segAfter, ultimoEvento: "fim_rodada_avancado" };
-  const advancedCharacter: Character = { ...character, colapso: advancedColapso };
-
-  // Se o avanço atingiu o último segmento, o 3º segmento tem teste imediato.
-  if (segAfter >= maxSegments) {
-    const immediate = resolveThirdSegmentTest({
-      character: advancedCharacter, colapso: advancedColapso, rules: rules!, gatilho, atributoId, atributoValor, segmentos: segAfter, round, scene, nowIso, rng,
-    });
-    return {
-      ...immediate,
-      segmentosBefore: segBefore,
-      logs: [
-        `Colapso (${tipo.toUpperCase()}): teste de ${recursoLabel} ${maior} < ${threshold} → avança ao 3º segmento (${segAfter}/${maxSegments}).`,
-        ...immediate.logs,
-      ],
-      tableLogs: [
-        { type: "collapse_end_round_test", payload: { tipo, atributo: atributoId, rollTotal: maior, threshold, result: "advanced", segmentos: segAfter, round, scene } },
-        ...immediate.tableLogs,
-      ],
-    };
-  }
-
-  return {
-    ...base,
-    character: advancedCharacter,
-    outcome: "advanced",
-    atributo: atributoId,
-    rollDados: dados,
-    rollTotal: maior,
-    threshold,
-    segmentosAfter: segAfter,
-    logs: [`Colapso (${tipo.toUpperCase()}): teste de ${recursoLabel} ${maior} < ${threshold} → avança segmento (${segAfter}/${maxSegments}).`],
-    tableLogs: [
-      { type: "collapse_end_round_test", payload: { tipo, atributo: atributoId, rollTotal: maior, threshold, result: "advanced", segmentos: segAfter, round, scene } },
-    ],
-  };
+  return r;
 }
 
-// ---------------------------------------------------------------------
-// Dano adicional da mesma dimensão (checkpoint v0.52, PRD 10.7 /
-// db_regras_personagem `colapso.avanco`: "dano_adicional_da_mesma_
-// dimensao" avança 1 segmento — mesmo evento de `avanco` que o teste de
-// fim de rodada, só com gatilho diferente).
-// ---------------------------------------------------------------------
-
 export type CollapseAdditionalDamageOutcome =
-  | "not_collapsed" // recurso não está em Colapso (ou dimensão diferente) — dano não avança nada.
-  | "no_damage" // damageAmount <= 0 — nada a avançar.
-  | "stabilized" // reservado: dano num Colapso estabilizado agora retoma o avanço (ver `retomado`).
-  | "no_rule" // regra canônica ausente/incompleta — fallback defensivo.
-  | "advanced" // avançou 1 segmento (ainda antes do 3º).
-  | "third_segment_survived" // avanço atingiu o 3º segmento; teste imediato ≥ limiar — sobrevive.
+  | "not_collapsed"
+  | "no_damage"
+  /** Estava estabilizado: o marcador recomeça. */
+  | "new_collapse"
+  | "advanced"
+  | "third_segment_survived"
   | "death"
   | "coma";
 
@@ -528,112 +345,34 @@ export interface CollapseAdditionalDamageResult {
 }
 
 /**
- * Resolve o avanço de Colapso por "dano adicional da mesma dimensão"
- * (payload `colapso.avanco`) — chamado depois que dano físico (PV) ou
- * mental/estresse (PE) já foi aplicado a um personagem que JÁ estava em
- * Colapso NAQUELE recurso (`character.colapso.tipo === resource`).
- *
- * `damageAmount` é o dano bruto do evento atual (rolado ou editado
- * manualmente) — NUNCA o delta antes/depois do recurso, que fica
- * mascarado pelo clamp em 0 (`Math.max(0, pv - dano)`) assim que o
- * personagem já colapsou. Por isso este helper não deriva de
- * before/after como `detectCollapseOnResourceChange`: quem chama decide
- * se este é o MESMO evento que iniciou o Colapso (não conta, ver
- * `collapseJustStarted`) ou dano subsequente (conta).
- *
- * Estabilizado não segura o dano: a estabilização cai (Colapso retomado) e
- * o dano conta como adicional.
- *
- * Sem Colapso ativo NESSA dimensão, sem dano real, ou sem
- * regra/gatilho canônico → não avança nada (fallback defensivo, nunca
- * inventa avanço). Se o avanço atingir o último segmento, dispara o
- * MESMO teste imediato do 3º segmento que `resolveCollapseEndRound` já
- * usa (`resolveThirdSegmentTest`) — sem duplicar lógica.
+ * Dano que chega a quem já está em Colapso naquele recurso. `damageAmount` é o
+ * dano do golpe, porque o PV não desce de 0. Se encher o marcador, o último
+ * teste é na hora.
  */
 export function resolveCollapseAdditionalDamage(params: {
   character: Character;
-  resource: "pv" | "pe";
+  resource: TipoDeColapso;
   damageAmount: number;
-  /** true quando ESTE MESMO evento de dano foi o que levou o recurso a 0 (colapso recém-iniciado) — nesse caso não conta como "adicional". */
+  /** Foi este mesmo dano que derrubou. */
   collapseJustStarted?: boolean;
-  rules: CollapseRulesPayload | null | undefined;
   round?: number;
   scene?: number;
   nowIso: string;
   rng?: () => number;
 }): CollapseAdditionalDamageResult {
-  const { character, resource, damageAmount, rules, nowIso } = params;
-  const rng = params.rng ?? Math.random;
-  const round = params.round ?? 0;
-  const scene = params.scene ?? 0;
-  const colapso = character.colapso;
-  const segBefore = colapso?.segmentos ?? 0;
-
-  const base = {
-    character,
-    segmentosBefore: segBefore,
-    segmentosAfter: segBefore,
-    logs: [] as string[],
-    tableLogs: [] as CollapseEndRoundTableLog[],
-    warnings: [] as string[],
-  };
-
+  const { character, resource, damageAmount, nowIso } = params, rng = params.rng ?? Math.random, round = params.round ?? 0, scene = params.scene ?? 0;
+  const q = colapsoAtivo(character, resource), antes = q?.segmentos ?? 0;
+  const base = { character, segmentosBefore: antes, segmentosAfter: antes, logs: [] as string[], tableLogs: [] as CollapseEndRoundTableLog[], warnings: [] as string[] };
   if (damageAmount <= 0) return { ...base, outcome: "no_damage" };
-  if (!colapso || !colapso.ativo || colapso.tipo !== resource) return { ...base, outcome: "not_collapsed" };
-  if (params.collapseJustStarted) return { ...base, outcome: "not_collapsed" }; // mesmo evento que iniciou — não conta como "adicional".
+  if (!q || params.collapseJustStarted) return { ...base, outcome: "not_collapsed" };
 
-  const recursoLabel = resource === "pv" ? "PV" : "PE";
-  // Dano da mesma dimensão num Colapso estabilizado retoma o avanço: a
-  // estabilização cai e este dano já conta como adicional.
-  const retomado = colapso.estabilizado;
-
-  const gatilho = (rules?.gatilhos ?? []).find((g) => g.recurso === resource);
-  const teste = gatilho?.teste_fim_rodada;
-  if (!gatilho || !teste || typeof teste.atributo !== "string") {
-    return { ...base, outcome: "no_rule", warnings: [`Sem regra canônica de Colapso para o recurso "${resource}" — dano adicional não avançou o segmento.`] };
-  }
-
-  const maxSegments = typeof rules?.segmentos === "number" && rules.segmentos > 0 ? rules.segmentos : MAX_COLLAPSE_SEGMENTS;
-  const atributoId = teste.atributo;
-  const atributoValor = (character.atributos as unknown as Record<string, number>)[atributoId] ?? 0;
-  const dimensaoLabel = gatilho.tipo === "mental" ? "mental" : "físico";
-
-  const segAfter = Math.min(maxSegments, segBefore + 1);
-  const advancedColapso = { ...colapso, estabilizado: false, segmentos: segAfter, ultimoEvento: "dano_adicional_mesma_dimensao" };
-  const advancedCharacter: Character = { ...character, colapso: advancedColapso };
-
-  const logs = [
-    ...(retomado ? [`Colapso (${recursoLabel}) retomado — dano ${dimensaoLabel} depois de estabilizado.`] : []),
-    `Colapso (${recursoLabel}): dano ${dimensaoLabel} adicional (${damageAmount}) avança o segmento (${segAfter}/${maxSegments}).`,
-  ];
-  const tableLogs: CollapseEndRoundTableLog[] = [
-    { type: "collapse_additional_damage_advance", payload: { tipo: resource, dimensao: gatilho.tipo, damageAmount, segmentos: segAfter, round, scene } },
-  ];
-
-  if (segAfter >= maxSegments) {
-    const immediate = resolveThirdSegmentTest({
-      character: advancedCharacter, colapso: advancedColapso, rules: rules!, gatilho, atributoId, atributoValor, segmentos: segAfter, round, scene, nowIso, rng,
-    });
-    // `resolveThirdSegmentTest` só devolve "no_rule" | "third_segment_survived" | "death" | "coma" — subconjunto compatível com CollapseAdditionalDamageOutcome.
-    const outcome = immediate.outcome as "no_rule" | "third_segment_survived" | "death" | "coma";
-    return {
-      character: immediate.character,
-      outcome,
-      segmentosBefore: segBefore,
-      segmentosAfter: immediate.segmentosAfter,
-      logs: [...logs, ...immediate.logs],
-      tableLogs: [...tableLogs, ...immediate.tableLogs],
-      warnings: immediate.warnings,
-    };
-  }
-
-  return {
-    character: advancedCharacter,
-    outcome: "advanced",
-    segmentosBefore: segBefore,
-    segmentosAfter: segAfter,
-    logs,
-    tableLogs,
-    warnings: [],
+  const golpe = danoEmQuemColapsou(character, resource, nowIso), segmentos = colapsoAtivo(golpe.character, resource)!.segmentos;
+  const r: CollapseAdditionalDamageResult = {
+    ...base, character: golpe.character, outcome: golpe.novo ? "new_collapse" : "advanced", segmentosAfter: segmentos,
+    logs: [golpe.novo ? `${ORIGEM[resource]}: dano depois de estabilizar. Novo marcador, em ${segmentos} de ${MAX_COLLAPSE_SEGMENTS}.` : `${ORIGEM[resource]}: dano adicional. O marcador vai a ${segmentos} de ${MAX_COLLAPSE_SEGMENTS}.`],
+    tableLogs: [{ type: "collapse_additional_damage_advance", payload: { tipo: resource, damageAmount, segmentos, round, scene } }],
   };
+  if (golpe.novo || segmentos < MAX_COLLAPSE_SEGMENTS) return r;
+  const fim = ultimoTeste(golpe.character, resource, { round, scene, nowIso, rolar: () => 1 + Math.floor(rng() * LADOS_DO_COLAPSO) });
+  return { ...r, character: fim.character, outcome: fim.outcome as "third_segment_survived" | "death" | "coma", logs: [...r.logs, ...fim.logs], tableLogs: [...r.tableLogs, ...fim.tableLogs] };
 }

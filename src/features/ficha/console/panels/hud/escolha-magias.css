@@ -1,0 +1,63 @@
+/* Magias para aprender: avisos do grimório e bandeja do catálogo. Copiado do board "Magias para aprender". */
+.mp-vaga{position:relative;display:inline-grid;place-items:center;flex:none}
+.mp-vaga>svg{position:absolute;inset:0}
+.mp-vaga-ico{position:relative;display:grid;place-items:center}
+.mp-vagas{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:256px}
+.mp-vazio .hx-vazio-titulo{margin-top:24px}
+.mp-vazio .hx-vazio-descricao{font-size:14px}
+.mp-pri{--botao-cor:var(--k);margin-top:22px}
+.mp-faixa-in>.botao,.mp-bandeja>.botao{--botao-cor:var(--k);flex:none}
+.mp-selo{position:absolute;z-index:2;display:grid;place-items:center;height:18px;min-width:26px;padding:0 5px;background:#06121c;border:1px solid var(--k);color:var(--k);font:800 11px/1 var(--hx-display);letter-spacing:.02em}
+.mp-faixa{margin-top:16px;padding:1px;flex:none;background:color-mix(in srgb,var(--k) 42%,#081925)}
+.mp-faixa-in{display:flex;align-items:center;gap:14px;padding:14px 16px;background:color-mix(in srgb,var(--k) 9%,#081925)}
+.mp-num{font-size:30px;font-weight:900;line-height:1;color:var(--k)}
+.mp-txt{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.mp-txt strong{font-size:13px;font-weight:700;line-height:1.2;text-transform:uppercase;letter-spacing:.04em;color:#cfeff4}
+.mp-txt small{font-size:11px;letter-spacing:.04em;color:#93a9c4}
+.mp-faixa-col{flex-direction:column;align-items:stretch;gap:12px}
+.mp-faixa-topo{display:flex;align-items:center;gap:14px}
+.mp-linhas{display:flex;flex-direction:column;gap:6px}
+.mp-linha{display:flex!important;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px!important;border:1px solid color-mix(in srgb,var(--k) 26%,transparent)!important;border-radius:0!important;background:rgba(6,18,28,.55)!important;color:#cfeff4!important;text-align:left;transition:border-color .15s,background .15s}
+.mp-linha:hover{border-color:var(--k)!important;background:color-mix(in srgb,var(--k) 12%,#06121c)!important}
+.mp-linha>svg:first-child{flex:none;color:var(--k)}
+.mp-linha-nome{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.mp-linha small{flex:1;min-width:0;font-size:11px;color:#93a9c4}
+.mp-linha b{font-size:18px;font-weight:900;line-height:1;color:var(--k)}
+.mp-seta{flex:none;color:#7f95b3}
+.mp-bandeja{display:grid;grid-template-columns:220px minmax(0,1fr) auto;align-items:center;min-height:78px;border-bottom:1px solid rgba(0,212,255,.16);background:color-mix(in srgb,var(--k) 6%,#06151c)}
+.mp-conta{display:flex;flex-direction:column;gap:5px;padding:0 20px}
+.mp-conta>span{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#cfeff4}
+.mp-conta b{font-size:26px;font-weight:900;line-height:1;color:var(--k)}
+.mp-conta small{font-size:11px;color:#93a9c4}
+.mp-slots{display:flex;align-items:center;gap:10px;padding:14px 22px}
+.mp-slot{display:flex;flex:1 1 0;min-width:0;align-items:center;gap:10px;height:50px;padding:0 10px;border:1px dashed color-mix(in srgb,var(--k) 34%,transparent)}
+.mp-slot[data-cheio]{border:1px solid color-mix(in srgb,var(--k) 55%,transparent);background:color-mix(in srgb,var(--k) 11%,#081925)}
+.mp-slot strong{flex:1;min-width:0;font-size:12px;font-weight:700;line-height:1.2;text-transform:uppercase;color:#cfeff4}
+.mp-slot>.hx-mono{font-size:11px;color:#93a9c4}
+.mp-tira{display:grid!important;place-items:center;flex:none;width:28px;height:28px;color:#93a9c4!important;background:none!important;border:0!important}
+.mp-tira:hover{color:#cfeff4!important;background:rgba(0,212,255,.14)!important}
+.mp-fim{margin-right:22px!important}
+.mp-busca-linha{display:flex;gap:12px}.mp-busca-linha .cm-busca{flex:1;min-width:0}
+.mp-filtro{display:flex;height:38px;flex:none}
+.mp-filtro button{padding:0 14px!important;border:1px solid rgba(0,212,255,.2)!important;border-radius:0!important;background:transparent!important;color:#93a9c4!important;font:700 12px var(--hx-display)!important;text-transform:uppercase;letter-spacing:.08em}
+.mp-filtro button+button{margin-left:-1px}
+.mp-filtro button[aria-pressed=true]{position:relative;border-color:var(--k)!important;background:color-mix(in srgb,var(--k) 16%,transparent)!important;color:var(--k)!important}
+.mp-resta{flex:none;display:grid;place-items:center;height:18px;min-width:26px;padding:0 5px;border:1px solid var(--cm-item-cor);color:var(--cm-item-cor);background:#06121c;font:800 11px/1 var(--hx-display)}
+.cm-carta[data-escolhida]{border-color:color-mix(in srgb,var(--cm-cor) 70%,transparent);background:color-mix(in srgb,var(--cm-cor) 10%,#081925)}
+.cm-carta[data-sem]{opacity:.55}
+.cm-carta-meta .mp-exige{color:#cfeff4}
+.mp-faixa--varias{background:color-mix(in srgb,var(--k) 28%,#081925)}
+.mp-faixa--varias .mp-faixa-in{background:color-mix(in srgb,var(--k) 3%,#081925)}
+.mp-linha small{white-space:nowrap}
+.mp-conhece{display:inline-flex;align-items:center;gap:8px;flex:1;min-width:0}
+.mp-conhece>span{display:inline-flex;align-items:center;gap:7px;font:600 13px var(--hx-corpo);color:#cfeff4}
+.mp-slots>.mp-conhece{gap:18px;padding-left:14px}
+.mp-rank-sub{display:flex;align-items:center;gap:10px}
+.mp-slot.mp-slot--um{flex:0 0 320px}
+.mp-nav-div{height:1px;margin:8px 0 12px;background:rgba(0,212,255,.16)}
+.cm-vertente[data-fora]{opacity:.45}
+.mp-so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mp-conhece>span{position:relative}
+.mp-linha:focus-visible,.mp-tira:focus-visible,.mp-filtro button:focus-visible{outline:2px solid #d7f4f9;outline-offset:-3px}
+@media(max-width:1099px){.mp-bandeja{grid-template-columns:150px minmax(0,1fr) auto}.mp-conta{padding:0 12px}.mp-slots{gap:8px;padding:12px}.mp-nav-div{width:1px;height:auto;margin:6px 4px}}
+@media(max-width:719px){.mp-bandeja{grid-template-columns:minmax(0,1fr) auto;padding:10px 0}.mp-conta{flex-direction:row;align-items:baseline;flex-wrap:wrap}.mp-slots{grid-column:1/-1;grid-row:2;gap:6px;padding:10px 12px 0}.mp-slot,.mp-slot.mp-slot--um{flex:1 1 0;height:44px;gap:4px;padding:0 6px;justify-content:center}.mp-slot:not(.mp-slot--um) strong,.mp-slot:not(.mp-slot--um)>.hx-mono{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.mp-slot{position:relative}.mp-fim{margin-right:12px!important}.mp-slots>.mp-conhece{padding-left:4px;gap:10px}.mp-busca-linha{flex-wrap:wrap}.mp-busca-linha .cm-busca{flex:1 1 100%}.mp-filtro button{flex:1}.mp-filtro{flex:1 1 100%}}

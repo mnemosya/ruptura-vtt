@@ -161,7 +161,7 @@ function useLivre({
         dice.push({ id: `free-${index}`, sides });
       }
     });
-    const final = await rolarNaMesa(dice, ACCENTS.arcane.hex, forca);
+    const final = await rolarNaMesa(dice, ACCENTS.arcane.hex, forca, visibilidade);
     const juntados = pool.map((sides, index) => ({
       sides,
       value: mapa[index].reduce((t, j) => t + (final[j]?.value ?? 0), 0),
@@ -287,8 +287,7 @@ function FreePool({
               );
             })}
             <button type="button" onClick={clear} disabled={rolling}
-              {...(rolling ? {} : aoPassarMouse({ color: ACCENTS.danger.hex }))}
-              style={{ marginLeft: 4, border: 0, background: "transparent", cursor: rolling ? "default" : "pointer", fontFamily: MONO, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.1em", color: INK_FAINT, transition: "color .14s" }}>limpar</button>
+              className="botao botao--neutro botao--ghost botao--p">Limpar</button>
           </div>
         )}
       </div>
@@ -335,11 +334,11 @@ function FreePool({
  */
 type Roll = {
   dados: number[];
-  /** O Dado Normal que entrou no total (o d10; nas rolagens de Colapso, o maior d8). */
+  /** O Dado Normal que entrou no total (o d10). */
   maiorDado: number;
-  /** Faces do dado do teste: 10; o teste decisivo de Colapso ainda rola d8. */
+  /** Faces do dado do teste: 10. */
   faces: number;
-  /** Atributo somado ao total; `null` quando ele não soma (Colapso). */
+  /** Atributo somado ao total; `null` quando ele não soma (último teste de Colapso). */
   atributo: { nome: string; valor: number } | null;
   pericia: string | null;
   periciaValor: number;
@@ -490,7 +489,7 @@ function TestPool({
   r, count, size = 46, rolling = false, landed = false, carga = 0, facesPadrao = FACES_DO_TESTE,
 }: {
   r: Roll | null; count: number; size?: number; rolling?: boolean; landed?: boolean; carga?: number;
-  /** Faces antes de rolar (o Colapso ainda mostra d8). */
+  /** Faces antes de rolar. */
   facesPadrao?: number;
 }) {
   const faces = r?.faces ?? facesPadrao;
@@ -571,7 +570,7 @@ function RupturaTest({ s }: { s: ReturnType<typeof useTest> }) {
           "Teste de Ruptura" saiu: o título da janela já diz o que é, e
           o nome da ficha ali repetia o que o "Rolando como" acima
           mostra. A perícia leva mais espaço que o atributo porque os
-          nomes dela são mais longos (Balística, Engenharia…). */}
+          nomes dela são mais longos (Intimidação, Engenharia…). */}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.35fr) auto", gap: 8, alignItems: "end" }}>
         <Select label="Atributo" value={s.atributoId} onChange={s.setAtributoId} options={opcoesAtributo} />
         <Select label="Perícia" value={s.periciaId} onChange={s.setPericiaId} options={opcoesPericia} />
@@ -1221,9 +1220,9 @@ export type EstadoTesteF = {
   roll: Roll | null; doRoll: (forca: number) => void | Promise<void>;
   rolling: boolean; landed: boolean; carga: number; setCarga: (n: number) => void;
   erro: string | null; podeRolar: boolean;
-  /** Quantos dados o retrato mostra antes de rolar: 1 (o d10); o Colapso ainda mostra o pool de d8. */
+  /** Quantos dados o retrato mostra antes de rolar: 1 (o d10). */
   quantidadeDados?: number;
-  /** Faces desses dados antes de rolar: 10; o Colapso, 8. */
+  /** Faces desses dados antes de rolar: 10. */
   faces?: number;
 };
 export type RolagemF = Roll;
@@ -1244,7 +1243,7 @@ export function CorpoTesteF({ s, identidade, visibilidade, onVisibilidade, ehNar
   nota?: ReactNode;
   /** Avisos entre a vitrine e os ajustes (defesa sem Reação…). */
   extra?: ReactNode;
-  /** Atributo, perícia e CD vêm da regra (teste decisivo de colapso). */
+  /** Atributo, perícia e CD vêm da regra (teste de Colapso). */
   travado?: boolean;
 }) {
   return (

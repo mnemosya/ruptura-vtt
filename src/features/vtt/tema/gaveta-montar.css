@@ -1,0 +1,214 @@
+/* Gaveta do Montar — valores copiados das folhas do board
+   "Gaveta do Montar — UI A" (CSS base, CSS_U e folhas 01–06).
+   Fontes direto pelas variáveis do layout, sem passar pelo tema da mesa
+   (fora do tema Forja, `--rv-display` vira Chakra Petch).
+   O chanfro geral dos botões da mesa não vale aqui: `vtt-chassi.css`
+   exclui `[class*="rv-mt-"]`. */
+
+.rv-mt, .rv-mt *, .rv-mt *::before, .rv-mt *::after { box-sizing: border-box; }
+.rv-mt { letter-spacing: normal; }
+
+/* `.u` da prancheta */
+.rv-mt-u { all: unset; box-sizing: border-box; cursor: pointer; }
+/* A casca da campanha (`.rm-root button { font-family: inherit }`) vence
+   uma classe só; os botões daqui são todos Oxanium. */
+.rv-mt-u.rv-mt-u { font-family: var(--font-oxanium), "Oxanium", sans-serif; }
+.rv-mt-u:focus-visible, .rv-mt-u[data-forcar="f"] { outline: 2px solid #00d4ff; outline-offset: 2px; }
+
+/* ── Peças pequenas ─────────────────────────────────────── */
+.rv-mt-mk {
+  display: inline-block; padding: 1px 5px; border: 1px solid #1a3a4b; background: #050f17; color: #8fb0c2;
+  font: 600 9.5px var(--font-mono), "JetBrains Mono", monospace; letter-spacing: 0; text-transform: none;
+}
+.rv-mt-dh {
+  display: flex; align-items: center; gap: 6px; padding: 0;
+  font: 9.5px var(--font-mono), "JetBrains Mono", monospace; letter-spacing: .06em; text-transform: uppercase; color: #6a8aa0; white-space: nowrap;
+}
+
+/* ── Moldura (`.jb` / `.ji`) ────────────────────────────── */
+.rv-mt-jb {
+  padding: 1px; background: #1a3a4b;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+.rv-mt-ji {
+  background: linear-gradient(175deg, #0b1c29, #071621 60%);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+
+/* ── 02 · Gaveta ────────────────────────────────────────── */
+.rv-mt-gaveta { display: flex; flex-direction: column; align-items: center; }
+.rv-mt-gaveta-corpo { filter: drop-shadow(0 18px 26px rgba(0, 0, 0, .55)); }
+.rv-mt-gaveta .rv-mt-ji { padding: 10px 12px; }
+.rv-mt-gaveta-linha { display: flex; align-items: center; gap: 12px; min-height: 116px; }
+.rv-mt-col { width: 140px; flex: none; display: flex; flex-direction: column; gap: 4px; }
+.rv-mt-gaveta-div { width: 1px; align-self: stretch; background: #122a38; flex: none; }
+/* Largura única: quatro prévias, a de Estrutura. O que passar disso rola.
+   Os 4px de folga guardam o contorno de foco, e os 14 de baixo a barra:
+   as margens negativas devolvem os dois, e a prévia não muda de lugar. */
+.rv-mt-pecas {
+  display: flex; align-items: flex-start; gap: 8px;
+  flex: none; width: calc(4 * 92px + 3 * 8px + 8px); height: 126px;
+  padding: 4px; margin: -4px -4px -18px; scroll-padding: 4px;
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain;
+  --rolagem-caixa: 14px; --rolagem-borda: 5px;
+}
+.rv-mt-pecas.is-vazia { align-items: center; justify-content: center; height: 112px; margin-bottom: -4px; }
+
+.rv-mt-seta {
+  display: block; flex: none; width: 12px; height: 7px; background: #00d4ff;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.rv-mt-seta.is-y { width: 7px; height: 12px; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+
+/* ── 03 · Categoria ─────────────────────────────────────── */
+.rv-mt-cat {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 26px; padding: 0 10px;
+  color: #6a8aa0; font: 700 10.5px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .14em; text-transform: uppercase;
+  transition: background 120ms, color 120ms;
+}
+.rv-mt-cat svg { color: #4f7086; }
+.rv-mt-cat:hover, .rv-mt-cat[data-forcar="h"] { background: #0f2735; color: #cfeff4; }
+.rv-mt-cat[aria-pressed="true"] { background: rgba(0, 212, 255, .07); color: #eaf6ff; box-shadow: inset 2px 0 0 #00d4ff; }
+.rv-mt-cat[aria-pressed="true"] svg { color: #00d4ff; }
+.rv-mt-cat em { margin-left: auto; font: normal 9.5px var(--font-mono), "JetBrains Mono", monospace; letter-spacing: 0; color: #ff5f74; }
+
+/* ── 04 · Prévia ────────────────────────────────────────── */
+.rv-mt-pv {
+  position: relative; flex: none; width: 92px; height: 104px; display: flex; flex-direction: column;
+  border: 1px solid #122a38; background: rgba(5, 16, 26, .55);
+  transition: border-color 120ms, background 120ms;
+}
+.rv-mt-pv:hover, .rv-mt-pv[data-forcar="h"] { border-color: #2a4a5c; background: #0b1e2a; }
+.rv-mt-pv[aria-pressed="true"] { border-color: #00d4ff; background: #05212b; box-shadow: inset 0 0 16px rgba(0, 212, 255, .12); }
+.rv-mt-pv.is-arrastando { opacity: .5; border-style: dashed; }
+.rv-mt-pv svg { display: block; }
+.rv-mt-pv .pl {
+  display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 8px;
+  border-top: 1px solid #0e2230;
+  font: 700 9.5px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #8fb0c2;
+}
+.rv-mt-pv[aria-pressed="true"] .pl { color: #eaf6ff; border-top-color: rgba(0, 212, 255, .35); }
+.rv-mt-pv .pl em {
+  position: absolute; top: 5px; right: 6px;
+  font: normal 9px var(--font-mono), "JetBrains Mono", monospace; letter-spacing: 0; color: #4f7086;
+}
+.rv-mt-pv[aria-pressed="true"] .pl em { color: #00d4ff; }
+
+/* ── 05 · Fita ──────────────────────────────────────────── */
+.rv-mt-fita {
+  display: inline-flex; align-items: center; gap: 12px; height: 40px; padding: 0 8px 0 14px;
+  background: #0c1f2b; box-shadow: inset 0 0 0 1px #1a3a4b, inset 2px 0 0 #00d4ff, 0 12px 28px rgba(0, 0, 0, .5);
+  white-space: nowrap;
+}
+.rv-mt-fita.is-fresta { box-shadow: inset 0 0 0 1px #1a3a4b, inset 2px 0 0 #ff5f74, 0 12px 28px rgba(0, 0, 0, .5); }
+.rv-mt-fita.is-fresta > b { color: #ff8a98; }
+.rv-mt-fita.is-dupla { height: auto; flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 8px 8px 14px; }
+.rv-mt-fita-linha { display: flex; align-items: center; gap: 12px; height: 30px; }
+.rv-mt-fita b { font: 700 11px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #eaf6ff; }
+/* `letter-spacing` explícito: `.rm-root` herda .02em para tudo o que não diz o seu. */
+.rv-mt-sub { font: 12px var(--font-corpo), "Exo 2", sans-serif; letter-spacing: normal; color: #b8d8e8; }
+.rv-mt-s { width: 1px; height: 20px; background: #1a3a4b; }
+
+/* ── 06 · Controles ─────────────────────────────────────── */
+.rv-mt-seg { display: flex; box-shadow: inset 0 0 0 1px #1a3a4b; }
+.rv-mt-seg button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 34px; height: 30px; padding: 0 11px;
+  color: #7f95b3; font: 700 10px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .12em; text-transform: uppercase;
+  transition: background 120ms, color 120ms;
+}
+.rv-mt-seg button + button { box-shadow: inset 1px 0 0 #1a3a4b; }
+.rv-mt-seg button:hover, .rv-mt-seg button[data-forcar="h"] { background: #0f2735; color: #eaf6ff; }
+.rv-mt-seg button[aria-pressed="true"] { background: #05212b; color: #eaf6ff; box-shadow: inset 0 0 0 1px #00d4ff; }
+.rv-mt-seg button[aria-pressed="true"] svg { color: #00d4ff; }
+.rv-mt-seg button:disabled { color: #2f4a5a; cursor: default; }
+.rv-mt-seg.is-ic button { padding: 0 8px; }
+
+/* O desenho é do `SwitchVtt`; daqui sai só o lugar dele na fita. */
+.rv-mt-sw { position: relative; display: inline-flex; align-items: center; height: 30px; padding: 0 6px; }
+.rv-mt-sw .rv-fp-switch { padding: 0; }
+.rv-mt-sw[data-forcar="f"] .rv-fp-switch-tr { outline: 2px solid #00d4ff; outline-offset: 2px; }
+
+.rv-mt-mini { width: 30px; height: 30px; display: grid; place-items: center; color: #6a8aa0; transition: background 120ms, color 120ms; }
+.rv-mt-mini:hover, .rv-mt-mini[data-forcar="h"] { background: #163447; color: #eaf6ff; }
+.rv-mt-mini[aria-pressed="true"] { color: #00d4ff; background: #05212b; box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .45); }
+.rv-mt-mini.is-perigo { color: #ff8a98; }
+.rv-mt-mini.is-perigo:hover, .rv-mt-mini.is-perigo[data-forcar="h"] { background: #2a1219; color: #ff8a98; }
+
+.rv-mt-quieto {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px;
+  color: #6a8aa0; font: 700 10px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .18em; text-transform: uppercase;
+  transition: background 120ms, color 120ms;
+}
+.rv-mt-quieto:hover, .rv-mt-quieto[data-forcar="h"] { background: #112a39; color: #eaf6ff; }
+
+.rv-mt-stp { display: inline-flex; align-items: center; height: 30px; box-shadow: inset 0 0 0 1px #1a3a4b; }
+.rv-mt-stp button {
+  width: 28px; height: 30px; display: grid; place-items: center;
+  color: #a9c2d6; font: 700 14px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: normal; transition: background 120ms, color 120ms;
+}
+.rv-mt-stp button:hover, .rv-mt-stp button[data-forcar="h"] { background: #112a39; color: #eaf6ff; }
+.rv-mt-stp button:disabled { color: #2f4a5a; cursor: default; }
+.rv-mt-stp b {
+  min-width: 44px; text-align: center; text-transform: none;
+  font: 700 12px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .04em; color: #eaf6ff;
+}
+
+/* ── 01 · Lingueta ──────────────────────────────────────── */
+.rv-mt-ling {
+  position: relative; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 10px;
+  background: #0c1f2b; box-shadow: inset 0 0 0 1px #1a3a4b, inset 0 -2px 0 #00d4ff, 0 8px 20px rgba(0, 0, 0, .5);
+  font: 700 10px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #cfeff4;
+  white-space: nowrap; transition: background 120ms;
+}
+.rv-mt-ling:hover, .rv-mt-ling[data-forcar="h"] { background: #12283a; }
+
+/* ── Na mesa ────────────────────────────────────────────── */
+.rv-montar {
+  position: absolute; z-index: 30;
+  /* A seta aponta o botão: a gaveta não centraliza a dela. */
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+}
+.rv-montar .rv-mt-seta { position: absolute; }
+.rv-montar[data-eixo="x"] .rv-mt-seta { top: 100%; left: calc(var(--rv-montar-bico, 50%) - 6px); }
+.rv-montar[data-eixo="y"] .rv-mt-seta {
+  right: 100%; top: calc(var(--rv-montar-bico, 50%) - 6px); width: 7px; height: 12px;
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+
+/* ── Marcas no mapa (Comp-Mapa) ─────────────────────────────────────
+   Texto de tela dentro do SVG: um `foreignObject` por marca, com o zoom
+   desfeito pelo `<g>` em volta. */
+.rv-mt-naTela { display: flex; align-items: flex-start; width: 400px; height: 40px; pointer-events: none; }
+.rv-mt-naTela.is-centro { align-items: center; justify-content: center; }
+.rv-mt-medida {
+  padding: 3px 8px; background: #06121c; box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .5);
+  font: 700 11px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .06em; color: #eaf6ff; white-space: nowrap;
+}
+.rv-mt-medida.is-ambar { box-shadow: inset 0 0 0 1px rgba(255, 138, 31, .6); }
+.rv-mt-medida.is-ocupado { box-shadow: inset 0 0 0 1px rgba(255, 95, 116, .6); }
+.rv-mt-medida b { font-weight: 700; }
+.rv-mt-medida.is-ambar b { color: #ffb066; }
+.rv-mt-medida.is-ocupado b { color: #ff96a8; }
+.rv-mt-dica {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 12px; background: #0c1f2b;
+  box-shadow: inset 0 0 0 1px #1a3a4b, inset 2px 0 0 #00d4ff, 0 8px 22px rgba(0, 0, 0, .55);
+  font: 600 10px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .1em; text-transform: uppercase;
+  color: #cfeff4; white-space: nowrap;
+}
+.rv-mt-dica kbd {
+  font: 700 10px var(--font-mono), "JetBrains Mono", monospace; letter-spacing: 0; text-transform: none;
+  padding: 1px 5px; border: 1px solid #1a3a4b; background: #050f17; color: #00d4ff;
+}
+.rv-mt-dica .ap { color: #7f95b3; }
+.rv-mt-dica.is-fresta { box-shadow: inset 0 0 0 1px #1a3a4b, inset 2px 0 0 #ff5f74, 0 8px 22px rgba(0, 0, 0, .55); }
+/* Rótulo do olho de teste (prancheta: `.borda` âmbar). */
+.rv-mt-borda-olho {
+  padding: 4px 8px; background: #06121c; color: #ff8a1f; box-shadow: inset 0 0 0 1px rgba(255, 138, 31, .5);
+  font: 600 9.5px var(--font-mono), "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap;
+}
+/* Planta: a imagem do mapa recua e a estrutura fica sozinha. */
+.rv-palco[data-planta="true"] .rv-imagem-cena { opacity: .12; transition: opacity .2s ease; }
+
+/* Traço pronto sem peça armada: alvo de clique; o halo âmbar antecipa a seleção. */
+.rv-parede-alvo { stroke: transparent; cursor: pointer; }
+.rv-parede-alvo:hover { stroke: rgb(255 138 31 / 0.28); }

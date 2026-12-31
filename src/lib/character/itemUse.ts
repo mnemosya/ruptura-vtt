@@ -29,7 +29,7 @@
  */
 
 import { rollDamageFormula } from "./attack";
-import { stabilizeCollapse } from "./collapse";
+import { colapsoAtivo, stabilizeCollapse } from "./collapse";
 import { applyGmHealing, type GmHealResult } from "./gmActions";
 import { consumeItemCharge, getItemChargesAtual, type ItemContent, type InventoryItemInstance } from "./inventory";
 import {
@@ -149,19 +149,16 @@ function parseStabilizeTarget(efeito: ItemUseEffect): "pv" | "pe" | null {
  */
 function getStabilizeApplicability(
   efeito: ItemUseEffect,
-  character: Pick<Character, "colapso">,
+  character: Pick<Character, "colapso" | "colapso_simultaneo">,
 ): { applicable: boolean; target: "pv" | "pe" | null; reason: string | null } {
   const target = parseStabilizeTarget(efeito);
   if (target == null) {
     return { applicable: false, target, reason: "Efeito de estabilização sem marcador de colapso estruturado — resolução manual." };
   }
-  const colapso = character.colapso;
+  const colapso = colapsoAtivo(character, target);
   const label = target === "pv" ? "físico (PV)" : "mental (PE)";
-  if (!colapso?.ativo) {
-    return { applicable: false, target, reason: `Nenhum colapso ${label} ativo — uso em outro personagem ainda não implementado.` };
-  }
-  if (colapso.tipo !== target) {
-    return { applicable: false, target, reason: `O colapso ativo é de outro tipo — este item estabiliza colapso ${label}.` };
+  if (!colapso) {
+    return { applicable: false, target, reason: `Nenhum colapso ${label} ativo.` };
   }
   if (colapso.estabilizado) {
     return { applicable: false, target, reason: `Colapso ${label} já está estabilizado.` };
@@ -438,11 +435,11 @@ export function useItemOnCharacter(params: {
     } else if (efeito.tipo === "estabilizar" && useKind === "pharmacy") {
       const applicability = getStabilizeApplicability(efeito, nextCharacter);
       if (applicability.applicable && applicability.target != null && stabilizedCollapse == null) {
-        // Helper canônico (PRD 10.7): pausa o avanço de segmento — NÃO cura, NÃO remove Inconsciente.
-        nextCharacter = stabilizeCollapse(nextCharacter, nowIso);
+        // O marcador para; as Condições do Colapso continuam.
+        nextCharacter = stabilizeCollapse(nextCharacter, nowIso, applicability.target ?? undefined);
         stabilizedCollapse = applicability.target;
         reminders.push(
-          `${item.nome}: colapso ${applicability.target === "pv" ? "físico" : "mental"} estabilizado — avanço de segmento pausado (não cura, não remove Inconsciente).`,
+          `${item.nome}: colapso ${applicability.target === "pv" ? "físico" : "mental"} estabilizado — o marcador parou.`,
         );
         if (item.periciaUso) {
           reminders.push(
@@ -735,10 +732,10 @@ export function useItemOnAlly(params: {
     } else if (efeito.tipo === "estabilizar") {
       const applicability = getStabilizeApplicability(efeito, nextTarget);
       if (applicability.applicable && applicability.target != null && stabilizedCollapse == null) {
-        nextTarget = stabilizeCollapse(nextTarget, nowIso);
+        nextTarget = stabilizeCollapse(nextTarget, nowIso, applicability.target ?? undefined);
         stabilizedCollapse = applicability.target;
         reminders.push(
-          `${item.nome}: colapso ${applicability.target === "pv" ? "físico" : "mental"} do alvo estabilizado — avanço de segmento pausado (não cura, não remove Inconsciente).`,
+          `${item.nome}: colapso ${applicability.target === "pv" ? "físico" : "mental"} do alvo estabilizado — o marcador parou.`,
         );
         if (item.periciaUso) {
           reminders.push(
@@ -839,7 +836,7 @@ export interface ItemUsePreview {
 /** Preview do que acontece ao usar o item AGORA — espelha a classificação de `useItemOnCharacter` sem aplicar nada. */
 export function getItemUsePreview(
   item: ItemContent,
-  character: Pick<Character, "condicoes_ativas" | "colapso">,
+  character: Pick<Character, "condicoes_ativas" | "colapso" | "colapso_simultaneo">,
 ): ItemUsePreview {
   const useKind = deriveItemUseKind(item) ?? "manual";
   const effects = getItemUseEffects(item);
@@ -866,7 +863,7 @@ export function getItemUsePreview(
     const applicable = applicabilities.find((a) => a.applicable);
     if (applicable) {
       automatic.push(
-        `Estabiliza o colapso ${applicable.target === "pv" ? "físico (PV)" : "mental (PE)"} — pausa o avanço de segmento (não cura, não remove Inconsciente).`,
+        `Estabiliza o colapso ${applicable.target === "pv" ? "físico (PV)" : "mental (PE)"} — para o marcador.`,
       );
       if (item.periciaUso) manual.push(`Teste de ${item.periciaUso} declarado pelo conteúdo — rolar manualmente.`);
     } else if (effects.every((e) => e.tipo === "estabilizar")) {

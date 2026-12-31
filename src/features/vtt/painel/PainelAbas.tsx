@@ -1,11 +1,8 @@
 "use client";
 
 /**
- * A barra de abas do painel — horizontal no topo nos dois estados.
- *
- * São os MESMOS elementos nos dois estados (só o flex e o `order`
- * mudam via CSS), então nem a aba ativa nem o foco se perdem ao
- * recolher/reabrir.
+ * A barra de abas do painel — horizontal, no topo. Recolhido, sobra só
+ * o botão de expandir, que reabre na aba em que o painel parou.
  *
  * Semântica de `tablist` do WAI-ARIA, de verdade:
  *   · `role="tablist"` no `<nav>`, `role="tab"` em cada botão,
@@ -62,6 +59,8 @@ export function PainelAbas({
 }) {
   const refs = useRef(new Map<AbaId, HTMLButtonElement | null>());
 
+  const novos = abas.reduce((total, id) => total + (contagem?.[id] ?? 0), 0);
+
   function aoTeclar(e: React.KeyboardEvent<HTMLElement>) {
     const proxima = proximaAbaPorSeta(abaAtiva, e.key, abas);
     if (!proxima) return;
@@ -73,38 +72,25 @@ export function PainelAbas({
   }
 
   return (
-    <nav className="rv-painel-abas" role="tablist" aria-label="Seções do painel" aria-orientation="horizontal" onKeyDown={aoTeclar}>
-      {/* O PAR DO "RECOLHER", no topo da faixa vertical. Reabrir só
-          acontecia clicando numa ABA — o que funciona, mas obriga a
-          ESCOLHER uma seção para executar uma ação que não é sobre
-          seção nenhuma: quem quer o painel de volta como estava não
-          quer decidir nada. Este botão devolve exatamente onde parou.
-          Fica no topo porque é o primeiro lugar onde o olho encosta na
-          faixa, e porque o "recolher" mora no fim da fileira aberta —
-          o gesto de ida e o de volta em pontas opostas. */}
+    <nav className="rv-painel-abas" role={aberto ? "tablist" : undefined} aria-label="Seções do painel" aria-orientation={aberto ? "horizontal" : undefined} onKeyDown={aberto ? aoTeclar : undefined}>
+      {/* O par do "recolher". Leva o selo do que chegou enquanto as abas estão fora da tela. */}
       {!aberto && (
         <button
           type="button"
           className="rv-aba rv-aba--expandir"
           onClick={onExpandir}
-          aria-label={`Expandir painel em ${ROTULO_ABA[abaAtiva]}`}
+          aria-label={`Expandir painel em ${ROTULO_ABA[abaAtiva]}${novos ? `, ${novos} novos` : ""}`}
           aria-expanded={false}
           data-testid="painel-expandir"
         >
           <ChevronLeft size={17} strokeWidth={3} aria-hidden="true" />
+          {novos ? <span className="rv-aba-novos" aria-hidden="true">{novos}</span> : null}
           <span className="rv-dica">Expandir painel</span>
         </button>
       )}
-      {/* A MESMA DIVISÓRIA DO TRILHO DE FERRAMENTAS (`.rv-ferr-sep`): as
-          duas faixas são a mesma coisa em lados opostos da tela, e
-          separar grupos com dois traços diferentes seria inventar uma
-          distinção que não existe. Ela separa o que ABRE o painel do
-          que escolhe a SEÇÃO — dois tipos de decisão. Só no recolhido:
-          deitada, a fileira não tem esse primeiro grupo. */}
-      {!aberto && <span className="rv-aba-sep" aria-hidden="true" />}
-      {abas.map((id) => {
+      {aberto && abas.map((id) => {
         const Icone = ICONE[id];
-        const ativa = aberto && abaAtiva === id;
+        const ativa = abaAtiva === id;
         return (
           <button
             key={id}
@@ -131,7 +117,7 @@ export function PainelAbas({
           </button>
         );
       })}
-      <span className="rv-aba-fim" />
+      {aberto && <span className="rv-aba-fim" />}
       {aberto && (
         <button
           type="button"

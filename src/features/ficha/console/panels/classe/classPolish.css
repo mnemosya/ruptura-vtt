@@ -62,7 +62,7 @@
 .hc-module-dialog[data-core]>header h2 { font: 700 clamp(21px,3vw,27px)/1.25 var(--hc-font); letter-spacing: .035em; margin: 4px 0 0; }
 .hc-module-dialog[data-core]>header button { align-self: center; flex: none; width: 34px; height: 34px; border-color: #3b5560; background: transparent; color: #a5bdc8; }
 .hc-module-dialog[data-core]>header button:hover { color: #fff; border-color: var(--hc-accent); }
-.hc-module-dialog .hc-module-content { padding: 26px 28px 30px; scrollbar-width: thin; scrollbar-color: #3a5966 #081721; }
+.hc-module-dialog .hc-module-content { padding: 26px 18px 30px 28px; }
 .hc-module-dialog .hc-module-content :is(p,li,ul,ol,blockquote) { font: 13px/1.7 var(--hc-body); color: #afc4ce; }
 .hc-module-dialog .hc-module-content p { margin: 0 0 13px; }
 .hc-module-dialog .hc-module-content li { margin: 6px 0; }
@@ -129,7 +129,7 @@
 .hc-panel .hc-fury-module p { font: 12px/1.6 var(--hc-body); }
 .hc-panel .hc-fury-module button { min-height: 38px; padding: 10px 16px; font: 600 12px/1.4 var(--hc-font); letter-spacing: .04em; }
 @keyframes hc-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-@media(max-width:650px) { .hc-playbook-choices { flex-wrap: wrap; }.hc-playbook-choices button{flex-basis:140px}.hc-playbook-detail{grid-template-columns:1fr;gap:15px}.hc-module-dialog[data-core]>header{padding:18px;gap:12px}.hc-module-dialog .hc-module-content{padding:20px 18px}.hc-module-dialog[data-core]>footer{padding:12px 18px}.hc-module-header-icon{width:36px;height:36px}.hc-therapy-progress{flex-wrap:wrap}.hc-trade-dice{flex-wrap:wrap}.hc-trade-dice>span{flex-basis:100%} }
+@media(max-width:650px) { .hc-playbook-choices { flex-wrap: wrap; }.hc-playbook-choices button{flex-basis:140px}.hc-playbook-detail{grid-template-columns:1fr;gap:15px}.hc-module-dialog[data-core]>header{padding:18px;gap:12px}.hc-module-dialog .hc-module-content{padding:20px 8px 20px 18px}.hc-module-dialog[data-core]>footer{padding:12px 18px}.hc-module-header-icon{width:36px;height:36px}.hc-therapy-progress{flex-wrap:wrap}.hc-trade-dice{flex-wrap:wrap}.hc-trade-dice>span{flex-basis:100%} }
 @container(max-width:560px) { .hc-repertoire { grid-template-columns: 1fr; }.hc-rule-card{padding:16px} }
 @media(prefers-reduced-motion:reduce) { .hc-rule-card,.hc-module-card[data-core],.hc-playbook-detail,.hc-rule-expand svg { animation:none;transition:none;transform:none; } }
 .hc-module-related { margin-top: 26px; }

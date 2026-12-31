@@ -1,0 +1,81 @@
+/* Dano na tela: o cartão diz o fato, a borda da tela diz a intensidade,
+   a imagem só muda no Colapso. Fileira E do canvas "Dano na tela". */
+
+/* ── Cartão: a ponta do que sobrou é inclinada em todas as barras ── */
+.cbt .ra .f i { clip-path: polygon(0 0, max(0px, 100% - 6px) 0, 100% 100%, 0 100%); }
+
+/* ── Cartão: o pedaço perdido acende em branco e escorre ── */
+.cbt .cr .g { transition: width 630ms cubic-bezier(.23, 1, .32, 1) 380ms; }
+.cbt .cr .g.ea { animation: cbt-escorre-a 1010ms linear; }
+.cbt .cr .g.eb { animation: cbt-escorre-b 1010ms linear; }
+@keyframes cbt-escorre-a { 0% { background: #fff; } 37% { background: color-mix(in srgb, var(--c) 25%, #fff); } 100% { background: color-mix(in srgb, var(--c) 62%, #fff); } }
+@keyframes cbt-escorre-b { 0% { background: #fff; } 37% { background: color-mix(in srgb, var(--c) 25%, #fff); } 100% { background: color-mix(in srgb, var(--c) 62%, #fff); } }
+
+/* ── Cartão: quanto caiu, ao lado do número ── */
+.cbt .cr .dl { position: absolute; left: calc(100% + 8px); top: 5px; --sobe: -6px; font: 600 26px / .72 var(--font-teko), sans-serif; color: #b9a4ff; text-shadow: 0 2px 0 #06080f, 0 0 12px rgba(0, 0, 0, .8); white-space: nowrap; pointer-events: none; animation: cbt-baixa 1430ms cubic-bezier(.23, 1, .32, 1) both; }
+.cbt .cr .mana .dl { color: #7fdcf7; }
+.cbt .cr .pd .dl { color: #d5e1ea; }
+.cbt .ra .z.pv .dl { left: calc(100% + 38px); top: 7px; --sobe: -10px; font-size: 42px; color: #ff8a98; text-shadow: 0 2px 0 #1a0409, 0 0 14px rgba(0, 0, 0, .8); }
+@keyframes cbt-baixa { 0% { opacity: 0; transform: translateY(8px); } 6% { opacity: 1; transform: none; } 70% { opacity: 1; transform: translateY(var(--sobe)); } 100% { opacity: 0; transform: translateY(calc(var(--sobe) * 1.6)); } }
+
+/* ── Cartão: o golpe sacode (só na tela de quem joga com o personagem) ── */
+.cbt .cr.ta { animation: cbt-treme-a 210ms linear; }
+.cbt .cr.tb { animation: cbt-treme-b 210ms linear; }
+.cbt .cr.la { animation: cbt-leve-a 170ms linear; }
+.cbt .cr.lb { animation: cbt-leve-b 170ms linear; }
+@keyframes cbt-treme-a { 18% { transform: translate(-9px, 2px); } 38% { transform: translate(7px, -1px); } 58% { transform: translate(-4px, 1px); } 78% { transform: translate(2px, 0); } 100% { transform: none; } }
+@keyframes cbt-treme-b { 18% { transform: translate(-9px, 2px); } 38% { transform: translate(7px, -1px); } 58% { transform: translate(-4px, 1px); } 78% { transform: translate(2px, 0); } 100% { transform: none; } }
+@keyframes cbt-leve-a { 22% { transform: translate(-4px, 1px); } 47% { transform: translate(3px, 0); } 72% { transform: translate(-1px, 0); } 100% { transform: none; } }
+@keyframes cbt-leve-b { 22% { transform: translate(-4px, 1px); } 47% { transform: translate(3px, 0); } 72% { transform: translate(-1px, 0); } 100% { transform: none; } }
+
+/* ── Cartão: PV críticos e PE em déficit ── */
+@keyframes cbt-bat { 0% { opacity: .5; } 7% { opacity: 1; } 20% { opacity: .62; } 28% { opacity: .94; } 56% { opacity: .5; } 100% { opacity: .5; } }
+@keyframes cbt-respira { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+.cbt .cr .pv.crt .vl { color: #ff6b7d; }
+.cbt .ra .z.pv.crt::before { content: ""; position: absolute; left: 0; top: 42px; width: 288px; height: 20px; box-shadow: 0 0 20px 3px rgba(255, 75, 95, .45); pointer-events: none; }
+.cbt .cr .pe.def .vl { color: #b9a4ff; }
+.cbt .ra .z.pe.def::before { content: ""; position: absolute; left: 0; top: 0; right: 6px; height: 6px; box-shadow: 0 0 16px 3px rgba(139, 107, 242, .7); pointer-events: none; animation: cbt-respira 5s ease-in-out infinite; }
+.cbt .ra .z.pe.def .f { background: linear-gradient(#a78bfa, #a78bfa) 0 0 / 100% 1px no-repeat, linear-gradient(#a78bfa, #a78bfa) 0 100% / 100% 1px no-repeat, linear-gradient(#a78bfa, #a78bfa) 0 0 / 1px 100% no-repeat, color-mix(in srgb, var(--c) 26%, #07121b); animation: cbt-respira 5s ease-in-out infinite; }
+.cbt .clp.slo { gap: 10px; }
+.cbt .clp.slo.pe { background: #1b1533; }
+.cbt .clp.slo.pe b { color: #cdbdff; }
+
+/* ── Cartão e barra: o marcador de Colapso ganha contorno, parado ── */
+.cbt .clp.pu { position: relative; }
+.cbt .clp.pu::after { content: ""; position: absolute; inset: 0; box-shadow: 0 0 0 1.5px #ff4b5f, 0 0 18px 2px rgba(255, 75, 95, .45); pointer-events: none; }
+.cbt .clp.pu.me::after { box-shadow: 0 0 0 1.5px #a78bfa, 0 0 18px 2px rgba(167, 139, 250, .45); }
+.cbt .rec.cai.pu { position: relative; }
+.cbt .rec.cai.pu::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #ff4b5f; box-shadow: 0 0 14px 2px rgba(255, 75, 95, .6); pointer-events: none; }
+.cbt .rec.cai.pu.me::after { background: #a78bfa; box-shadow: 0 0 14px 2px rgba(167, 139, 250, .6); }
+
+/* ── Tela: a borda, por baixo dos controles ── */
+.cbt-dano { position: absolute; inset: 0 var(--rv-painel-aberto-ocupa, 0px) 0 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.cbt-dano > div, .cbt-dano .ent > div { position: absolute; inset: 0; }
+/* A borda fica acima dos controles da mesa (18) e abaixo das janelas (20). */
+.cbt-dano.cima { z-index: 19; }
+.cbt-dano .ent { animation: cbt-dano-entra 600ms ease-out both; }
+@keyframes cbt-dano-entra { from { opacity: 0; } }
+.cbt-dano .vc { background: radial-gradient(ellipse 74% 70% at 50% 50%, rgba(224, 69, 94, 0) 54%, rgba(224, 69, 94, .24) 79%, rgba(224, 69, 94, .62) 100%); animation: cbt-bat 2.4s cubic-bezier(.23, 1, .32, 1) infinite; }
+.cbt-dano .vp { background: radial-gradient(ellipse 74% 70% at 50% 50%, rgba(139, 107, 242, 0) 54%, rgba(139, 107, 242, .24) 79%, rgba(139, 107, 242, .6) 100%); animation: cbt-respira 5s ease-in-out infinite; }
+.cbt-dano .vm { background: radial-gradient(ellipse 74% 70% at 50% 50%, rgba(255, 75, 95, 0) 54%, rgba(255, 75, 95, .3) 79%, rgba(255, 75, 95, .68) 100%); animation: cbt-bat 2.4s cubic-bezier(.23, 1, .32, 1) infinite; }
+.cbt-dano .vd { background: radial-gradient(ellipse 74% 70% at 50% 50%, rgba(139, 107, 242, 0) 54%, rgba(139, 107, 242, .26) 79%, rgba(139, 107, 242, .64) 100%); animation: cbt-respira 5s ease-in-out infinite; }
+.cbt-dano .tn { background: radial-gradient(ellipse 58% 76% at var(--tx, 50%) var(--ty, 50%), rgba(6, 2, 4, 0) 36%, rgba(6, 2, 4, .3) 70%, rgba(6, 2, 4, .64) 100%); animation: cbt-dano-tunel 4.8s ease-in-out infinite; }
+@keyframes cbt-dano-tunel { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+.cbt-dano .ff { backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); mask-image: radial-gradient(ellipse 56% 62% at 50% 46%, transparent 38%, #000 94%); -webkit-mask-image: radial-gradient(ellipse 56% 62% at 50% 46%, transparent 38%, #000 94%); }
+/* O clarão do golpe: some junto com ele. */
+.cbt-dano .gp { opacity: 0; animation: cbt-dano-golpe 924ms cubic-bezier(.23, 1, .32, 1); }
+.cbt-dano .gp.pv { background: radial-gradient(ellipse 26% 58% at var(--gx, 100%) var(--gy, 31%), rgba(255, 75, 95, var(--ga, 0)), rgba(255, 75, 95, 0) 72%), radial-gradient(ellipse 76% 72% at 50% 50%, rgba(255, 75, 95, 0) 56%, rgba(255, 75, 95, .18) 79%, rgba(255, 75, 95, .46) 100%); }
+.cbt-dano .gp.pe { background: radial-gradient(ellipse 76% 72% at 50% 50%, rgba(167, 139, 250, 0) 56%, rgba(167, 139, 250, .16) 79%, rgba(167, 139, 250, .44) 100%); }
+@keyframes cbt-dano-golpe { 0% { opacity: 0; } 6.4% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ── Tela: a imagem só muda no Colapso ── */
+.rv-palco .rv-mapa-camada { transition: filter 700ms ease-out; }
+.rv-palco[data-dano="morrendo"] .rv-mapa-camada { filter: grayscale(.72) brightness(.94) contrast(1.04); }
+.rv-palco[data-dano="delirando"] .rv-mapa-camada { filter: url(#cbt-delirio) saturate(.66) brightness(.86); }
+.rv-palco[data-dano="delirando"] .cbt .trs .tfc { filter: blur(3.4px) saturate(.5); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cbt .cr.ta, .cbt .cr.tb, .cbt .cr.la, .cbt .cr.lb, .cbt-dano .tn { animation: none; }
+  .cbt-dano .vc, .cbt-dano .vp, .cbt-dano .vm, .cbt-dano .vd, .cbt .ra .z.pe.def::before, .cbt .ra .z.pe.def .f { animation: none; }
+  .cbt-dano .gp { animation-duration: 600ms; }
+}

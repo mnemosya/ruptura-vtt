@@ -27,8 +27,10 @@ import {
   listCampaignInvites,
   listCampaignRoster,
   removeCampaignMember,
+  resolveCampaignInvite,
   revokeCampaignInvite,
 } from "@/lib/table/storage";
+import { derivarTokenConvite } from "@/lib/table/tokenConvite";
 import { configurarEnvioConvite } from "@/lib/campaign/emailConvite";
 import type { CampaignInvite } from "@/lib/table";
 import {
@@ -103,7 +105,7 @@ export async function lerJogadoresConvitesAction(campaignId: string): Promise<Re
   }
 }
 
-/** Cria um convite limpo (reutilizável) e devolve o LINK completo — o token bruto só existe aqui, uma vez. */
+/** Cria um convite limpo (reutilizável) e devolve o LINK completo. */
 export async function criarConviteAction(campaignId: string, rotulo: string, baseUrl: string): Promise<ResultadoPainel<{ link: string }>> {
   const v = await exigirNarradorPainel(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
@@ -115,6 +117,25 @@ export async function criarConviteAction(campaignId: string, rotulo: string, bas
     return { ok: true, dados: { link: `${origem}/join/${rawToken}` } };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao criar o convite.") };
+  }
+}
+
+/** Link de um convite que já existe, para copiar de novo. */
+export async function lerLinkConviteAction(campaignId: string, inviteId: string, baseUrl: string): Promise<ResultadoPainel<{ link: string }>> {
+  const v = await exigirNarradorPainel(campaignId);
+  if (!v.ok) return { ok: false, erro: v.erro };
+  try {
+    const token = derivarTokenConvite(inviteId);
+    const convite = token ? await resolveCampaignInvite(token) : null;
+    if (convite?.reason && convite.reason !== "not_found") return { ok: false, erro: "Este convite não vale mais." };
+    // Convite de antes da derivação: o link dele só existiu na criação.
+    if (!convite?.ok || convite.campaignId !== campaignId) {
+      return { ok: false, erro: "Convite antigo: gere outro link para copiar." };
+    }
+    const origem = /^https?:\/\/[^\s/]+$/.test(baseUrl) ? baseUrl : "";
+    return { ok: true, dados: { link: `${origem}/join/${token}` } };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Falha ao ler o link do convite.") };
   }
 }
 

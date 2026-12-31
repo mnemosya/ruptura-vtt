@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEv
 import { createPortal } from "react-dom";
 import { MAPA_DO_IMPERIO, REGIOES, REGRAS_DE_ORIGEM, type RegiaoAcervo } from "../acervo/regioes";
 import { BotaoCodex, BotaoEscolha, IndiceCodex, SecHead, Shell, useAtalhoCodex, useIndiceAtivo, type ItemIndice } from "../Codex";
-import { Key, Mono } from "../ui";
+import { Mono } from "../ui";
 import { CartaoDossie } from "./CartaoDossie";
 import type { SetDraft } from "../tipos";
 import type { DraftV12 } from "@/lib/rulesetV12";
@@ -227,8 +227,8 @@ function CodexRegional({ start, d, set, onClose }: { start: string; d: DraftV12;
             ))}
           </div>
           <div className="fj-codex-cab__acoes">
-            <BotaoEscolha on={on} onClick={pick}>{on ? "✓ Origem fixada" : "Fixar origem"}</BotaoEscolha>
-            <button type="button" onClick={onClose} className="fj-fechar"><Key k="ESC" /> Fechar</button>
+            <BotaoEscolha on={on} onClick={pick}>{on ? "Origem fixada" : "Fixar origem"}</BotaoEscolha>
+            <button type="button" onClick={onClose} className="botao botao--outline botao--neutro botao--m fj-fechar">Fechar</button>
           </div>
         </header>
 
@@ -259,7 +259,7 @@ function CodexRegional({ start, d, set, onClose }: { start: string; d: DraftV12;
                 <div className="fj-borda fj-ch">
                   <div className="fj-ch fj-mapa">
                     <MapaImperio id={id} origin={d.regiaoId} onPin={setId} />
-                    <button type="button" onClick={() => setBig(true)} className="fj-mapa__expandir">
+                    <button type="button" onClick={() => setBig(true)} className="botao botao--outline botao--m fj-mapa__expandir">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg> Expandir
                     </button>
                   </div>
@@ -318,7 +318,7 @@ function CodexRegional({ start, d, set, onClose }: { start: string; d: DraftV12;
                   </button>
                 ))}
               </div>
-              <button type="button" onClick={() => setBig(false)} className="fj-fechar fj-mapa-grande__fechar"><Key k="ESC" /> Fechar mapa</button>
+              <button type="button" onClick={() => setBig(false)} className="botao botao--outline botao--neutro botao--m fj-mapa-grande__fechar">Fechar mapa</button>
             </div>
             <div className="fj-mapa-grande__area">
               <div onClick={(e) => e.stopPropagation()} className="fj-borda fj-ch fj-mapa-grande__moldura">

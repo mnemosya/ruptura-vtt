@@ -61,8 +61,12 @@
 
 /* chanfros */
 .hx-ch { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+/* Janela (a casca `hx-pop` e o miolo dela): só o canto de cima, à direita. */
+.hx-ch.hx-pop, .hx-pop > .hx-ch { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
 .hx-ch-tab { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 .hx-ch-hex { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+/* A janela recebe o foco ao abrir só para prender o Tab: o anel fica nos controles de dentro, não nela. */
+.hx-modal-ficha:focus { outline: none; }
 .hx-edge {
   padding: 1px;
   background: color-mix(in srgb, var(--hx-cy) 12%, transparent);
@@ -112,9 +116,6 @@
 .hx-cartao-magia:disabled:hover > span { background: #081925 !important; }
 
 /* botão principal ciano */
-.hx-btn-conjurar { background: rgba(0, 212, 255, .14) !important; color: var(--hx-cy) !important; transition: all .15s; }
-.hx-btn-conjurar:hover:not(:disabled) { background: var(--hx-cy) !important; color: var(--hx-abismo) !important; }
-.hx-btn-conjurar:disabled { opacity: .3; }
 
 /* encaixe quadrado do Equipamento */
 .hx-encaixe { position: relative; flex-shrink: 0; transition: opacity .15s; }
@@ -143,14 +144,6 @@
 .hx-cartao:hover .hx-cartao-miolo { background: #0c2129; }
 
 /* botões pequenos */
-.hx-btn-acao {
-  flex-shrink: 0; padding: 4px 12px !important; transition: all .15s;
-  font-family: var(--hx-display); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .16em;
-  background: rgba(0, 212, 255, .1) !important; color: var(--hx-cy) !important;
-}
-.hx-btn-acao:hover { background: var(--hx-cy) !important; color: var(--hx-abismo) !important; }
-.hx-btn-acao[data-ambar] { background: rgba(255, 138, 31, .15) !important; color: var(--hx-amb) !important; }
-.hx-btn-acao[data-ambar]:hover { background: var(--hx-amb) !important; color: var(--hx-abismo) !important; }
 .hx-passo-mit {
   display: grid !important; place-items: center; width: 28px; height: 24px; flex-shrink: 0;
   background: rgba(0, 212, 255, .1) !important; color: var(--hx-cy) !important;
@@ -296,24 +289,13 @@
 
 /* ── Cartão equipado: coluna de comando ─────────────────────────────
    As ações moram numa coluna colada à borda direita do cartão, só
-   ícone (a dica do VTT diz o nome). Atacar/Usar é o bloco ciano cheio
-   — a mesma peça da ferramenta ativa; as outras são secundárias. */
+   ícone (a dica do VTT diz o nome). Atacar/Usar é o soft do pack; as
+   outras, ghost. */
 .hx-comando { display: flex; flex-direction: column; border-left: 1px solid rgba(0, 212, 255, .14); }
-.hx-comando-btn {
-  flex: 1; min-height: 38px; display: grid; place-items: center; padding: 0; cursor: pointer;
-  border: 0; border-top: 1px solid rgba(0, 212, 255, .14); background: transparent; color: #9fb2c8;
-  transition: background .14s, color .14s;
-}
-.hx-comando-btn:first-child { border-top: 0; }
-/* Retos: sem o raio/chanfro que a regra global do chassi dá a botões de ícone. */
-.hx-comando-btn.hx-comando-btn { border-radius: 0 !important; corner-shape: round !important; clip-path: none !important; }
-.hx-comando-btn:hover { background: rgba(0, 212, 255, .09); color: #d3f4ff; }
-.hx-comando-btn:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
-.hx-comando-btn[data-primario] { flex: 1.4; background: #00d4ff; color: #06121c; }
-.hx-comando-btn[data-primario]:hover { background: #45e0ff; color: #06121c; }
-.hx-comando-btn[data-primario] svg { stroke-width: 2.4; }
-.hx-comando-btn[data-perigo] { color: #6a7f99; }
-.hx-comando-btn[data-perigo]:hover { background: rgba(255, 138, 31, .1); color: #ff8a1f; }
+.hx-comando-btn.botao.botao { flex: 1; width: 100%; height: auto; min-height: 38px; border-width: 0; }
+.hx-comando-btn.botao.botao + .hx-comando-btn { border-top: 1px solid rgba(0, 212, 255, .14); }
+/* O cartão recorta o que passa da borda: o foco fica por dentro. */
+.hx-comando-btn.botao.botao:focus-visible { outline-offset: -2px; }
 
 /* ── Munição: barra contínua + valor editável entre − e + ──────────── */
 .hx-mun-barra { position: relative; flex: 1; min-width: 0; height: 6px; background: rgba(0, 212, 255, .07); }
@@ -334,13 +316,6 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 }
 
 /* Ação de seção ("tirar" no cabeçalho EQUIPADO): texto discreto, acende em âmbar. */
-.hx-secao-acao {
-  display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border: 0; background: transparent; cursor: pointer;
-  font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: #6a7f99;
-  transition: color .14s;
-}
-.hx-secao-acao:hover { color: #ff8a1f; }
-.hx-secao-acao:focus-visible { outline: 2px solid #00d4ff; outline-offset: 2px; }
 
 /* ── Cartão disponível: o cartão inteiro é o botão ──────────────────
    Hover: a borda acende, uma barra na cor do item sobe na esquerda e o
@@ -375,48 +350,16 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
    com ele — reservar no cartão inteiro espremia o título e soltava a tag. */
 .hx-cartao[data-acao] .hx-cartao-stats { padding-right: 96px; }
 
-/* ── Menu do botão direito (item disponível) ────────────────────────
-   Cabeçalho com a identidade do item (fio e ícone na cor dele, nome e
-   resumo), a ação principal como barra larga, o resto em lista, e o
-   destrutivo isolado. Curvas: entrada com desaceleração enfática (M3),
-   hover em ease-out de ~200 ms. */
-.hx-menu { --dec: cubic-bezier(.05, .7, .1, 1); --out: cubic-bezier(.4, 1, .6, 1);
-  position: fixed; z-index: 640; width: 240px; box-sizing: border-box; background: #0a1620; border: 1px solid #1a3646;
-  box-shadow: 0 20px 44px rgba(0, 0, 0, .65); font-family: var(--font-corpo), sans-serif;
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); animation: hx-menu-in .26s var(--dec) both;
-  font-weight: var(--corpo-peso); letter-spacing: var(--corpo-espaco);
-}
-.hx-menu::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--k); }
-@keyframes hx-menu-in { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
-.hx-menu-cab { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: center; padding: 14px 14px 12px; }
-.hx-menu-icone { width: 34px; height: 34px; display: grid; place-items: center; background: color-mix(in srgb, var(--k) 14%, #0a1620); }
-.hx-menu-id { display: grid; gap: 4px; min-width: 0; }
-.hx-menu-nome { font: 700 14px/1.1 var(--font-chakra), sans-serif; text-transform: uppercase; letter-spacing: .05em; color: #e6f6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hx-menu-meta { display: flex; gap: 8px; font: 500 10px var(--font-mono), monospace; letter-spacing: 1.3px; text-transform: uppercase; color: #4f6285; white-space: nowrap; overflow: hidden; min-width: 0; }
-.hx-menu-meta span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.hx-menu-meta b { color: #ff5f74; font-weight: 700; }
-.hx-menu-acao { display: flex; align-items: center; justify-content: space-between; width: calc(100% - 20px); margin: 0 10px 10px; height: 38px; padding: 0 14px; border: 0; cursor: pointer;
-  background: #00d4ff; color: #06121c; font: 700 11px var(--font-mono), monospace; letter-spacing: 2px; text-transform: uppercase;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); transition: background .2s var(--out), letter-spacing .25s var(--dec); }
-.hx-menu-acao svg { width: 16px; height: 16px; stroke-width: 2; transition: translate .25s var(--dec); }
-.hx-menu-acao:hover, .hx-menu-acao:focus-visible { background: #45e0ff; letter-spacing: 2.6px; outline: none; }
-.hx-menu-acao:hover svg, .hx-menu-acao:focus-visible svg { translate: 3px 0; }
-.hx-menu-secao { padding: 4px 6px 6px; border-top: 1px solid #122a38; }
-.hx-menu-item { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; background: transparent; cursor: pointer; text-align: left;
-  font: 500 13px var(--font-corpo), sans-serif; color: #9fb2c8; transition: background .2s var(--out), color .2s var(--out);
-  letter-spacing: var(--corpo-espaco);
-}
-.hx-menu-item svg { width: 15px; height: 15px; stroke-width: 1.8; color: #4f6285; transition: color .2s var(--out), translate .2s var(--out); }
-.hx-menu-item::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; background: #00d4ff; transform: scaleY(0); transition: transform .26s var(--dec); }
-.hx-menu-item:hover, .hx-menu-item:focus-visible { background: rgba(0, 212, 255, .07); color: #e6f6ff; outline: none; }
-.hx-menu-item:hover::before, .hx-menu-item:focus-visible::before { transform: scaleY(1); }
-.hx-menu-item:hover svg, .hx-menu-item:focus-visible svg { color: #00d4ff; translate: 2px 0; }
-.hx-menu-item[data-perigo] { color: #c9707e; }
-.hx-menu-item[data-perigo] svg, .hx-menu-item[data-perigo]:hover svg { color: #ff5f74; }
-.hx-menu-item[data-perigo]::before { background: #ff5f74; }
-.hx-menu-item[data-perigo]:hover, .hx-menu-item[data-perigo]:focus-visible { background: rgba(255, 95, 116, .09); color: #ffb3bd; }
-.hx-menu-item[data-confirmando] { color: #ff5f74; }
-@media (prefers-reduced-motion: reduce) { .hx-menu, .hx-menu * { animation: none !important; transition-property: opacity, color, background-color, border-color, outline-color, text-decoration-color, box-shadow, fill, stroke !important; } }
+/* Menu do botão direito: a caixa e as linhas são as dos cartões da mesa
+   (`combate/Cartao.tsx`); aqui, só o lugar. */
+.hx-menu { position: fixed; z-index: 640; width: max-content; min-width: 284px; max-width: min(372px, calc(100vw - 16px)); outline: none; }
+.cbt.hx-menu .lg > svg, .cbt.ih-modal-acoes-menu .lg > svg { width: 18px; height: 18px; stroke-width: 1.7; }
+.hx-menu-escolhas { display: grid; gap: 12px; padding: 2px 0 16px; }
+.cbt .hx-menu-qtd { cursor: text; }
+.cbt .hx-menu-qtd input { all: unset; box-sizing: border-box; width: 46px; height: 34px; text-align: center; font: 700 17px var(--font-oxanium), sans-serif; font-variant-numeric: tabular-nums; color: #eaf6ff; cursor: text; }
+.cbt .hx-menu-qtd:focus-within { box-shadow: inset 0 0 0 1px #00d4ff; }
+.cbt .hx-menu-qtd .u:disabled { opacity: .35; background: none; }
+.cbt.hx-menu .fmn { font: 700 13px var(--font-oxanium), sans-serif; font-variant-numeric: tabular-nums; color: #cfeff4; white-space: nowrap; }
 
 /* ── Propriedades no detalhe do item ───────────────────────────────
    Uma linha de termos, como os termos de regra grifados no texto:
@@ -447,15 +390,10 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 .hx-anel-vert:hover .hx-anel-hex:not([data-on]) { opacity: 1; transform: scale(1.1); filter: brightness(1.5); }
 
 /* Surto de Energia no aviso de mana insuficiente — âmbar cheio; no hover, o gelo do VTT (`--hx-ice`). */
-.hx-btn-surto { background: var(--hx-amb) !important; color: var(--hx-abismo) !important; transition: background .15s; }
-.hx-btn-surto:hover { background: var(--hx-ice) !important; }
 
 /* "Rolar" na linha de dano/cura do modal — contorno na cor do efeito (`--k`), cheio no hover. */
 /* Reto. A regra global de botões do chassi (raio + chanfro) já pula botões com
    `aria-label` e ícone, que é o caso deste; isto cobre o resto. */
-.hx-btn-rolar.hx-btn-rolar { border-radius: 0 !important; corner-shape: round !important; clip-path: none !important; }
-.hx-btn-rolar { color: var(--k) !important; background: transparent !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); transition: background .15s, color .15s; }
-.hx-btn-rolar:hover { background: var(--k) !important; color: var(--hx-abismo) !important; }
 
 /* Tabela de níveis da magia como seletor e as setas ‹ › do custo no rodapé. */
 .hx-linha-nivel { cursor: pointer; transition: background .12s; }
@@ -480,18 +418,9 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 .hx-busca input::placeholder { color: color-mix(in srgb, var(--hx-dim) 60%, transparent); }
 .hx-busca-tecla { font-family: var(--hx-mono); font-size: 10px; color: var(--hx-dim) !important; background: transparent !important; }
 .hx-busca-atalho { padding: 1px 5px; border: 1px solid #00d4ff30; font: 10px var(--hx-mono); }
-.hx-catalogo {
-  display: flex !important; align-items: center; gap: 10px; height: var(--hx-controle-altura); padding: 0 14px !important; flex: none;
-  border: 1px solid color-mix(in srgb, var(--hx-cy) 40%, transparent) !important; color: var(--hx-cy) !important;
-  background: transparent !important; transition: all .15s;
-}
-.hx-catalogo:hover { border-color: var(--hx-cy) !important; background: var(--hx-cy) !important; color: var(--hx-abismo) !important; }
-.hx-catalogo-rot { font-family: var(--hx-display); font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .2em; }
-/* Traço escuro sobre o ciano parece mais fino: engrossa no hover. */
-.hx-catalogo svg { transition: stroke-width .15s; }
-.hx-catalogo:hover svg { stroke-width: 2.2; }
+.hx-catalogo.botao.botao { height: var(--hx-controle-altura); }
 @container hx-barra-catalogo (max-width: 260px) {
-  .hx-catalogo { padding-inline: 10px !important; }
+  .hx-catalogo.botao.botao { padding-inline: 10px; }
   .hx-catalogo-rot { display: none; }
 }
 
@@ -513,7 +442,7 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 .pa-cab-aba { display: inline-block; margin-top: 4px; padding: 6px 32px 6px 16px; background: linear-gradient(90deg, rgba(0, 212, 255, .3), rgba(0, 212, 255, .05)); }
 .pa-cab-aba span { font-size: 18px; font-weight: 900; text-transform: uppercase; line-height: 1; letter-spacing: .14em; color: var(--hx-ice); }
 
-.pa-rolagem { min-height: 0; flex: 1; overflow-y: auto; padding: 4px 16px 16px; }
+.pa-rolagem { min-height: 0; flex: 1; overflow-y: auto; scrollbar-gutter: stable; padding: 4px 6px 16px 16px; }
 .pa-corpo { display: flex; flex-direction: column; gap: 10px; }
 
 .pa-secao { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
@@ -566,6 +495,27 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 .hx .pa-recarga-fonte:focus-visible { outline: 1px solid var(--hx-cy); outline-offset: -1px; }
 .pa-recarga-fonte-nome { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .pa-recarga-fonte-nome span { font-weight: 500; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #6a7f99; }
+/* Gaveta da Rajada: encostada no card da arma escolhida. */
+.pa-rajada { --cy: var(--hx-cy); margin: -1px 0 0 18px; border: 1px solid rgba(0, 212, 255, .14); border-top: 0; background: #071520; }
+.pa-rajada-linha { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 12px; }
+.pa-rajada .rv-fp-switch { gap: 10px; height: 100%; padding: 0; color: var(--hx-texto); }
+.pa-rajada .rv-fp-switch-txt > span { font: 700 11px var(--hx-display), sans-serif; letter-spacing: .14em; }
+.pa-rajada .rv-fp-switch:has(input:checked) { color: #fff; }
+.pa-rajada .rv-fp-switch:has(input:disabled) { cursor: default; color: var(--hx-dim); }
+.pa-rajada-quantos { display: flex; align-items: center; gap: 10px; }
+.pa-rajada .hx-passo { height: 32px; }
+.pa-rajada .hx-passo span { color: var(--hx-ice); }
+.pa-janela .pa-rajada .hx-passo button { padding: 0; border: 0; background: transparent; cursor: pointer; font: 700 16px var(--hx-display), sans-serif; }
+.pa-janela .pa-rajada .hx-passo button:hover:not(:disabled) { background: rgba(0, 212, 255, .12); }
+.pa-janela .pa-rajada .hx-passo button:disabled { cursor: default; }
+.pa-janela .pa-rajada .hx-passo button:focus-visible { outline: 1px solid var(--hx-cy); outline-offset: 2px; }
+.pa-rajada-texto { font: 500 10px var(--font-mono), monospace; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; color: #7f95b3; }
+.pa-rajada-texto b, b.pa-rajada-texto { font-weight: 700; color: #cfeff4; }
+.pa-rajada-conta { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-top: 1px solid rgba(0, 212, 255, .1); }
+.pa-rajada-conta [data-tom="pena"] { color: #ff8a1f; }
+.pa-rajada-regra { color: #22d3aa; cursor: help; text-decoration: underline dotted rgba(34, 211, 170, .5); text-underline-offset: 4px; transition: color .15s; }
+.pa-rajada-regra:hover, .pa-rajada-regra:focus-visible { color: #6ff0d0; }
+.pa-rajada-regra:focus-visible { outline: 1px solid #22d3aa; outline-offset: 3px; }
 .hx-cartao-magia .pa-aviso, .hx-cartao-magia .pa-bloqueio { display: block; margin-top: 6px; text-transform: none; letter-spacing: .02em; }
 
 .pa-trocar { padding: 0; border: 0; background: transparent; color: var(--hx-cy); cursor: pointer; font: 700 10px var(--font-mono), monospace !important; letter-spacing: 1.6px; text-transform: uppercase; }
@@ -596,9 +546,9 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 
 .pa-rodape { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid rgba(0, 212, 255, .1); }
 .pa-status { font: 500 10px var(--font-mono), monospace; letter-spacing: 1.4px; text-transform: uppercase; color: var(--hx-dim); }
-.pa-confirmar { height: 34px; padding: 0 18px; border: 0; background: var(--hx-cy); color: var(--hx-abismo); cursor: pointer; font: 700 11px var(--font-mono), monospace !important; letter-spacing: 1.6px; text-transform: uppercase; white-space: nowrap; transition: background .18s, box-shadow .22s; }
-.pa-confirmar:hover:not(:disabled) { background: #45e0ff; box-shadow: 0 0 14px rgba(0, 212, 255, .45); }
-.pa-confirmar:disabled { background: #16303f; color: #4f6285; cursor: default; }
+.pa-rolar { display: flex; gap: 8px; }
+/* Largura presa: "Solte para lançar!" é mais curto que o rótulo e o botão encolheria sob o cursor. */
+.pa-rolar .botao:not(.botao--icone) { min-width: 225px; }
 
 /* ── Equipamentos na ficha compacta (celular) ──────────────────────
    Sem silhueta: os encaixes em grade de duas colunas, em três grupos.
@@ -634,36 +584,3 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 @keyframes hx-folha-sobe { from { transform: translateY(100%); } }
 @keyframes hx-folha-veu { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hx-folha, .hx-folha-veu { animation: none; } }
-
-.hx-menu.hx-menu-contexto { max-width: calc(100vw - 16px); outline: none; }
-
-.hx-menu-magia-escolhas { display: grid; gap: 8px; padding: 0 10px 10px; }
-/* 13px + 1px de borda alinham com os 14px do botão Conjurar. */
-.hx-menu-magia-escolhas .rv-seletor-gatilho { padding-inline: 13px; }
-.hx-menu-magia-escolhas .rv-seletor-seta { width: 16px; height: 16px; }
-.hx-menu-magia-grupo { min-width: 0; margin: 0; padding: 0; border: 0; }
-.hx-menu-magia-grupo legend {
-  color: #9fb2c8;
-  font: 600 10px var(--font-corpo), sans-serif;
-  letter-spacing: .12em; text-transform: uppercase;
-}
-.hx-menu-magia-grupo legend { margin-bottom: 5px; padding: 0; }
-.hx-menu-magia-opcoes { display: flex; flex-wrap: wrap; gap: 4px; }
-.hx-menu-magia-opcao { position: relative; flex: 1 1 auto; min-width: 0; }
-.hx-menu-magia-opcao input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.hx-menu-magia-opcao span {
-  display: grid; place-items: center; min-height: 28px; padding: 3px 8px;
-  border: 1px solid #1a3646; background: #081925; color: #9fb2c8;
-  font: 600 11px var(--font-corpo), sans-serif;
-  text-align: center; overflow-wrap: anywhere;
-}
-.hx-menu-magia-opcao input:hover + span { color: #e6f6ff; border-color: var(--k); }
-.hx-menu-magia-opcao input:checked + span {
-  border-color: var(--k); color: var(--k);
-  background: color-mix(in srgb, var(--k) 13%, #081925);
-}
-.hx-menu-magia-opcao input:focus-visible + span { outline: 2px solid var(--k); outline-offset: -2px; }
-.rv-seletor-lista.hx-menu-magia-lista { z-index: 641; }
-.hx-menu-magia-motivo { margin: -4px 10px 10px; color: #9fb2c8; font-size: 11px; }
-.hx-menu-acao:disabled { opacity: .45; cursor: not-allowed; }
-.hx-menu-acao:disabled:hover { background: #00d4ff; letter-spacing: 2px; }

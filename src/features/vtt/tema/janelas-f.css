@@ -69,8 +69,10 @@
   display: flex; flex-direction: column; gap: 18px;
   padding: 2px 20px 20px;
 }
+.rv-fp--f .rv-fp-corpo { padding-right: 10px; }
 .rv-fp--f.rv-fp--gestao .rv-fp-corpo,
 .rv-fp--f.rv-fp--gestao .jf-corpo { padding: 2px 24px 22px; }
+.rv-fp--f.rv-fp--gestao .rv-fp-corpo { padding-right: 14px; }
 
 /* ── Tecla (`kbd`) — a mesma em título, rodapé e botão ─────────────── */
 .rv-fp-tecla,
@@ -298,14 +300,6 @@ button.jf-linha { cursor: pointer; width: 100%; }
 .jf-mini:is([aria-pressed="true"], .is-on) { color: var(--jf-acento); }
 .jf-mini.is-perigo:hover:not(:disabled) { background: color-mix(in srgb, #ff5f74 16%, var(--fj-fundo-1, #05101a)); color: #ff8a98; }
 .jf-mini:disabled { opacity: .3; cursor: default; }
-.jf-quieto {
-  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; margin-left: -10px;
-  border: 0; background: transparent; color: #4f7086; cursor: pointer;
-  font: 700 10px var(--rv-display), sans-serif; letter-spacing: .18em; text-transform: uppercase;
-  transition: background 120ms ease-out, color 120ms ease-out;
-}
-.jf-quieto:hover { background: #112a39; color: #eaf6ff; }
-.jf-quieto.is-perigo:hover { background: color-mix(in srgb, #ff5f74 12%, var(--fj-fundo-1, #05101a)); color: #ff8a98; }
 
 /* ── Rodapé de atalhos ─────────────────────────────────────────────── */
 .jf-atalhos { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid #122a38; }
@@ -313,21 +307,6 @@ button.jf-linha { cursor: pointer; width: 100%; }
 
 /* ── Ação principal ────────────────────────────────────────────────── */
 .jf-acao { display: flex; gap: 6px; }
-.jf-prim {
-  flex: 1; min-height: 50px; border: 0; background: var(--jf-acento); color: #041018;
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  font: 800 12px var(--rv-display), sans-serif; letter-spacing: .2em; text-transform: uppercase;
-  cursor: pointer; transition: filter 120ms ease-out, opacity 120ms ease-out;
-}
-.jf-prim:hover:not(:disabled) { filter: brightness(1.12); }
-.jf-prim:disabled { cursor: not-allowed; background: transparent; color: #4a5a78; box-shadow: inset 0 0 0 1px #1c2b45; }
-.jf-prim .jf-kbd { background: rgba(4, 16, 24, .16); border-color: rgba(4, 16, 24, .35); color: #041018; }
-.jf-cancelar {
-  min-height: 50px; padding: 0 16px; border: 0; background: transparent; color: #4f7086;
-  font: 700 10.5px var(--rv-display), sans-serif; letter-spacing: .18em; text-transform: uppercase;
-  cursor: pointer; transition: background 120ms ease-out, color 120ms ease-out;
-}
-.jf-cancelar:hover { background: #112a39; color: #eaf6ff; }
 
 /* ── Abas de texto ─────────────────────────────────────────────────── */
 .jf-abas { display: flex; gap: 20px; border-bottom: 1px solid #122a38; }

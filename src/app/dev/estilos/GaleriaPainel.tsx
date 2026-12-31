@@ -8,8 +8,7 @@
  * campanha, o único estado que apareceria seria o de erro — que é um
  * estado real, mas não o que se quer revisar.
  *
- * A saída segue o padrão que o projeto já tinha adotado no
- * `CartaoTokenHover` (`dadosFixos`): uma prop opcional de dados
+ * A saída: uma prop opcional de dados
  * prontos, documentada como exclusiva de `/dev`, que curto-circuita a
  * leitura. A mesa real nunca a passa.
  *
@@ -268,7 +267,7 @@ export function fixturesDoPainel(papel: "narrator" | "player") {
         { id: "luta", nome: "Luta", atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
         { id: "arcanismo", nome: "Arcanismo", atributoPrimario: "mente" },
         { id: "artes", nome: "Artes", atributoPrimario: "animo", atributosAlternativos: [{ atributo: "corpo", contexto: "uso contextual conforme ficção e foco da ação" }] },
-        { id: "balistica", nome: "Balística", atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
+        { id: "pontaria", nome: "Pontaria", atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
       ],
       opcoesComando: {
         acoes: [{ id: "combate:mirar", nome: "Mirar", detalhe: "Ofensiva", custo: { pa: "1 PA" }, identidade: { familia: "a" as const, cena: "combate", grupo: "ofensiva" } }, { id: "combate:atacar", nome: "Atacar", detalhe: "Ofensiva", custo: { pa: "2 PA" }, identidade: { familia: "a" as const, cena: "combate", grupo: "ofensiva" } }],
@@ -282,7 +281,7 @@ export function fixturesDoPainel(papel: "narrator" | "player") {
           { id: "luta", nome: "Luta", valor: 3, atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
           { id: "arcanismo", nome: "Arcanismo", valor: 1, atributoPrimario: "mente" },
           { id: "artes", nome: "Artes", valor: 1, atributoPrimario: "animo", atributosAlternativos: [{ atributo: "corpo", contexto: "uso contextual conforme ficção e foco da ação" }] },
-          { id: "balistica", nome: "Balística", valor: 0, atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
+          { id: "pontaria", nome: "Pontaria", valor: 0, atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
         ],
       },
       personagens: narrador

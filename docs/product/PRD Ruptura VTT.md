@@ -1106,7 +1106,6 @@ Cada chip deve responder “por que esse modificador existe?”.
 
 Algumas escolhas aparecem após o dado no chat/log:
 
-- Surto de Foco.
 - Surto de Desequilíbrio.
 - Surto de Impacto.
 - Região do corpo.

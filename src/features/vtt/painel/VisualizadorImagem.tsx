@@ -11,6 +11,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
+import "./imagens.css";
 
 export interface ItemVisualizador {
   chave: string;
@@ -24,8 +25,10 @@ export interface ItemVisualizador {
 interface Acao { rotulo: string; fazer: () => void }
 
 export function VisualizadorImagem({
-  itens, chave, onTrocar, onFechar, acoes,
+  itens, chave, onTrocar, onFechar, acoes, naFicha,
 }: {
+  /** Aberta da ficha: fica por cima da janela dela. */
+  naFicha?: boolean;
   itens: ItemVisualizador[];
   chave: string;
   onTrocar: (chave: string) => void;
@@ -50,7 +53,7 @@ export function VisualizadorImagem({
   return createPortal(
     <div
       ref={ref}
-      className="im-exp"
+      className={naFicha ? "im-exp im-exp--ficha" : "im-exp"}
       role="dialog"
       aria-modal="true"
       aria-label={`${atual.nome} expandida`}
@@ -65,7 +68,7 @@ export function VisualizadorImagem({
         <span className="im-exp-selo" style={{ color: atual.cor }}>{atual.selo}</span>
         <span className="im-exp-nome">{atual.nome}</span>
         <span className="im-exp-det">{atual.det}</span>
-        <span className="im-exp-pos">{i + 1} / {n}</span>
+        <span className="im-exp-pos">{n > 1 ? `${i + 1} / ${n}` : null}</span>
         <span className="im-exp-kbd">ESC</span>
         <button type="button" className="im-exp-gh im-exp-fechar" aria-label="Fechar" onClick={onFechar}>
           <X size={16} strokeWidth={2.2} aria-hidden />
@@ -86,7 +89,7 @@ export function VisualizadorImagem({
         )}
       </div>
 
-      <footer className="im-exp-pe">
+      {(n > 1 || acoes) && <footer className="im-exp-pe">
         <div className="im-exp-fita" ref={fitaRef}>
           {itens.map((x) => {
             const on = x.chave === atual.chave;
@@ -99,14 +102,14 @@ export function VisualizadorImagem({
         </div>
         {acoes && (
           <div className="im-exp-acoes">
-            <button type="button" className="im-prim" onClick={acoes.primaria.fazer}>{acoes.primaria.rotulo}</button>
-            {acoes.secundaria && <button type="button" className="im-sec" onClick={acoes.secundaria.fazer}>{acoes.secundaria.rotulo}</button>}
-            <button type="button" className="im-lix" aria-label={acoes.lixo.rotulo} title={acoes.lixo.rotulo} onClick={acoes.lixo.fazer}>
+            <button type="button" className="botao botao--solid" onClick={acoes.primaria.fazer}>{acoes.primaria.rotulo}</button>
+            {acoes.secundaria && <button type="button" className="botao botao--neutro" onClick={acoes.secundaria.fazer}>{acoes.secundaria.rotulo}</button>}
+            <button type="button" className="botao botao--vermelho botao--outline botao--icone" aria-label={acoes.lixo.rotulo} title={acoes.lixo.rotulo} onClick={acoes.lixo.fazer}>
               <Trash2 size={15} strokeWidth={2} aria-hidden />
             </button>
           </div>
         )}
-      </footer>
+      </footer>}
     </div>,
     document.body,
   );

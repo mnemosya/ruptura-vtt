@@ -1,0 +1,48 @@
+/* Fumaça e névoa nas áreas: a barra de ajuste e as etiquetas no mapa. Copiado da prancheta "Fumaça". */
+.rv-area-compacta__dica { order: 1; align-self: flex-start; margin: 0; min-height: 32px; padding: 0 12px; display: flex; align-items: center; background: rgba(6, 18, 28, .96); border: 1px solid #1a3a4b; color: #b8d8e8; font: 12px var(--font-corpo), sans-serif; }
+.rv-area-compacta .rv-area-compacta__tipo--cena { width: auto; padding-inline: 8px; }
+
+.rv-efeito { order: 1; align-self: flex-start; position: relative; box-sizing: border-box; max-width: 100%; padding: 7px 7px 7px 10px; background: #0c1f2b; box-shadow: inset 0 0 0 1px #1a3a4b, inset 2px 0 0 #a58af0, 0 14px 32px rgba(0, 0, 0, .55); white-space: nowrap; }
+.rv-efeito * { box-sizing: border-box; }
+.rv-efeito button { margin: 0; border: 0; background: none; cursor: pointer; }
+/* Sem largura para uma linha só, a segunda parte desce; o fio entre as duas sai junto. */
+.rv-efeito__miolo { display: flex; flex-wrap: wrap; gap: 7px 25px; clip-path: inset(-80px -200px -80px -11px); }
+.rv-efeito__parte { position: relative; display: flex; flex: 1 0 auto; align-items: center; gap: 12px; min-height: 30px; }
+.rv-efeito__parte:first-child { flex-grow: 0; }
+.rv-efeito__parte + .rv-efeito__parte::before { content: ""; position: absolute; left: -13px; top: 5px; width: 1px; height: 20px; background: #1a3a4b; }
+.rv-efeito__parte > i { flex: none; width: 1px; height: 20px; background: #1a3a4b; }
+.rv-efeito__rot { margin-right: -2px; color: #8fb0c2; font: 700 10px var(--font-oxanium), sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.rv-efeito__quais { display: flex; gap: 2px; }
+.rv-efeito__quais button { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 9px; box-shadow: inset 0 0 0 1px #1a3a4b; color: #a9c2d6; font: 700 11px var(--font-oxanium), sans-serif; letter-spacing: .1em; text-transform: uppercase; transition: background 120ms, color 120ms; }
+.rv-efeito__quais button:hover { background: #143044; color: #eaf6ff; }
+.rv-efeito__quais button[aria-pressed="true"] { padding: 0 11px 0 9px; background: rgba(165, 138, 240, .17); box-shadow: inset 0 0 0 1px #a58af0; color: #eee6ff; }
+.rv-efeito__passo { display: inline-flex; align-items: center; height: 30px; box-shadow: inset 0 0 0 1px #1a3a4b; }
+.rv-efeito__passo button { width: 28px; height: 30px; padding: 0; display: grid; place-items: center; color: #a9c2d6; transition: background 120ms, color 120ms; }
+.rv-efeito__passo button:hover:not(:disabled) { background: #112a39; color: #eaf6ff; }
+.rv-efeito__passo button:disabled { color: #2f4a5a; cursor: default; opacity: 1; }
+.rv-efeito__passo b { min-width: 44px; text-align: center; color: #eaf6ff; font: 700 12px var(--font-oxanium), sans-serif; letter-spacing: .04em; }
+.rv-efeito__passo--largo b { min-width: 92px; }
+.rv-efeito__regra { display: flex; gap: 14px; color: #8fb0c2; font: 12.5px var(--font-corpo), sans-serif; }
+.rv-efeito__regra b { color: #eaf6ff; font-weight: 600; }
+.rv-efeito__fim { display: flex; gap: 4px; margin-left: auto; }
+.rv-efeito__fim .jf-mini { position: relative; color: #a9c2d6; }
+.rv-efeito__fim .jf-mini[aria-pressed="true"] { color: #a58af0; }
+.rv-efeito__fim .jf-mini.is-perigo { color: #ff8a98; }
+.rv-efeito .rv-efeito__ok { position: relative; width: 34px; height: 30px; padding: 0; display: grid; place-items: center; border: 1px solid rgba(165, 138, 240, .53); background: rgba(165, 138, 240, .14); color: #c9b8ff; transition: background 120ms, color 120ms; }
+.rv-efeito .rv-efeito__ok:hover:not(:disabled) { border-color: #a58af0; background: rgba(165, 138, 240, .26); color: #fff; }
+.rv-efeito button:focus-visible { outline: 2px solid #a58af0; outline-offset: 1px; }
+/* Balão da casa, acima do botão. */
+.rv-efeito [data-dica]::after { content: attr(data-dica); position: absolute; left: 50%; bottom: calc(100% + 9px); transform: translateX(-50%); padding: 6px 10px; background: #0c1f2b; box-shadow: inset 0 0 0 1px #2a4a5c, inset 2px 0 0 #a58af0, 0 10px 24px rgba(0, 0, 0, .5); color: #eaf6ff; font: 600 11px var(--font-corpo), sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; pointer-events: none; visibility: hidden; }
+.rv-efeito [data-dica]:is(:hover, :focus-visible)::after { visibility: visible; transition: visibility 0s .35s; }
+
+.rv-etiqueta { position: fixed; z-index: 13; transform: translate(-50%, -50%); display: flex; align-items: center; height: 32px; background: #0c1f2b; box-shadow: inset 0 0 0 1px #2a4a5c, 0 8px 20px rgba(0, 0, 0, .45); white-space: nowrap; }
+.rv-etiqueta button { box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 32px; margin: 0; padding: 0 12px 0 10px; border: 0; background: none; color: #eaf6ff; font: 600 12.5px var(--font-corpo), sans-serif; cursor: pointer; transition: background 120ms; }
+.rv-etiqueta button svg { color: #a9c2d6; }
+.rv-etiqueta button:hover { background: #143044; }
+.rv-etiqueta button:focus-visible { outline: 2px solid #a58af0; outline-offset: 1px; }
+.rv-etiqueta.is-fim { box-shadow: inset 0 0 0 1px rgba(255, 138, 31, .7), 0 8px 20px rgba(0, 0, 0, .45); }
+.rv-etiqueta.is-fim button svg { color: #ffb45e; }
+.rv-etiqueta .rv-etiqueta__tirar { padding: 0 13px; background: rgba(255, 138, 31, .16); box-shadow: inset 1px 0 0 rgba(255, 138, 31, .7); color: #ffcf9a; font: 700 10.5px var(--font-oxanium), sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.rv-etiqueta .rv-etiqueta__tirar:hover { background: rgba(255, 138, 31, .3); color: #fff; }
+/* A névoa da cena inteira: no topo da mesa, abaixo do que já mora ali. */
+.rv-etiqueta.is-alto { position: absolute; left: calc((100% - var(--rv-painel-aberto-ocupa, 0px)) / 2); top: 38px; }

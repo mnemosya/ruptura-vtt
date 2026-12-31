@@ -13,6 +13,7 @@ import { MercadoHud } from "../hud/MercadoHud";
 import { produtoDoModelo } from "../InventarioPanel";
 import { Painel } from "./painelClasse";
 import type { ChipSub, ModSub } from "./tecnicoSub";
+import { rolarD100, useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import "./tecnicoArtifice.css";
 
 const Svg = ({ d, tam = 24, traco = 1.8 }: { d: string; tam?: number; traco?: number }) =>
@@ -38,7 +39,6 @@ const CATS_PROJETO = ["arma", "armadura", "escudo", "ferramenta", "dispositivo"]
 /** CD e Progresso pela raridade (tabela de Projetos). */
 const TABELA: Record<string, [number, number]> = { muito_comum: [5, 100], comum: [5, 100], incomum: [7, 300], raro: [9, 600] };
 const chaveRar = (r?: string | null) => (r ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, "_");
-const d100 = (n: number) => Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 100));
 
 type Equip = { nome: string; categoria: string; tipo: string; cor: string; modelo?: ItemContent };
 
@@ -131,12 +131,19 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
   const nSuc = t.res ? ({ limitado: 1, padrao: 2, critico: 3 } as Record<string, number>)[t.res] : undefined;
   const consOpcoes = t.res && !nSuc && gF >= 0 ? [{ id: "horas", nome: `+${[1, 2, 4][gF]} H DE TRABALHO` }, { id: "perder", nome: `PERDER ${gF + 1}D100` }, ...(gF > 0 ? [{ id: "materiais", nome: `PERDER ${[0, 10, 20][gF]}% DOS MATERIAIS` }] : [])] : [];
   const trabTexto = !t.res ? "" : nSuc ? `Rola ${nSuc + (t.ritmo === "acelerado" ? 1 : 0)}d100 de Progresso.` : gF < 0 ? "Cauteloso: a falha limitada não tem consequência." : (t.ritmo === "acelerado" ? "Acelerado: a falha conta um grau mais grave. " : t.ritmo === "cauteloso" ? "Cauteloso: a falha conta um grau menos grave. " : "") + "Escolha a consequência.";
-  const registrarTrabalho = () => {
-    if (!prj || !t.res) return;
+  const rolarNaMesa = useRolarNaMesa(), [rolando, setRolando] = useState(false);
+  const registrarTrabalho = async () => {
+    if (!prj || !t.res || rolando) return;
+    const rola = !!nSuc || t.cons === "perder";
+    if (rola && !rolarNaMesa) return;
+    const d100 = async (n: number) => {
+      setRolando(true);
+      try { return await rolarD100(rolarNaMesa!, n, "#22d3aa"); } finally { setRolando(false); }
+    };
     let delta = 0, ultimo: string;
-    if (nSuc) { const dados = d100(nSuc + (t.ritmo === "acelerado" ? 1 : 0)), soma = dados.reduce((a, b) => a + b, 0); delta = soma; ultimo = `ÚLTIMO PERÍODO · +${soma} (${dados.join(" + ")})`; }
+    if (nSuc) { const dados = await d100(nSuc + (t.ritmo === "acelerado" ? 1 : 0)), soma = dados.reduce((a, b) => a + b, 0); delta = soma; ultimo = `ÚLTIMO PERÍODO · +${soma} (${dados.join(" + ")})`; }
     else if (gF < 0) ultimo = "ÚLTIMO PERÍODO · FALHA SEM CONSEQUÊNCIA";
-    else if (t.cons === "perder") { const dados = d100(gF + 1), soma = dados.reduce((a, b) => a + b, 0); delta = -soma; ultimo = `ÚLTIMO PERÍODO · −${soma} (${dados.join(" + ")})`; }
+    else if (t.cons === "perder") { const dados = await d100(gF + 1), soma = dados.reduce((a, b) => a + b, 0); delta = -soma; ultimo = `ÚLTIMO PERÍODO · −${soma} (${dados.join(" + ")})`; }
     else ultimo = t.cons === "horas" ? `ÚLTIMO PERÍODO · +${[1, 2, 4][gF]} H DE TRABALHO` : `ÚLTIMO PERÍODO · −${[0, 10, 20][gF]}% DOS MATERIAIS`;
     salvarProjetos(projetos.map((p, k) => k === t.p ? { ...p, prog: Math.max(0, Math.min(p.alvo, p.prog + delta)), ultimo } : p), `${prj.nome}: ${delta >= 0 ? "+" : ""}${delta}`);
     setPainel("oficina");
@@ -152,12 +159,12 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
     })}</div>
     {sm && smMod && <div className="af-sel">
       <span>{smMod.nome} · {sm.equip}: {smMod.regra}{sm.perm ? " Permanente: não pode ser removida ou substituída." : ""}</span>
-      <button type="button" className="te-link" data-tom="claro" disabled={locked} onClick={() => abrirInstalar(selMod!)}>TROCAR · 10 MIN</button>
-      <button type="button" className="te-link" disabled={locked} onClick={() => removerMod(selMod!)}>REMOVER · 10 MIN</button>
+      <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={() => abrirInstalar(selMod!)}>TROCAR · 10 MIN</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => removerMod(selMod!)}>REMOVER · 10 MIN</button>
     </div>}
     <div className="af-projetos-cab">
       <span className="te-rotulo">PROJETOS</span>
-      <button type="button" className="te-link ca-tem-dica" data-tom="claro" disabled={locked} onClick={() => { setEscolha(null); setPainel("desmontar"); }}>+ DESMONTAR ITEM · 8 H<span className="ca-dica" data-pos="cima-dir" role="tooltip">Com ferramentas apropriadas e 8 horas, desmonte um item para produzir seu Projeto. O item é destruído; os materiais recuperados cobrem a primeira fabricação com esse Projeto.</span></button>
+      <button type="button" className="botao botao--ghost botao--p ca-tem-dica" disabled={locked} onClick={() => { setEscolha(null); setPainel("desmontar"); }}>+ DESMONTAR ITEM · 8 H<span className="ca-dica" data-pos="cima-dir" role="tooltip">Com ferramentas apropriadas e 8 horas, desmonte um item para produzir seu Projeto. O item é destruído; os materiais recuperados cobrem a primeira fabricação com esse Projeto.</span></button>
     </div>
     {projetos.map((p, k) => { const m = modeloDe(p.slug), cor = corCategoria(m?.categoria ?? "") ?? "#35c7d8";
       return <div key={p.slug} className="af-projeto" style={{ ["--k" as string]: cor }}>
@@ -169,7 +176,7 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
         </span>
         {p.iniciado ? <span className="af-progresso"><b>{p.prog} / {p.alvo}</b><span><i style={{ width: `${Math.round(100 * p.prog / p.alvo)}%` }} /></span></span>
           : <span className="af-materiais" data-coberto={p.coberto || undefined}>{p.coberto ? "MATERIAIS · COBERTOS" : `MATERIAIS · Ⱥ ${Math.round(p.preco / 2).toLocaleString("pt-BR")} (50%)`}</span>}
-        <button type="button" className="te-uso af-botao" disabled={locked || (p.iniciado && p.prog >= p.alvo)} onClick={() => {
+        <button type="button" className="botao botao--outline botao--m" disabled={locked || (p.iniciado && p.prog >= p.alvo)} onClick={() => {
           if (!p.iniciado) salvarProjetos(projetos.map((x, i) => i === k ? { ...x, iniciado: true } : x), `${p.nome}: fabricação iniciada`);
           else { setTrab({ p: k, ritmo: "regular", res: null, cons: null }); setPainel("trabalho"); } }}>{!p.iniciado ? "INICIAR" : p.prog >= p.alvo ? "PRONTO" : "TRABALHAR"}</button>
       </div>; })}
@@ -192,7 +199,7 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
             <span><svg width="38" height="42" viewBox="0 0 58 64" aria-hidden="true"><path d="M29 2 55 17v30L29 62 3 47V17Z" strokeWidth="2.4" /></svg><Svg d={m.d} tam={17} traco={2} /></span>
             <span><strong>{m.nome}</strong><small>{m.curta}</small></span>
           </button>; })}</div>
-        <button type="button" className="te-primario" disabled={locked || !inst.equip || !inst.mod} onClick={confirmarInstalar}>INSTALAR · 10 MIN</button>
+        <button type="button" className="botao te-primario" disabled={locked || !inst.equip || !inst.mod} onClick={confirmarInstalar}>INSTALAR · 10 MIN</button>
       </div>
     </Painel>}
     {painel === "desmontar" && <Painel baixo titulo="DESMONTAR ITEM" fechar={() => setPainel("oficina")}>
@@ -201,7 +208,7 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
         <span className="te-rotulo">DO SEU INVENTÁRIO</span>
         <div className="af-equips" data-col="3">{desmontaveis.map(({ i, m }) => { const ja = ehProjeto(m.slug);
           return <Cartao key={m.slug} cor={corCategoria(i.categoria) ?? "#35c7d8"} ativa={escolha === m.slug} titulo={i.itemNome} sub={i.categoria.toUpperCase()} curta={ja ? "JÁ É PROJETO" : ""} off={ja} icone={iconeEquip({ categoria: i.categoria, nome: i.itemNome, modelo: m }, 40)} clicar={() => setEscolha(m.slug)} />; })}</div>
-        <button type="button" className="te-primario" disabled={locked || !escolha} onClick={() => { const m = escolha ? modeloDe(escolha) : undefined; const p = m && novoProjeto(m, { coberto: true }); if (!p) return; salvarProjetos([...projetos, p], `${p.nome} desmontado`); setPainel("oficina"); }}>DESMONTAR · 8 H</button>
+        <button type="button" className="botao te-primario" disabled={locked || !escolha} onClick={() => { const m = escolha ? modeloDe(escolha) : undefined; const p = m && novoProjeto(m, { coberto: true }); if (!p) return; salvarProjetos([...projetos, p], `${p.nome} desmontado`); setPainel("oficina"); }}>DESMONTAR · 8 H</button>
       </div>
     </Painel>}
     {painel === "trabalho" && prj && <Painel baixo titulo={`PERÍODO DE TRABALHO · ${prj.nome.toUpperCase()}`} fechar={() => setPainel("oficina")}>
@@ -216,7 +223,7 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
           <div className="af-linha">{consOpcoes.map(o => <button key={o.id} type="button" className="af-opcao af-resultado" aria-pressed={t.cons === o.id} onClick={() => setTrab({ ...t, cons: o.id })}>{o.nome}</button>)}</div>
         </>}
         <p className="af-trab-texto">{trabTexto}</p>
-        <button type="button" className="te-primario" disabled={locked || !t.res || (consOpcoes.length > 0 && !t.cons)} onClick={registrarTrabalho}>REGISTRAR PERÍODO</button>
+        <button type="button" className="botao te-primario" data-rola={nSuc || t.cons === "perder" ? "" : undefined} disabled={locked || rolando || !t.res || (consOpcoes.length > 0 && !t.cons)} onClick={registrarTrabalho}>REGISTRAR PERÍODO</button>
       </div>
     </Painel>}
     {mercado && <JanelaMercado onFechar={() => { setMercado(false); setPainel("oficina"); }}>
@@ -236,5 +243,5 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
     </JanelaMercado>}
   </>;
 
-  return { chips, rodape: <button type="button" onClick={() => { setSelMod(null); setPainel("oficina"); }}>OFICINA</button>, painel: painelView };
+  return { chips, rodape: <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => { setSelMod(null); setPainel("oficina"); }}>OFICINA</button>, painel: painelView };
 }

@@ -24,7 +24,7 @@ import { normalizeConditionSlug } from "./actionConsole";
 import { detectCollapseOnResourceChange, resolveCollapseAdditionalDamage } from "./collapse";
 import { applyDamageThroughTemporaryPv } from "./temporaryPv";
 import { conditionFormulaForLevel, getConditionLevel } from "./conditionState";
-import type { ActiveCondition, Character, CollapseRulesPayload, ConditionEffectHistoryEntry, ConditionResistanceCheck } from "./types";
+import type { ActiveCondition, Character, ConditionEffectHistoryEntry, ConditionResistanceCheck } from "./types";
 
 // ---------------------------------------------------------------------
 // Conteúdo bruto de condição (subconjunto lido de content_documents.payload)
@@ -225,7 +225,6 @@ export function applyConditionEndRoundDamage(params: {
   damageType: string;
   nowIso: string;
   rng?: () => number;
-  collapseRules?: CollapseRulesPayload | null;
   round?: number;
   scene?: number;
 }): ApplyConditionDamageResult {
@@ -251,7 +250,6 @@ export function applyConditionEndRoundDamage(params: {
       character: finalCharacter,
       resource: "pv",
       damageAmount: damage.appliedToPv,
-      rules: params.collapseRules,
       round: params.round,
       scene: params.scene,
       nowIso: params.nowIso,
@@ -351,7 +349,6 @@ export function resolveEndRoundConditionsForCharacter(params: {
   nowIso: string;
   rng?: () => number;
   /** Regra canônica de Colapso (checkpoint v0.52) — repassada a `applyConditionEndRoundDamage` para "dano adicional da mesma dimensão". */
-  collapseRules?: CollapseRulesPayload | null;
 }): EndRoundConditionResult {
   const { conditions, round, scene, nowIso } = params;
   let character = params.character;
@@ -391,7 +388,6 @@ export function resolveEndRoundConditionsForCharacter(params: {
           damageType,
           nowIso,
           rng: params.rng,
-          collapseRules: params.collapseRules,
           round,
           scene,
         });
@@ -654,7 +650,6 @@ export function resolveConditionResistanceCheck(params: {
   nowIso: string;
   rng?: () => number;
   /** Regra canônica de Colapso (checkpoint v0.52) — repassada a `applyConditionEndRoundDamage` para "dano adicional da mesma dimensão". */
-  collapseRules?: CollapseRulesPayload | null;
 }): ResolveConditionCheckResult {
   const { check, outcome, conditions, nowIso } = params;
   let character = params.character;
@@ -679,7 +674,6 @@ export function resolveConditionResistanceCheck(params: {
           damageType,
           nowIso,
           rng: params.rng,
-          collapseRules: params.collapseRules,
           round: check.round,
           scene: check.scene,
         });

@@ -81,7 +81,7 @@ export function PedidosEntrada({ campaignId, visivel, onAceito }: {
                 onClick={() => void decidir(p, true)} testId="painel-personagens-pedido-aceitar">
                 Aceitar
               </BotaoTecnico>
-              <BotaoTecnico desabilitado={!!ocupado} onClick={() => void decidir(p, false)}
+              <BotaoTecnico acento="neutro" desabilitado={!!ocupado} onClick={() => void decidir(p, false)}
                 testId="painel-personagens-pedido-recusar">
                 Recusar
               </BotaoTecnico>

@@ -15,7 +15,14 @@ export interface EstiloToken {
   moldura: string;
   cor: string;
   brilho: boolean;
+  /** Onde ficam os olhos no retrato: direita e cima a partir do centro, em raios do token. Sem isto, o lugar de sempre. */
+  olhos?: [number, number];
 }
+
+/** Os olhos de quem nunca marcou, em raios acima do centro. */
+export const OLHOS_PADRAO: readonly [number, number] = [0, 0.16];
+/** Os olhos ficam dentro do retrato. */
+export const limitarOlhos = (x: number, y: number): [number, number] => { const d = Math.hypot(x, y), k = d > 0.8 ? 0.8 / d : 1; return [Math.round(x * k * 100) / 100, Math.round(y * k * 100) / 100]; };
 
 export const ESTILO_TOKEN_PADRAO: EstiloToken = { moldura: MOLDURAS_TOKEN[0].id, cor: "neutra", brilho: true };
 
@@ -28,7 +35,8 @@ export function estiloTokenDe(raw: unknown): EstiloToken | null {
   const moldura = typeof r.moldura === "string" && MOLDURAS_TOKEN.some((m) => m.id === r.moldura) ? r.moldura : null;
   if (!moldura) return null;
   const cor = typeof r.cor === "string" && (HEX.test(r.cor) || CORES_MOLDURA.some((c) => c.id === r.cor)) ? r.cor : ESTILO_TOKEN_PADRAO.cor;
-  return { moldura, cor, brilho: r.brilho !== false };
+  const o = r.olhos, olhos = Array.isArray(o) && o.length === 2 && o.every((v) => typeof v === "number" && Number.isFinite(v)) ? limitarOlhos(o[0], o[1]) : null;
+  return { moldura, cor, brilho: r.brilho !== false, ...(olhos ? { olhos } : {}) };
 }
 
 /** A cor de desenho (hex) de um estilo. */

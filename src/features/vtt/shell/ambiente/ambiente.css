@@ -1,0 +1,85 @@
+/* Ferramenta Ambiente. Copiado da prancheta "Ferramenta Ambiente". */
+.rv-ambiente { --cy: #00d4ff; position: absolute; z-index: 42; left: calc((100% - var(--rv-painel-aberto-ocupa, 0px)) / 2); bottom: 98px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; width: max-content; max-width: calc(100% - var(--rv-painel-aberto-ocupa, 0px) - 12px); }
+.rv-ambiente * { box-sizing: border-box; }
+.rv-ambiente button { margin: 0; border: 0; background: none; cursor: pointer; }
+.rv-ambiente button:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
+
+/* ── a faixa ───────────────────────────────────────────────────── */
+.rv-ambiente__faixa { max-width: 100%; padding: 5px; border: 1px solid #1a3a4b; background: rgba(6, 18, 28, .96); box-shadow: 0 12px 30px rgba(0, 0, 0, .42); white-space: nowrap; }
+/* Sem largura para uma linha só, o segundo grupo desce e os dois ocupam a faixa; o fio entre eles sai junto. */
+.rv-ambiente__linhas { display: flex; flex-wrap: wrap; gap: 4px 17px; clip-path: inset(0 0 0 -5px); }
+.rv-ambiente__linhas > div { position: relative; flex: 1 0 auto; display: flex; gap: 4px; }
+.rv-ambiente__linhas > div + div::before { content: ""; position: absolute; left: -9px; top: 6px; width: 1px; height: 24px; background: #294357; }
+.rv-ambiente__linhas > div > i { flex: none; width: 1px; height: 24px; margin: 6px 4px; background: #294357; }
+.rv-ambiente__clima { flex: 1 0 auto; display: inline-flex; gap: 1px; height: 36px; }
+.rv-ambiente__clima .rv-fp-switch { height: 36px; padding: 0 9px; background: #0c1f2b; transition: background 120ms; }
+.rv-ambiente__clima .rv-fp-switch:hover { background: #143044; }
+.rv-ambiente__clima .rv-fp-switch:hover .rv-fp-switch-tr { box-shadow: 0 0 0 1px rgba(0, 212, 255, .45); }
+.rv-ambiente .rv-ambiente__clima button { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; height: 36px; padding: 0 9px 0 11px; background: #0c1f2b; color: #8fa8c0; font: 700 11px var(--font-oxanium), sans-serif; letter-spacing: .05em; text-transform: uppercase; transition: background 120ms, color 120ms; }
+.rv-ambiente__clima button svg { color: #6f8aa3; transition: transform 160ms cubic-bezier(.2, .8, .2, 1), color 120ms; }
+.rv-ambiente .rv-ambiente__clima.is-on button { color: #eaf6ff; }
+.rv-ambiente .rv-ambiente__clima button:is(:hover, [aria-expanded="true"]) { background: #143044; color: #eaf6ff; }
+.rv-ambiente__clima button:is(:hover, [aria-expanded="true"]) svg { color: #eaf6ff; }
+.rv-ambiente__clima button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.rv-ambiente .rv-ambiente__pincel { --p: #a58af0; flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px 0 10px; border: 1px solid transparent; background: #0c1f2b; color: #8fa8c0; font: 700 11px var(--font-oxanium), sans-serif; letter-spacing: .05em; text-transform: uppercase; transition: background 120ms, color 120ms; }
+.rv-ambiente .rv-ambiente__pincel:hover { background: #143044; color: #eaf6ff; }
+.rv-ambiente .rv-ambiente__pincel[aria-pressed="true"] { border-color: var(--p); background: rgba(165, 138, 240, .17); box-shadow: inset 0 -2px 0 var(--p); color: #eee6ff; }
+.rv-ambiente .rv-ambiente__pincel.is-ciano { --p: #00d4ff; }
+.rv-ambiente .rv-ambiente__pincel.is-ciano[aria-pressed="true"] { background: rgba(0, 212, 255, .12); color: #eaf6ff; }
+
+/* ── controles de um clima ─────────────────────────────────────── */
+.rv-ambiente__barra { --it: #00d4ff; display: flex; flex-wrap: wrap; max-width: 100%; overflow: hidden; background: #0c1f2b; box-shadow: inset 0 0 0 1px #1a3a4b, 0 14px 32px rgba(0, 0, 0, .5); white-space: nowrap; }
+.rv-ambiente__barra.is-arcana { --it: #c48bff; }
+.rv-ambiente__barra.is-off { --it: #5f7a90; }
+.rv-ambiente__grupo { flex: 1 0 auto; display: flex; align-items: center; height: 56px; margin: -1px 0 0 -1px; padding: 0 16px; border-top: 1px solid #1a3a4b; border-left: 1px solid #1a3a4b; }
+.rv-ambiente__titulo { flex: none; color: #eaf6ff; font: 700 11px var(--font-oxanium), sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.rv-ambiente__rotulo { color: #b8d8e8; font: 600 11px var(--font-oxanium), sans-serif; letter-spacing: .05em; text-transform: uppercase; }
+.rv-ambiente__valor { display: flex; flex-direction: column; gap: 4px; color: #8fb0c2; font: 11.5px/1 var(--font-corpo), sans-serif; }
+.rv-ambiente__grupo b { color: #eaf6ff; font: 700 13px/1 var(--font-oxanium), sans-serif; }
+.rv-ambiente__barra.is-off :is(.rv-ambiente__valor b, .rv-ambiente__grupo b) { color: #a9c2d6; }
+.rv-ambiente__barra.is-off .rv-ambiente__valor { color: #7f9ab0; }
+.rv-ambiente__grupo--chave .rv-fp-switch { height: 32px; padding: 0; color: #b8d8e8; }
+.rv-ambiente__grupo--chave .rv-fp-switch:hover { color: #eaf6ff; }
+
+/* trilho com losangos */
+.rv-graus { position: relative; flex: 1 0 auto; width: 112px; max-width: 180px; height: 22px; margin: 0 18px 0 16px; }
+.rv-graus[data-graus="3"] { width: 92px; }
+.rv-ambiente__grupo:has(.rv-ambiente__valor > span) .rv-graus[data-graus="5"] { width: 140px; }
+.rv-graus input { position: absolute; left: -6px; top: 0; z-index: 2; width: calc(100% + 12px); height: 22px; margin: 0; padding: 0; appearance: none; background: none; border: 0; outline: none; cursor: pointer; }
+.rv-graus input::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border: 0; border-radius: 0; transform: rotate(45deg); background: #eaf6ff; box-shadow: 0 0 0 2px #0c1f2b, 0 0 0 3px var(--it); transition: box-shadow 140ms; }
+.rv-graus input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 0; transform: rotate(45deg); background: #eaf6ff; box-shadow: 0 0 0 2px #0c1f2b, 0 0 0 3px var(--it); }
+.rv-graus input:is(:hover, :focus-visible)::-webkit-slider-thumb { box-shadow: 0 0 0 2px #0c1f2b, 0 0 0 4px var(--it), 0 0 12px var(--it); }
+.rv-graus input:is(:hover, :focus-visible)::-moz-range-thumb { box-shadow: 0 0 0 2px #0c1f2b, 0 0 0 4px var(--it), 0 0 12px var(--it); }
+.rv-graus__trilho { position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: #1a3a4b; }
+.rv-graus__trilho i { position: absolute; left: 0; top: 0; height: 2px; background: var(--it); transition: width 180ms cubic-bezier(.2, .8, .2, 1); }
+.rv-graus__ponto { position: absolute; top: 8px; width: 6px; height: 6px; margin-left: -3px; transform: rotate(45deg); background: #0c1f2b; box-shadow: inset 0 0 0 1px #2b566c; }
+.rv-graus__ponto.is-on { background: var(--it); box-shadow: none; }
+/* Tela estreita com o painel aberto: os controles da tempestade ainda cabem numa linha. */
+@media (max-width: 1340px) {
+  .rv-ambiente__grupo { padding: 0 12px; }
+  .rv-graus { width: 74px; margin: 0 14px 0 16px; }
+  .rv-ambiente__grupo:has(.rv-ambiente__valor > span) .rv-graus[data-graus="5"] { width: 90px; }
+}
+
+/* ── fumaça e névoa: a faixa de Áreas dentro da ferramenta ─────── */
+.rv-ambiente.rv-ambiente > .rv-area-compacta.rv-area-compacta--efeito { position: relative; left: auto; bottom: auto; z-index: auto; max-width: 100%; transform: none; align-items: center; }
+.rv-ambiente .rv-area-compacta--efeito > * { align-self: center; }
+
+/* ── áreas cobertas ────────────────────────────────────────────── */
+.rv-ambiente__cobrir { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 7px 7px 7px 14px; background: #0c1f2b; box-shadow: inset 0 0 0 1px #1a3a4b, inset 2px 0 0 #00d4ff, 0 14px 32px rgba(0, 0, 0, .55); white-space: nowrap; }
+.rv-ambiente__qual { display: inline-flex; align-items: center; gap: 8px; color: #eaf6ff; font: 700 11px var(--font-oxanium), sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.rv-ambiente__cobrir > i { width: 1px; height: 20px; background: #1a3a4b; }
+.rv-ambiente__cobrir p { margin: 0 8px 0 0; color: #b8d8e8; font: 13px var(--font-corpo), sans-serif; }
+.rv-sala { fill: transparent; stroke: rgba(143, 176, 194, .35); stroke-width: 1px; vector-effect: non-scaling-stroke; cursor: pointer; outline: none; transition: stroke 140ms, fill 140ms; }
+.rv-sala.cb { fill: rgba(4, 20, 30, .42); stroke: rgba(0, 212, 255, .75); stroke-width: 1.5px; }
+.rv-sala:hover { fill: rgba(0, 212, 255, .10); stroke: #00d4ff; stroke-width: 1.5px; }
+.rv-sala:focus-visible { stroke: #eaf6ff; stroke-width: 2px; }
+.rv-sala__nome { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; height: 34px; margin: 0 auto; padding: 0 13px 0 11px; background: #0c1f2b; box-shadow: inset 0 0 0 1px #1a3a4b; color: #a9c2d6; font: 700 12px var(--font-oxanium), sans-serif; letter-spacing: .04em; white-space: nowrap; }
+.rv-sala__nome.cb { color: #eaf6ff; box-shadow: inset 0 0 0 1px #00d4ff; }
+
+.rv-ambiente > :not(.rv-ambiente__faixa) { animation: rv-ambiente-sobe 160ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes rv-ambiente-sobe { from { opacity: 0; translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .rv-ambiente > :not(.rv-ambiente__faixa) { animation: none; }
+  .rv-ambiente *, .rv-sala { transition: none; }
+}

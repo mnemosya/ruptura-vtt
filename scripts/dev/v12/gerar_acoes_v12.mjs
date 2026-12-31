@@ -167,7 +167,7 @@ const COMBATE = [
   { slug: "atacar", titulo: "Atacar", grupo: "ofensiva", custo: pa(2), funcao: "Ferir um inimigo ou danificar um objeto.", teste: { contra: "Esquivar, Aparar ou Bloquear do alvo" },
     opcoes: [
       { slug: "corpo_a_corpo", titulo: "Ataque corpo a corpo", nome: "Corpo a corpo", custo: pa(2), funcao: "Alvo a até 1 m, desarmado ou com arma branca.", teste: { pericias: ["luta"] } },
-      { slug: "distancia", titulo: "Ataque à distância", nome: "À distância", custo: pa(2), funcao: "Arremesso e disparo usam Precisão; armas de fogo, Balística.", teste: { pericias: ["precisao", "balistica"] } },
+      { slug: "distancia", titulo: "Ataque à distância", nome: "À distância", custo: pa(2), funcao: "Todo ataque à distância usa Pontaria.", teste: { pericias: ["pontaria"] } },
       { slug: "secundario", titulo: "Ataque secundário", nome: "Secundário", custo: pa(1), funcao: "Uma vez por rodada, depois de Atacar com arma leve.",
         requisitos: [{ tipo: "arma_secundaria_leve", aviso: "Você não empunha uma segunda arma leve" }] },
     ] },
