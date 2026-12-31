@@ -8,7 +8,9 @@ node_modules/
 dist/
 build/
 *.tsbuildinfo
-.claude/
+# Configuração local do Claude fica fora; as skills do projeto entram.
+.claude/*
+!.claude/skills/
 
 # Sessão local do Playwright para browser checks autenticados (nunca commitar —
 # contém cookies de sessão). Ver scripts/maintenance/save-admin-session.ts.
