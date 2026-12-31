@@ -1,0 +1,56 @@
+/*
+ * AVISO ÚNICO — o recado da mesa: pausa, recusa, falha, mudança de cena.
+ *
+ * É o irmão maior da dica (`dica.css`): o mesmo corpo `#0c1c26`, cantos
+ * retos, fio de 1px e espinha de cor à esquerda. A dica nomeia uma
+ * coisa; o aviso diz o que aconteceu, em frase.
+ *
+ * A cor diz o tipo: ciano informa, âmbar pede atenção, vermelho recusa
+ * ou falha, verde confirma. Outra cor: `--aviso-cor` no próprio aviso.
+ *
+ * Esta folha só diz COMO o aviso se parece. Onde ele fica (topo do
+ * mapa, sobre a barra, dentro de um painel) é de quem o usa.
+ */
+.aviso {
+  --aviso-cor: #00d4ff;
+  box-sizing: border-box; display: flex; align-items: center; gap: 12px;
+  min-height: 44px; max-width: min(72vw, 620px); padding: 10px 14px 10px 17px;
+  border: 0; border-radius: 0; background: #0c1c26;
+  box-shadow: inset 0 0 0 1px #1c3645, inset 3px 0 0 var(--aviso-cor), 0 14px 30px rgba(0, 0, 0, .55);
+  color: #eaf6ff; font: 500 13px/1.4 var(--font-corpo), sans-serif; letter-spacing: 0; text-align: left;
+}
+.aviso[data-tom="atencao"] { --aviso-cor: #ff8a1f; }
+.aviso[data-tom="erro"] { --aviso-cor: #ff5f74; }
+.aviso[data-tom="ok"] { --aviso-cor: #4fe0a6; }
+.aviso *, .aviso *::before, .aviso *::after { box-sizing: border-box; }
+
+.aviso-icone { flex: none; display: grid; place-items: center; color: var(--aviso-cor); }
+.aviso-icone svg { display: block; width: 16px; height: 16px; }
+.aviso-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.aviso-rotulo { font: 700 10px/1.2 var(--font-mono), monospace; letter-spacing: 1.6px; text-transform: uppercase; color: var(--aviso-cor); }
+.aviso-frase { color: #eaf6ff; }
+.aviso-rotulo + .aviso-frase { color: #b8d8e8; }
+
+.aviso-acoes { flex: none; display: flex; align-items: center; gap: 6px; margin-left: 4px; }
+.aviso .botao.aviso-acao { --botao-cor: var(--aviso-cor); text-decoration: none; }
+.aviso-fechar {
+  all: unset; box-sizing: border-box; display: grid; place-items: center; width: 28px; height: 28px;
+  color: #7f95b3; cursor: pointer; transition: color 120ms, background 120ms;
+}
+.aviso-fechar:hover { background: #12303f; color: #eaf6ff; }
+.aviso-fechar:focus-visible { outline: 2px solid #00d4ff; outline-offset: 1px; }
+.aviso-fechar svg { display: block; width: 14px; height: 14px; }
+
+/* Dentro de um painel: ocupa a largura, sem sombra de quem flutua. */
+.aviso[data-encaixado] { max-width: none; width: 100%; box-shadow: inset 0 0 0 1px #1c3645, inset 3px 0 0 var(--aviso-cor); }
+
+/* A PILHA: todo aviso da mesa aparece aqui, no topo e por cima de tudo
+   (janelas e modais inclusive). Nada fica embaixo de um aviso. */
+.avisos-topo {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 100000;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: max-content; max-width: calc(100vw - 32px); pointer-events: none;
+}
+.avisos-topo > .aviso { pointer-events: auto; animation: aviso-entra 160ms cubic-bezier(.23, 1, .32, 1); }
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .avisos-topo > .aviso { animation: none; } }

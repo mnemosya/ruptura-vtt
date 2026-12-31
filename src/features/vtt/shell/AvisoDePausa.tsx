@@ -1,18 +1,17 @@
 "use client";
 
 import { Pause } from "lucide-react";
+import { Aviso } from "@/components/ui/Aviso";
 
 /**
- * "Pausar a mesa sem o narrador": o aviso que fica sobre o mapa do
- * jogador enquanto a pausa vale. Mesmo lugar e mesma peça do aviso de
- * sincronização, porque também é um estado que continua; sai sozinho
- * quando o narrador volta.
+ * "Pausar a mesa sem o narrador": o aviso que o jogador vê enquanto a
+ * pausa vale. É um estado que continua, então leva título e não tem X;
+ * sai sozinho quando o narrador volta.
  */
 export function AvisoDePausa() {
   return (
-    <div className="rv-flutuante rv-aviso-sync" role="status" data-testid="vtt-aviso-pausa">
-      <Pause size={14} aria-hidden="true" />
-      <span className="rv-aviso-sync-txt">Mesa pausada. O narrador está fora.</span>
-    </div>
+    <Aviso tom="atencao" rotulo="Mesa pausada" icone={<Pause aria-hidden="true" />} testId="vtt-aviso-pausa">
+      O narrador saiu. A mesa volta quando ele entrar.
+    </Aviso>
   );
 }

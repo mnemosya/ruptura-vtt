@@ -635,9 +635,7 @@
 .rv-mesa[data-barra-do-turno] > .rv-ferramentas .rv-ferr-btn.rv-ferr-btn[aria-pressed="true"] { background: #00d4ff; color: #06121c; }
 .rv-mesa[data-barra-do-turno="fechada"] > .rv-ferramentas { visibility: hidden; pointer-events: none; }
 .rv-mesa[data-barra-do-turno] > .rv-ferramentas .rv-menu-cena, .rv-mesa[data-barra-do-turno] > .rv-ferramentas .rv-menu-cena + .rv-ferr-sep { display: none; }
-.rv-mesa[data-barra-do-turno] :is(.rv-erro-acao, .rv-aviso-palco, .rv-mk-faixa) { translate: 0 -12px; }
-/* Com a troca aberta, embaixo é dela: os avisos vão para o topo. */
-.rv-mesa:has(:is(.cbt .fa, .cbt .abas)) :is(.rv-erro-acao, .rv-aviso-palco) { bottom: auto; top: 84px; translate: none; }
+.rv-mesa[data-barra-do-turno] .rv-mk-faixa { translate: 0 -12px; }
 
 /* ── A troca de ataque e defesa ───────────────────────────────── */
 .cbt .hx { background: none; position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; color: #35c7d8 }

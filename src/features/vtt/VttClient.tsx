@@ -65,6 +65,8 @@ import {
 import { useAjustesDaMesa, useRecarregarSeONarradorMudar } from "@/features/campanhas/sessao/useAjustesDaMesa";
 import { useMesaPausada } from "@/features/campanhas/sessao/useMesaPausada";
 import { AvisoDePausa } from "./shell/AvisoDePausa";
+import { Aviso } from "@/components/ui/Aviso";
+import { AvisosNoTopo } from "@/components/ui/AvisosNoTopo";
 import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada, expandirRota, montarRota, terrenoComCriaturas } from "./dominio/movimento";
 import { rotaDaPosicaoAtual } from "./dominio/pathfindingHex";
 import { criarFilaDoToken } from "./dominio/filaDoToken";
@@ -730,6 +732,10 @@ export function VttClient({
   const ferramentasDisponiveis = useMemo(() => ferramentasParaPapel(ehNarrador).filter((id) =>
     ehNarrador || (mesaPausada ? id === "interagir" || id === "dados" : (id !== "medir" || jogadorMede) && (id !== "marcar" || jogadorMarca))),
   [ehNarrador, mesaPausada, jogadorMede, jogadorMarca]);
+  /** Na pausa, a barra não encolhe: o que a pausa trava fica no lugar, apagado. */
+  const ferramentasNaBarra = useMemo(() => (ehNarrador || !mesaPausada ? ferramentasDisponiveis
+    : ferramentasParaPapel(false).filter((id) => (id !== "medir" || ajustesDaMesa.medir) && (id !== "marcar" || ajustesDaMesa.marcar))),
+  [ehNarrador, mesaPausada, ferramentasDisponiveis, ajustesDaMesa.medir, ajustesDaMesa.marcar]);
   // A ferramenta em uso deixou de existir para o jogador: volta para a mão.
   useEffect(() => { if (!ferramentasDisponiveis.includes(ferramenta)) setFerramenta("interagir"); }, [ferramentasDisponiveis, ferramenta]);
 
@@ -8156,7 +8162,7 @@ export function VttClient({
     return <div className="rv-mesa rv-mesa--carregando"><span className="rv-mesa-erro">{erroCena}</span></div>;
   }
 
-  const ferramentasDeTodos = ferramentasDisponiveis.filter((id) =>
+  const ferramentasDeTodos = ferramentasNaBarra.filter((id) =>
     !["texto", "terreno", "objetos", "imagens", "marcadores", "rodadas", "ambiente", "luz", "pontos"].includes(id));
   const ferramentasDoNarrador = (["marcadores"] as FerramentaId[])
     .filter((id) => ferramentasDisponiveis.includes(id));
@@ -8220,9 +8226,13 @@ export function VttClient({
     const Icone = ICONE_FERRAMENTA[id];
     const anotarAtivo = id === "desenhar" && (ferramenta === "desenhar" || ferramenta === "texto");
     const rotulo = id === "desenhar" ? "Anotar" : ROTULO_FERRAMENTA[id];
+    const travada = !ferramentasDisponiveis.includes(id);
     return (
       <button key={id}
         type="button" className="rv-ferr-btn" data-janela-id={id} aria-pressed={anotarAtivo || ferramenta === id}
+        // Travada pela pausa: fica no lugar e não responde. `aria-disabled`
+        // e não `disabled`, para a dica continuar abrindo.
+        aria-disabled={travada || undefined} data-travada={travada || undefined}
         // Rodadas em andamento deixam o ícone ACESO mesmo com
         // outra ferramenta ativa: é estado da mesa, não da
         // ferramenta — e é o que responde "tem combate rolando?"
@@ -8233,7 +8243,7 @@ export function VttClient({
           : `${rotulo} (${ATALHO_FERRAMENTA[id]})`}
         // Clicar de novo na ferramenta ativa FECHA ela: volta a Interagir,
         // que é o "nenhuma ferramenta" do trilho.
-        onClick={() => trocarFerramenta((anotarAtivo || ferramenta === id) && id !== "interagir" ? "interagir" : id)}>
+        onClick={() => { if (!travada) trocarFerramenta((anotarAtivo || ferramenta === id) && id !== "interagir" ? "interagir" : id); }}>
         {id === "ambiente"
           ? <svg width={17} height={17} viewBox="0 0 100 100" fill="currentColor" fillRule="evenodd" aria-hidden="true">
               <path d="m60 5.625v7.1641c0 1.3789 1.1211 2.5 2.5 2.5s2.5-1.1211 2.5-2.5v-7.1641c0-1.3789-1.1211-2.5-2.5-2.5s-2.5 1.1211-2.5 2.5z" />
@@ -9059,31 +9069,18 @@ export function VttClient({
           />
         ))}
 
-        {erroAcao && (
-          <div className="rv-flutuante rv-erro-acao" role="alert" onClick={() => setErroAcao(null)}>
-            {erroAcao}
-          </div>
-        )}
-
-        {/* A mesa mudou de cena sob os pés de quem está jogando. Não é
-            erro — é a narração acontecendo —, então tem a forma do
-            aviso e não a do alerta, e `role="status"` pra ser anunciado
-            sem interromper o que o leitor de tela estava dizendo. */}
-        {avisoPalco && (
-          <div
-            className="rv-flutuante rv-aviso-palco" role="status" aria-live="polite"
-            data-testid="aviso-palco" onClick={() => setAvisoPalco(null)}
-          >
-            {avisoPalco}
-          </div>
-        )}
-
-        {/* NO TOPO, centralizado: o rodapé já é do chip da cena e do
-            aviso comum, e o topo é pra onde o olho vai quando algo
-            está errado. Fora do trilho (esquerda) e do painel
-            (direita). */}
-        <AvisoSincronizacao />
-        {mesaPausada && <AvisoDePausa />}
+        {/* TODO AVISO DA MESA sai aqui: no topo e por cima de tudo. A
+            ordem é a da urgência: o que impede de jogar vem primeiro.
+            As classes `rv-erro-acao` e o testid `aviso-palco` ficam
+            porque os testes procuram por eles. */}
+        <AvisosNoTopo>
+          <AvisoSincronizacao />
+          {mesaPausada && <AvisoDePausa />}
+          {erroAcao && <Aviso tom="erro" className="rv-erro-acao" onFechar={() => setErroAcao(null)}>{erroAcao}</Aviso>}
+          {/* A mesa mudou de cena sob os pés de quem está jogando: não
+              é erro, é a narração acontecendo. */}
+          {avisoPalco && <Aviso testId="aviso-palco" onFechar={() => setAvisoPalco(null)}>{avisoPalco}</Aviso>}
+        </AvisosNoTopo>
 
         {/* Marcadores da campanha: a faixa desce para a base quando o
             HUD de rodadas ocupa o topo. */}

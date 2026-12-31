@@ -1,0 +1,54 @@
+/* Proposta dos avisos da mesa (/dev/design). Só a maquete: o aviso em si vem de `@/styles/aviso.css`. */
+.dsg { height: 100vh; box-sizing: border-box; padding: 0 48px 96px; background: #050d13; color: #eaf6ff; font-family: var(--font-corpo), sans-serif; overflow: auto; }
+.dsg *, .dsg *::before, .dsg *::after { box-sizing: border-box; }
+.dsg > header { margin: 0 -48px; padding: 28px 48px 20px; border-bottom: 1px solid #12303f; }
+.dsg h1 { margin: 0 0 8px; font: 700 22px var(--font-oxanium), sans-serif; letter-spacing: .04em; }
+.dsg > header p, .dsg-cena > p { margin: 0; max-width: 84ch; font-size: 13px; line-height: 1.5; color: #8fa9bb; }
+.dsg-cena { padding-top: 36px; max-width: 1040px; }
+.dsg-cena h2 { margin: 0 0 6px; font: 700 15px var(--font-oxanium), sans-serif; letter-spacing: .04em; }
+.dsg-cena > p { margin-bottom: 16px; }
+
+.dsg-galeria { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 28px; padding: 28px; background: radial-gradient(120% 140% at 70% 60%, #133445, #0a1c29 60%, #050d13); }
+.dsg-galeria > div { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.dsg-legenda { font: 700 10px var(--font-mono), monospace; letter-spacing: .14em; text-transform: uppercase; color: #7f95b3; }
+
+/* O palco: mapa, barra e, às vezes, o painel da direita. */
+.dsg-palco { display: grid; grid-template-columns: minmax(0, 1fr); height: 520px; background: #050d13; border: 1px solid #12303f; overflow: hidden; }
+.dsg-palco[data-painel] { grid-template-columns: minmax(0, 1fr) 340px; }
+.dsg-mapa { position: relative; overflow: hidden; background: #071019; }
+.dsg-modo { position: absolute; left: 18px; top: 16px; font: 700 10px var(--font-mono), monospace; letter-spacing: .2em; text-transform: uppercase; color: #00d4ff; }
+.dsg-hex { position: absolute; inset: 56px 12% 78px; background:
+  radial-gradient(90% 90% at 50% 45%, #123347, #0c2433 70%, #0a1d2a),
+  repeating-linear-gradient(60deg, rgba(0, 212, 255, .05) 0 1px, transparent 1px 34px); background-blend-mode: normal;
+  box-shadow: inset 0 0 0 1px #12303f; }
+.dsg-hex::after { content: ""; position: absolute; inset: 0; background:
+  repeating-linear-gradient(60deg, rgba(0, 212, 255, .06) 0 1px, transparent 1px 34px),
+  repeating-linear-gradient(-60deg, rgba(0, 212, 255, .06) 0 1px, transparent 1px 34px),
+  repeating-linear-gradient(0deg, rgba(0, 212, 255, .05) 0 1px, transparent 1px 30px); }
+.dsg-token { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #0f2c3a; box-shadow: 0 0 0 2px #00d4ff, 0 6px 14px rgba(0, 0, 0, .5); font: 700 13px var(--font-oxanium), sans-serif; color: #eaf6ff; }
+.dsg-token--pn { box-shadow: 0 0 0 2px #ff5f74, 0 6px 14px rgba(0, 0, 0, .5); background: #33161d; }
+.dsg-barra { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; }
+/* Ferramenta que a pausa trava: fica no lugar, só o desenho se apaga. */
+.dsg-barra .fb.dsg-fora { cursor: not-allowed; }
+.dsg-barra .fb.dsg-fora > * { opacity: .28; }
+
+.dsg-topo { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); z-index: 2; }
+.dsg-sobre-a-barra { position: absolute; left: 50%; bottom: 82px; transform: translateX(-50%); z-index: 2; white-space: nowrap; }
+.dsg-topo .aviso { white-space: nowrap; }
+
+/* Opção B: o mapa recua e a pausa vai para o centro. */
+.dsg-veu { position: absolute; inset: 0 0 76px; background: rgba(5, 13, 19, .72); backdrop-filter: saturate(.4); }
+.dsg-centro { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 40px 28px; text-align: center;
+  background: #0c1c26; box-shadow: inset 0 0 0 1px #1c3645, inset 0 3px 0 #ff8a1f, 0 22px 50px rgba(0, 0, 0, .6); }
+.dsg-pausa-icone { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 4px; background: rgba(255, 138, 31, .12); box-shadow: inset 0 0 0 1px rgba(255, 138, 31, .45); color: #ff8a1f; }
+.dsg-centro b { font: 700 20px var(--font-oxanium), sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #eaf6ff; }
+.dsg-centro > span:last-child { font-size: 13px; color: #b8d8e8; }
+
+/* O painel da direita, na aba Personagens. */
+.dsg-painel { display: flex; flex-direction: column; gap: 16px; padding: 14px 18px 20px; background: #07151e; box-shadow: inset 1px 0 0 #12303f; }
+.dsg-painel-busca { margin: 0 -18px; padding: 0 18px 14px; border-bottom: 1px solid #12303f; font-size: 13px; color: #5f7a8c; }
+.dsg-vazio { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 22px; text-align: center; }
+.dsg-vazio-icone { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 6px; box-shadow: inset 0 0 0 1px #00d4ff; background: rgba(0, 212, 255, .08); color: #00d4ff; }
+.dsg-vazio b { font: 700 15px var(--font-oxanium), sans-serif; }
+.dsg-vazio > span:not(.dsg-vazio-icone):not(.botao) { max-width: 26ch; font-size: 13px; line-height: 1.45; color: #8fa9bb; }
+.dsg-vazio .botao { margin-top: 10px; }

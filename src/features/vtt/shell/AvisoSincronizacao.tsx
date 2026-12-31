@@ -34,7 +34,8 @@
  * leva milissegundos, e piscar "reconectando" a cada hora seria ruído.
  */
 
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import { Aviso } from "@/components/ui/Aviso";
 import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
 
 export function AvisoSincronizacao() {
@@ -44,33 +45,15 @@ export function AvisoSincronizacao() {
 
   const precisaLogin = realtimeAuthEstado === "precisa_login";
 
-  return (
-    <div
-      className="rv-flutuante rv-aviso-sync"
-      role="alert"
-      data-estado={realtimeAuthEstado}
-      data-testid="vtt-aviso-sync"
-    >
-      <AlertTriangle size={14} aria-hidden="true" />
-      <span className="rv-aviso-sync-txt">
-        {precisaLogin
-          ? "Sessão expirada — entre novamente para voltar a receber eventos."
-          : "Sincronização interrompida: a mesa parou de receber eventos."}
-      </span>
-      {precisaLogin ? (
-        <a className="botao botao--tonal botao--p rv-aviso-sync-acao" href="/login" data-testid="vtt-aviso-sync-login">
-          Entrar
-        </a>
-      ) : (
-        <button
-          type="button"
-          className="botao botao--tonal botao--p rv-aviso-sync-acao"
-          onClick={() => renovarRealtimeAuth()}
-          data-testid="vtt-aviso-sync-retry"
-        >
-          <RefreshCw size={12} aria-hidden="true" /> Tentar novamente
-        </button>
-      )}
-    </div>
+  return precisaLogin ? (
+    <Aviso tom="erro" rotulo="Sessão expirada" estado={realtimeAuthEstado} testId="vtt-aviso-sync"
+      acao={{ rotulo: "Entrar", href: "/login", testId: "vtt-aviso-sync-login" }}>
+      Entre de novo para voltar a receber eventos.
+    </Aviso>
+  ) : (
+    <Aviso tom="atencao" estado={realtimeAuthEstado} testId="vtt-aviso-sync"
+      acao={{ rotulo: <><RefreshCw aria-hidden="true" /> Tentar novamente</>, onClick: () => renovarRealtimeAuth(), testId: "vtt-aviso-sync-retry" }}>
+      A mesa parou de receber eventos.
+    </Aviso>
   );
 }

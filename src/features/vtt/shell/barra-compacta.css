@@ -148,7 +148,7 @@
 .rv-ferr-chevron[aria-expanded="true"] svg { rotate: 90deg; }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-chevron[data-em-uso] { color: #00d4ff; background: rgba(0,212,255,.16); }
 /* O que fica logo acima da barra sobe uma fileira junto com ela. */
-.rv-mesa:has(.rv-ferr-linha--narrador:not([data-recolhida])) :is(.rv-ambiente,.rv-palco > .rv-area-compacta,.rv-barra-contextual:not([data-ancorada]),.rv-erro-acao,.rv-aviso-palco,.rv-mk-faixa) { translate: 0 -56px; }
+.rv-mesa:has(.rv-ferr-linha--narrador:not([data-recolhida])) :is(.rv-ambiente,.rv-palco > .rv-area-compacta,.rv-barra-contextual:not([data-ancorada]),.rv-mk-faixa) { translate: 0 -56px; }
 .rv-ambiente,.rv-area-compacta,.rv-barra-contextual { transition: translate 180ms cubic-bezier(.16,1,.3,1); }
 .rv-mesa:has(.rv-ferr-linha--narrador[data-recolhida]) .rv-mt-seta { display: none; }
 @media (prefers-reduced-motion: reduce) { .rv-ferr-linha--narrador { animation: none; } .rv-ferr-chevron svg,.rv-ambiente,.rv-area-compacta,.rv-barra-contextual { transition: none; } }

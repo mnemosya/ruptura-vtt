@@ -735,7 +735,6 @@
 @keyframes rv-spin { to { transform: rotate(360deg); } }
 
 /* `z-index: 90` explícito — alerta VERDADEIRAMENTE global, precisa ficar acima até da janela flutuante de token (45) e no mesmo patamar do backdrop de confirmação destrutiva (`.rv-modal-fundo`, 80). */
-.rv-erro-acao { bottom: 92px; left: var(--rv-ferr-centro, 50%); transform: translateX(-50%); top: auto; padding: 9px 16px; border-radius: var(--rv-r-pill); background: var(--rv-dg-soft); border: 1px solid color-mix(in srgb, var(--dg) 30%, transparent); color: #ffd7dc; font-size: 12px; cursor: pointer; max-width: 70vw; text-align: center; z-index: 90; }
 
 .rv-ferr-btn:disabled { opacity: .35; cursor: not-allowed; }
 
@@ -4076,16 +4075,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   border-radius: var(--rv-r); background: var(--rv-dg-soft); color: var(--rv-dg);
 }
 
-/* "O narrador mudou a cena" — irmão de `.rv-erro-acao` na posição e na
-   forma, e diferente na cor: isto não é falha, é a mesa andando. */
-.rv-aviso-palco {
-  bottom: 92px; left: 50%; transform: translateX(-50%); top: auto;
-  padding: 9px 16px; border-radius: var(--rv-r-pill);
-  background: color-mix(in srgb, var(--cy) 14%, var(--rv-ground));
-  border: 1px solid color-mix(in srgb, var(--cy) 40%, transparent);
-  color: var(--txt); font-size: 12px; cursor: pointer;
-  max-width: 70vw; text-align: center; z-index: 90;
-}
 
 /* ── JANELAS QUE ERAM PÁGINA ─────────────────────────────────────────
    Livro, Mercado, Configurações e Conteúdo da campanha. Elas moram
@@ -4193,25 +4182,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-session-note { margin: 8px 0 12px; font-size: 12px; line-height: 1.6; color: var(--txt-dim); }
 .rv-session-actions { display: flex; gap: 8px; }
 
-/* O AVISO DE SINCRONIZAÇÃO. Topo do palco, porque o rodapé já é do chip
-   da cena e do aviso comum — e porque é pra cima que se olha quando
-   algo está errado. Cor por estado: âmbar se um clique resolve,
-   vermelho se é preciso entrar de novo. */
-.rv-aviso-sync {
-  top: 16px; left: 50%; transform: translateX(-50%); bottom: auto;
-  display: flex; align-items: center; gap: 9px;
-  padding: 9px 12px 9px 14px; border-radius: var(--rv-r-pill);
-  max-width: min(70vw, 560px); z-index: 90;
-  font-size: 12px; color: var(--txt);
-  background: color-mix(in srgb, var(--rv-aviso-cor) 14%, var(--rv-ground));
-  border: 1px solid color-mix(in srgb, var(--rv-aviso-cor) 45%, transparent);
-}
-.rv-aviso-sync { --rv-aviso-cor: var(--am); }
-/* Sessão expirada não se resolve com insistência — muda de cor porque
-   muda de ação. */
-.rv-aviso-sync[data-estado="precisa_login"] { --rv-aviso-cor: var(--dg); }
-.rv-aviso-sync > svg { flex: none; color: var(--rv-aviso-cor); }
-.rv-aviso-sync-txt { min-width: 0; }
 
 /* ── Menu do ladrilho ────────────────────────────────────────────── */
 .rv-cena-menu-casca { position: relative; display: inline-flex; }
@@ -5765,7 +5735,11 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 :is(.jf-acao, .rv-tok-acao) > .botao--solid, .rv-anot-prim,
 :is(.rv-fp-confirmar-acoes, .rv-fp-dano, .rv-session-actions, .rv-pasta-confirma-acoes) > .botao { flex: 1 1 auto; }
 .botao.botao[data-tipo="reagrupar"] { --botao-cor: var(--rv-ok); }
-.botao.rv-aviso-sync-acao { --botao-cor: var(--rv-aviso-cor); flex: none; text-decoration: none; }
 .botao.rv-area-manter { --botao-cor: var(--jf-acento); }
 .botao.rv-area-compacta__concluir { --botao-cor: var(--rv-area-acento, #a58af0); }
 .botao.rv-mk-criar { --botao-cor: var(--mk-cor); margin-top: 4px; }
+
+/* Ferramenta que a pausa trava: fica no lugar e só o desenho se apaga
+   (a dica continua opaca). */
+.rv-ferr-btn[data-travada] { cursor: not-allowed; }
+.rv-ferr-btn[data-travada] > :not(.rv-dica) { opacity: .28; }
