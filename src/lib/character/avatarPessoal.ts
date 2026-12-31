@@ -107,12 +107,16 @@ export async function lerCaminhoAvatarPessoal(characterId: string): Promise<stri
   return (await lerLinha(characterId))?.avatar_path ?? null;
 }
 
-/** Bytes do avatar pessoal, para quem consegue ler o personagem. */
-export async function baixarAvatarPessoal(characterId: string): Promise<Blob | null> {
+/** Bytes do avatar pessoal, para quem consegue ler o personagem. `inteira`: a imagem sem o recorte, se foi guardada. */
+export async function baixarAvatarPessoal(characterId: string, inteira = false): Promise<Blob | null> {
   const linha = await lerLinha(characterId).catch(() => null);
   const caminho = linha?.avatar_path;
   // O caminho só vale na pasta do dono e do próprio personagem.
   if (!linha || !caminho || !linha.owner_id || !caminho.startsWith(`${linha.owner_id}/${characterId}/`)) return null;
+  if (inteira) {
+    const tudo = await baixarInteira(BUCKET_AVATAR_PESSOAL, caminho);
+    if (tudo) return tudo;
+  }
   const { data, error } = await admin().storage.from(BUCKET_AVATAR_PESSOAL).download(caminho);
   return error || !data ? null : data;
 }

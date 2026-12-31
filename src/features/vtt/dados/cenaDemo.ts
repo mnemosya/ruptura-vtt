@@ -19,7 +19,7 @@ import type { Hex } from "@/lib/vtt/hex";
 export type CondicaoSlug =
   | "atordoado" | "caido" | "cego" | "surdo" | "lento" | "sangrando" | "queimando"
   | "envenenado" | "saturado" | "insaturado" | "imobilizado" | "agarrado"
-  | "ofuscado" | "contundido" | "sufocando" | "inconsciente";
+  | "ofuscado" | "contundido" | "sufocando" | "inconsciente" | "morrendo" | "delirando";
 
 export const CONDICOES: Record<CondicaoSlug, { rotulo: string; glifo: string }> = {
   atordoado: { rotulo: "Atordoado", glifo: "✷" },
@@ -38,7 +38,12 @@ export const CONDICOES: Record<CondicaoSlug, { rotulo: string; glifo: string }> 
   contundido: { rotulo: "Contundido", glifo: "▣" },
   sufocando: { rotulo: "Sufocando", glifo: "◒" },
   inconsciente: { rotulo: "Inconsciente", glifo: "✕" },
+  morrendo: { rotulo: "Morrendo", glifo: "✚" },
+  delirando: { rotulo: "Delirando", glifo: "✺" },
 };
+
+/** As que se marcam à mão: Morrendo e Delirando vêm do marcador de Colapso. */
+export const CONDICOES_A_MAO = (Object.keys(CONDICOES) as CondicaoSlug[]).filter((s) => s !== "morrendo" && s !== "delirando");
 
 export type CategoriaCobertura = "fragil" | "media" | "resistente";
 export type GrauCobertura = "parcial" | "maior" | "total";

@@ -9,6 +9,7 @@
  * fileiras de 3.
  */
 
+import { condicaoDoColapso } from "@/lib/character/collapse";
 import { X } from "lucide-react";
 import { Plus } from "@/components/icons/icons";
 import type { ConsoleApi, ConsolePin } from "../types";
@@ -90,6 +91,8 @@ export interface SharedCondition {
   nivelMaximo?: number;
   /** Slug da Biblioteca (família/ícone do chip). */
   conditionId?: string | null;
+  origem?: string | null;
+  ativa?: boolean;
 }
 
 /** Mesma lista/chips/teclado usada pela ficha e pelo HUD. */
@@ -138,7 +141,7 @@ export function ConditionsControls({
               {onDetails && !readOnly ? (
                 <button type="button" className="rc-ncond-abrir" onClick={() => onDetails(c.id)} title={c.descricao ?? c.nome}>{rotulo}</button>
               ) : <span className="rc-ncond-abrir" title={c.descricao ?? c.nome}>{rotulo}</span>}
-              {editable && (
+              {editable && !condicaoDoColapso(c) && (
                 <button
                   type="button"
                   className="rc-ncond-x"

@@ -78,26 +78,13 @@
 .pf-tag { font: 500 10px var(--hx-mono); letter-spacing: .2em; text-transform: uppercase; }
 
 .pf-j-corpo { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 16px 6px 14px 16px; overflow-y: auto; scrollbar-gutter: stable; }
-.pf-j-rodape { flex: none; padding: 10px 16px; border-top: 1px solid color-mix(in srgb, var(--pf-tom) var(--pf-fio), transparent); }
+.pf-j-rodape { --botao-cor: var(--pf-tom); flex: none; padding: 10px 16px; border-top: 1px solid color-mix(in srgb, var(--pf-tom) var(--pf-fio), transparent); }
+.pf-j-rodape .botao { width: 100%; }
 .pf-j-rodape--par { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-/* botão principal da janela (o "Rolar" do VTT, em largura cheia) */
-.pf-rolar { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 46px; font: 700 13px var(--hx-display); letter-spacing: .3em; text-transform: uppercase; color: var(--pf-tom); background: color-mix(in srgb, var(--pf-tom) 16%, transparent); transition: background .15s, color .15s, transform 120ms var(--pf-ease); }
-.pf-rolar:hover:not(:disabled) { background: var(--pf-tom); color: var(--hx-abismo); }
-.pf-rolar:active:not(:disabled) { transform: scale(.985); }
-.pf-rolar:disabled { opacity: .4; cursor: not-allowed; }
-.pf-rolar small { font: 600 11px var(--hx-mono); letter-spacing: .08em; opacity: .75; }
-.pf-rolar--sec { color: var(--pf-neutro); background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-dim) 35%, transparent); }
-.pf-rolar--sec:hover:not(:disabled) { color: var(--pf-forte); background: color-mix(in srgb, var(--hx-dim) 12%, transparent); }
-.pf-rolar--tom { color: var(--k); background: color-mix(in srgb, var(--k) 14%, transparent); }
-.pf-rolar--tom:hover:not(:disabled) { background: var(--k); color: var(--hx-abismo); }
-.pf-rolar--perigo { color: var(--hx-perigo); background: color-mix(in srgb, var(--hx-perigo) 12%, transparent); }
-.pf-rolar--perigo:hover:not(:disabled) { background: var(--hx-perigo); color: var(--hx-abismo); }
 
 /* texto corrido da janela */
 .pf-desc { margin: 0; font-size: 13px; line-height: 1.55; white-space: pre-line; color: var(--hx-texto); opacity: .85; }
-
-@media (prefers-reduced-motion: reduce) { .pf-rolar:active { transform: none; } }
 .pf-heroi-arte.hx-floaty { animation-duration: 4s; }
 
 /* ── miolo das janelas ─────────────────────────────────────────────── */
@@ -196,9 +183,8 @@
 .pf-rnome { font: 600 10px var(--hx-display); letter-spacing: .08em; text-transform: uppercase; text-align: center; color: var(--hx-ice); }
 .pf-runa[aria-selected="true"] .pf-rnome { color: var(--c); }
 .pf-rod-aplicar { display: flex; align-items: center; gap: 14px; }
+.pf-rod-aplicar > .botao { flex: none; width: 200px; }
 .pf-rod-aplicar > .pf-tag { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .12em; }
-.pf-rod-aplicar > .pf-rolar { flex: none; width: 200px; }
-.pf-rod-aplicar > .pf-rolar:disabled { background: color-mix(in srgb, var(--hx-cy) 8%, transparent); }
 
 /* ── Condição: detalhe ─────────────────────────────────────────────── */
 .pf-cond-det .pf-j-titulo { background: linear-gradient(180deg, color-mix(in srgb, var(--pf-tom) 7%, transparent), transparent), var(--hx-casco); }
@@ -215,7 +201,6 @@
 .pf-badges { display: flex; gap: 6px; }
 .pf-badge { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 9px; font: 600 11px var(--hx-display); letter-spacing: .08em; text-transform: uppercase; color: var(--pf-forte); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 30%, transparent); }
 .pf-badge > b { font: 700 10px var(--hx-mono); color: var(--hx-cy); }
-.pf-rolar--sel[data-sel] { color: var(--hx-ice); background: color-mix(in srgb, var(--pf-forte) 6%, transparent); }
 
 /* ── Rolagem ───────────────────────────────────────────────────────── */
 .pf-formula { display: flex; align-items: center; background: var(--pf-peca); border-left: 2px solid var(--k); }

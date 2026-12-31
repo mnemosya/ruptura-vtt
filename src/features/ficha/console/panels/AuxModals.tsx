@@ -26,7 +26,6 @@ import { BODY_SLOT_LABELS, itensCompativeisComSlot, type BodySlotId } from "../s
 import { useCentroDoConsole } from "../useCentroDoConsole";
 import { useCamada } from "@/hooks/camadas";
 import type { ConsoleApi } from "../types";
-import { descricaoDoDano } from "./InventarioPanel";
 
 export function AuxJanela({
   titulo,
@@ -50,7 +49,7 @@ export function AuxJanela({
   useCamada({ aberta: true, fechar: onFechar, raiz: raizRef, modal: true });
   return (
     <div
-      className="rc-aux-backdrop"
+      className={`rc-aux-backdrop ${oxanium.variable}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onFechar();
       }}
@@ -722,186 +721,10 @@ export function BackpackPickerModal({
         </div>
       )}
       <div className="rc-aux-acoes">
-        <button type="button" className="rc-ghost" onClick={onFechar}>
+        <button type="button" className="botao botao--outline botao--neutro" onClick={onFechar}>
           Fechar
         </button>
       </div>
-    </AuxJanela>
-  );
-}
-
-/** Janela de ataque — placeholder ligado aos dados reais da arma. */
-/**
- * JANELA DA ARMA — o que abre ao clicar num slot de arma equipada.
- *
- * Duas vistas dentro da MESMA janela (a do Console, `Aux`, a mesma de
- * Condições e de Rolar defesa — nada de uma moldura nova):
- *
- *   FICHA    identidade, trilho de dados (perícia, dano, tipo) e as
- *            ações — rolar ataque abre o Painel de Rolagem prefilhado,
- *            que é por onde TODA rolagem do Console passa.
- *   TROCAR   as armas compatíveis que estão na mochila, mais a saída
- *            "remover do slot".
- *
- * Trocar de arma sem fechar e reabrir é o ponto: o slot de arma é o
- * lugar onde se troca de arma, e antes era preciso desequipar num
- * canto para equipar no outro.
- */
-export function AttackModal({
-  instancia,
-  modelo,
-  slot,
-  api,
-  onRolarPericia,
-  onFechar,
-}: {
-  instancia: InventoryItemInstance;
-  modelo: ItemContent;
-  slot: BodySlotId;
-  api: ConsoleApi;
-  /** Abre o Painel de Rolagem com a perícia de ataque já escolhida. */
-  onRolarPericia: (periciaId: string) => void;
-  onFechar: () => void;
-}) {
-  const [trocando, setTrocando] = useState(false);
-  const candidatos = itensCompativeisComSlot(api.character.inventario ?? [], api.catalogo, slot);
-  // Arma que também se arremessa: a escolha é do ataque, e troca perícia e dano.
-  const modos = modelo.modosAtaque ?? [], [modoId, setModoId] = useState<string | undefined>(modos.find((m) => m.id === "corpo_a_corpo")?.id);
-  const periciaAtaque = modos.find((m) => m.id === modoId)?.pericia_teste ?? modelo.periciaAtaque, nomeDaPericia = api.regras?.pericias.find((x) => x.id === periciaAtaque)?.nome ?? periciaAtaque;
-  const dano = [descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, modoId)?.dado, modelo.subtipoDano ?? modelo.tipoDano].filter(Boolean).join(" ");
-  const rotuloSlot = slot === "arma_primaria" ? "Arma primária" : "Arma secundária";
-
-  return (
-    <AuxJanela
-      titulo={`${instancia.itemNome} — ${rotuloSlot}`}
-      onFechar={onFechar}
-      plano
-      cabecalho={
-        <div className="rc-arma-cab">
-          <span className="rc-arma-cab-id">
-            WEAPON://<b>{instancia.itemNome}</b>
-          </span>
-          <button
-            type="button"
-            className="rc-arma-swap"
-            data-ativo={trocando || undefined}
-            onClick={() => setTrocando((v) => !v)}
-          >
-            {trocando ? "Voltar" : "Trocar"}
-          </button>
-          <button type="button" className="rc-arma-fechar" onClick={onFechar} aria-label="Fechar">
-            ×
-          </button>
-        </div>
-      }
-    >
-
-      {!trocando ? (
-        <>
-          <div className="rc-arma-ident">
-            <div>
-              <div className="rc-arma-nome">{instancia.itemNome}</div>
-              <div className="rc-arma-sub">{[modelo.categoria, modelo.raridade].filter(Boolean).join(" // ")}</div>
-            </div>
-            {modelo.propertySlugs.length > 0 && (
-              <span className="rc-arma-tag">{modelo.propertySlugs.join(" · ")}</span>
-            )}
-          </div>
-
-          {modos.length > 1 && (
-            <div className="rc-arma-modos" role="group" aria-label="Como atacar">
-              {["corpo_a_corpo", "arremesso"].map((id) => <button key={id} type="button" aria-pressed={modoId === id} onClick={() => setModoId(id)}>{id === "arremesso" ? "Arremesso" : "Corpo a corpo"}</button>)}
-            </div>
-          )}
-          <div className="rc-arma-trilho">
-            <div className="rc-arma-celula">
-              <span className="rc-arma-rotulo">Perícia</span>
-              <span className="rc-arma-valor">{nomeDaPericia ?? "—"}</span>
-            </div>
-            <div className="rc-arma-celula">
-              <span className="rc-arma-rotulo">Dano</span>
-              <span className="rc-arma-valor">{dano || "—"}</span>
-            </div>
-            <div className="rc-arma-celula">
-              <span className="rc-arma-rotulo">Tipo</span>
-              <span className="rc-arma-valor">{modelo.subtipoDano ?? modelo.tipoDano ?? "—"}</span>
-            </div>
-          </div>
-
-          <div className="rc-arma-acoes">
-            <button
-              type="button"
-              className="rc-arma-acao rc-arma-acao--primaria"
-              disabled={!periciaAtaque}
-              onClick={() => periciaAtaque && onRolarPericia(periciaAtaque)}
-            >
-              <span className="rc-arma-acao-titulo">Rolar ataque</span>
-              <span className="rc-arma-acao-meta">
-                {periciaAtaque ? `Teste de ${nomeDaPericia}` : "Sem perícia de ataque"}
-              </span>
-            </button>
-            {/* O DANO é leitura, não botão: o Console só sabe rolar
-                atributo, perícia e defesa — não existe rolagem de
-                expressão de dano no motor, e um botão que abrisse o
-                painel com a perícia no lugar do dano prometeria uma
-                coisa e faria outra. */}
-            <div className="rc-arma-acao rc-arma-acao--dado">
-              <span className="rc-arma-acao-titulo">{dano || "—"}</span>
-              <span className="rc-arma-acao-meta">Dano do golpe</span>
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="rc-arma-lista">
-            <div className="rc-arma-opcao" data-atual="true">
-              <span className="rc-arma-opcao-info">
-                <span className="rc-arma-opcao-nome">{instancia.itemNome}</span>
-                <span className="rc-arma-opcao-meta">Equipado</span>
-              </span>
-              <button type="button" className="rc-arma-equipar" disabled>
-                Atual
-              </button>
-            </div>
-            {candidatos.map((cand) => {
-              const m = api.catalogo.get(cand.itemSlug);
-              return (
-                <div className="rc-arma-opcao" key={cand.id}>
-                  <span className="rc-arma-opcao-info">
-                    <span className="rc-arma-opcao-nome">{cand.itemNome}</span>
-                    <span className="rc-arma-opcao-meta">
-                      {[m?.danoBase, m?.subtipoDano ?? m?.tipoDano].filter(Boolean).join(" ") || "Na mochila"}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    className="rc-arma-equipar"
-                    onClick={() => {
-                      api.equiparNoSlot(cand.id, slot);
-                      onFechar();
-                    }}
-                  >
-                    Equipar
-                  </button>
-                </div>
-              );
-            })}
-            {candidatos.length === 0 && <p className="rc-vazio">Nenhuma arma compatível na mochila.</p>}
-          </div>
-          <div className="rc-arma-remover">
-            <button
-              type="button"
-              className="rc-arma-desequipar"
-              onClick={() => {
-                api.desequipar(instancia.id);
-                onFechar();
-              }}
-            >
-              Remover do slot
-            </button>
-          </div>
-        </>
-      )}
     </AuxJanela>
   );
 }
@@ -922,10 +745,10 @@ export function ConfirmModal({
     <AuxJanela titulo={titulo} onFechar={onFechar}>
       <p className="rc-vazio">{mensagem}</p>
       <div className="rc-aux-acoes">
-        <button type="button" className="rc-ghost" onClick={onFechar}>
+        <button type="button" className="botao botao--outline botao--neutro" onClick={onFechar}>
           Cancelar
         </button>
-        <button type="button" className="rc-ghost" onClick={onConfirmar} data-testid="console-confirmar">
+        <button type="button" className="botao botao--neutro" onClick={onConfirmar} data-testid="console-confirmar">
           Confirmar
         </button>
       </div>

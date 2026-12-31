@@ -107,7 +107,7 @@ const VERTENTES_LEGADAS: Readonly<Record<string, VertenteToken>> = {
 const CONDICOES_VALIDAS: readonly CondicaoSlug[] = [
   "atordoado", "caido", "cego", "surdo", "lento", "sangrando", "queimando",
   "envenenado", "saturado", "insaturado", "imobilizado", "agarrado",
-  "ofuscado", "contundido", "sufocando", "inconsciente",
+  "ofuscado", "contundido", "sufocando", "inconsciente", "morrendo", "delirando",
 ];
 
 function vertenteValida(v: string): VertenteToken {

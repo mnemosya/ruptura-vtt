@@ -11,6 +11,8 @@
 .rc-prosa hr{border:0;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent);margin:1.5em 0}
 .rc-regra-tabela{max-width:100%;overflow-x:auto;margin:1em 0;overscroll-behavior-inline:contain}
 .rc-prosa table{line-height:1.5}.rc-prosa :is(th,td){padding:.65em .8em!important;vertical-align:top}.rc-prosa th{background:color-mix(in srgb,currentColor 7%,transparent)}
+/* `anywhere` (da prosa) deixa a coluna encolher até uma letra e corta no meio da palavra. Aqui a coluna nunca fica menor que a palavra; se não couber, a tabela rola. */
+.rc-prosa :is(th,td){overflow-wrap:break-word}
 .hc-feature-description .rc-prosa{font-size:14px;line-height:1.75}.hc-subclass-prose .rc-prosa{font-size:15px}
 @container(max-width:440px){.hc-feature-description{padding-left:16px}.rc-prosa{font-size:14px}}
 /* Formatos dos livros de classe: lista com marcador do HUD, frase que abre lista, ficha, ação e custo. */

@@ -195,7 +195,7 @@ export function ActiveStateStrip({
       id: "pendencia:colapso",
       nome: `Colapso (${colapso.tipo === "pv" ? "PV" : "PE"}) ${colapso.segmentos}/${MAX_COLLAPSE_SEGMENTS}${colapso.estabilizado ? " · estabilizado" : ""}`,
       tipo: "pendencia",
-      descricao: "Inconsciente. Ver aba Recursos para testes/estabilizar. Cura de 1+ do recurso colapsado encerra automaticamente.",
+      descricao: `${colapso.segmentos >= MAX_COLLAPSE_SEGMENTS ? "Inconsciente" : colapso.tipo === "pv" ? "Morrendo" : "Delirando"}. Recuperar 1 ${colapso.tipo === "pv" ? "PV" : "PE"} encerra o Colapso.`,
     });
   }
   if (!colapso?.ativo && colapso?.cicatrizPendente) {

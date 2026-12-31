@@ -40,3 +40,13 @@ export function applyDamageThroughTemporaryPv(character: Character, amount: numb
     appliedToPv,
   };
 }
+
+/** Perder `quantidade` de um recurso: o temporário vai primeiro, e o resto para no `piso`. */
+export function descontarRecurso(
+  r: { atual: number; temporario: number; piso: number },
+  quantidade: number,
+): { atual: number; temporario: number } {
+  const n = Math.max(0, Math.trunc(quantidade));
+  const absorvido = Math.min(Math.max(0, r.temporario), n);
+  return { atual: Math.min(r.atual, Math.max(r.piso, r.atual - (n - absorvido))), temporario: r.temporario - absorvido };
+}

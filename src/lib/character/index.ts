@@ -26,6 +26,7 @@ export * from "./technicalEffects";
 export * from "./defense";
 export * from "./ammunition";
 export * from "./gmActions";
+export { descontarRecurso } from "./temporaryPv";
 export * from "./attackWeapon";
 export * from "./rajada";
 export * from "./itemUse";

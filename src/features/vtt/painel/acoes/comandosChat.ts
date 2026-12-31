@@ -3,7 +3,7 @@
 import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "@/lib/character/storage";
 import { listCombatActions, getCharacterRules } from "@/lib/content";
 import { listSpellsEffective } from "@/lib/campaignContent";
-import { aplicarEscolhasDeConjuracao, applyConsoleMutation, castSpell, characterDerivedFormulas, computeDerivedStats, d4DeExcesso, dadosDoSurto, formulasDaConjuracao, getOverloadSurgeDamageDie, getSpellCostChoice, getVertenteLevel, isSpellLearned, limiteSobrecarga, normalizeCharacter, normalizeSpellContent, pisoPeNegativo, prepareSpellCastResolution, rollDamageFormula, rollSpellAttack, useOverloadSurge, type CharacterRulesPayload } from "@/lib/character";
+import { aplicarEscolhasDeConjuracao, applyConsoleMutation, castSpell, characterDerivedFormulas, computeDerivedStats, d4DeExcesso, dadosDoSurto, formulasDaConjuracao, getOverloadSurgeDamageDie, getSpellCostChoice, getVertenteLevel, isSpellLearned, limiteSobrecarga, normalizeCharacter, normalizeSpellContent, pisoPeNegativo, prepareSpellCastResolution, rollDamageFormula, rolagemDoAcerto, rollSpellAttack, useOverloadSurge, type CharacterRulesPayload } from "@/lib/character";
 import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
 import { catalogoAcoesPublicadas, montarAbaAcoes, type ItemAbaAcao } from "@/lib/character/abaAcoes";
 import { somarPaGastos } from "@/lib/character/paGastos";
@@ -181,7 +181,7 @@ export async function executarAcaoChatAction(pedido: Pedido & { dados?: number[]
 }
 
 /** Conjura sem Console: valida aprendizado, custo, recursos e publica o mesmo card da ficha. */
-export async function conjurarMagiaChatAction(pedido: Pedido & { faces?: number[] }): Promise<ResultadoPainel & { precisaDados?: { lados: number; tipo: "dano" | "avulsa" | "ataque" }[] }> {
+export async function conjurarMagiaChatAction(pedido: Pedido & { faces?: number[] }): Promise<ResultadoPainel & { precisaDados?: { lados: number; tipo: "dano" | "avulsa" | "ataque" | "sobrecarga" }[] }> {
   try {
     const acesso = await personagemPermitido(pedido.campaignId, pedido.characterId);
     if ("erro" in acesso) return { ok: false, erro: acesso.erro };
@@ -239,7 +239,7 @@ export async function conjurarMagiaChatAction(pedido: Pedido & { faces?: number[
     const sorte = rngDeFaces(faces.map((value, i) => ({ value, sides: precisaDados[i].lados })));
     const resolution = prepareSpellCastResolution(magiaResolvida, sorte, vertenteLevel);
     const avulsas = escolhaAplicada.rolagens.map((r) => `${r.rotulo}: ${rollDamageFormula(r.formula, sorte)} (${r.formula})`);
-    const attackRoll = resolution.attackProfile.isAttack ? rollSpellAttack({ spell: magiaResolvida, character: ficha, vertenteLevel, dado: precisaDados.at(-1)?.tipo === "ataque" ? faces.at(-1) : undefined }) : null;
+    const attackRoll = resolution.attackProfile.isAttack ? rollSpellAttack({ spell: magiaResolvida, character: ficha, vertenteLevel, dado: precisaDados.at(-1)?.tipo === "sobrecarga" ? faces.at(-2) : undefined }) : null;
     await updateCharacterSheetPayload(pedido.characterId, cast.character);
     const temporariaConsumida = (cast.manaTemporariaBefore ?? 0) - (cast.manaTemporariaAfter ?? 0);
     const longa = spell.descricao_longa?.trim() ?? "";
@@ -259,6 +259,8 @@ export async function conjurarMagiaChatAction(pedido: Pedido & { faces?: number[
         resistance: resolution.resistance, damage: resolution.damage, manualEffects: resolution.manualEffects,
         reminders: resolution.reminders, source: "vtt_painel_chat_magia",
       } });
+    if (attackRoll) await addLog({ campaignId: pedido.campaignId, characterId: pedido.characterId, type: "rolagem_pericia", visibility: visibilidade,
+      payload: rolagemDoAcerto(attackRoll, faces.at(-1) ?? null, { id: pedido.characterId, nome: acesso.record.name }, spell.nome) });
     if (resolution.attackProfile.isAttack) {
       await addLog({ campaignId: pedido.campaignId, characterId: pedido.characterId, type: "spell_attack_used", visibility: visibilidade,
         payload: {

@@ -95,9 +95,9 @@ export function ResourcesTab({
   onUseOverloadSurge: (tipo: string) => void;
   /** Checkpoint v0.38 — Colapso por PV/PE 0. */
   colapso: Character["colapso"];
-  onStabilizeCollapse: () => void;
-  onAdvanceCollapseSegment: () => void;
-  onRollCollapseTest: (atributoId: "corpo" | "mente") => void;
+  onStabilizeCollapse: (tipo?: "pv" | "pe") => void;
+  onAdvanceCollapseSegment: (tipo?: "pv" | "pe") => void;
+  onRollCollapseTest: (tipo: "pv" | "pe") => void;
   /** Checkpoint v0.44 — rodada LOCAL do personagem (não a rodada da mesa, ver pendência do relatório). */
   currentRound: number;
   onEndRound: () => void;
@@ -282,38 +282,28 @@ export function ResourcesTab({
           {colapso.ativo ? (
             <>
               <p style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>
-                Tipo: <strong>{colapso.tipo === "pv" ? "PV" : "PE"}</strong> · Segmentos:{" "}
+                <strong>{colapso.segmentos >= MAX_COLLAPSE_SEGMENTS ? "Inconsciente" : colapso.tipo === "pv" ? "Morrendo" : "Delirando"}</strong> · Segmentos:{" "}
                 <strong data-testid="colapso-segmentos">{colapso.segmentos}/{MAX_COLLAPSE_SEGMENTS}</strong> ·{" "}
                 {colapso.estabilizado ? "Estabilizado" : "Não estabilizado"}
               </p>
               <p style={{ fontSize: 11, opacity: 0.5, marginBottom: 10 }}>
-                {colapso.tipo === "pv"
-                  ? "3º segmento: risco de morte."
-                  : "3º segmento: risco de coma/fora de jogo."}{" "}
-                Estabilizar interrompe o avanço, mas não cura. Cura de 1+ do recurso colapsado
-                encerra o colapso automaticamente.
+                {`No fim de cada rodada, 1d10 + ${colapso.tipo === "pv" ? "Corpo" : "Mente"} contra 8. No 3º segmento, só um 10 no dado evita ${colapso.tipo === "pv" ? "a morte" : "o coma profundo"}.`}
               </p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button
-                  data-testid="colapso-teste-corpo-button"
-                  onClick={() => onRollCollapseTest("corpo")}
-                  style={buttonStyle}
+                  data-testid="colapso-teste-button"
+                  onClick={() => onRollCollapseTest(colapso.tipo === "pe" ? "pe" : "pv")}
+                  disabled={colapso.estabilizado}
+                  style={{ ...buttonStyle, opacity: colapso.estabilizado ? 0.5 : 1 }}
                 >
-                  Teste de Colapso — Corpo CD 7
+                  {`Teste de ${colapso.tipo === "pv" ? "Corpo" : "Mente"}`}
                 </button>
-                <button
-                  data-testid="colapso-teste-mente-button"
-                  onClick={() => onRollCollapseTest("mente")}
-                  style={buttonStyle}
-                >
-                  Teste de Colapso — Mente CD 7
-                </button>
-                <button data-testid="colapso-avancar-button" onClick={onAdvanceCollapseSegment} style={buttonStyle}>
+                <button data-testid="colapso-avancar-button" onClick={() => onAdvanceCollapseSegment()} style={buttonStyle}>
                   Avançar segmento manualmente
                 </button>
                 <button
                   data-testid="colapso-estabilizar-button"
-                  onClick={onStabilizeCollapse}
+                  onClick={() => onStabilizeCollapse()}
                   disabled={colapso.estabilizado}
                   style={{ ...buttonStyle, opacity: colapso.estabilizado ? 0.5 : 1 }}
                 >

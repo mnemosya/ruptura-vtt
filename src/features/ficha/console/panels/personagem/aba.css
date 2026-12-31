@@ -54,11 +54,6 @@ button.pf-retrato[data-vazio]:hover:not(:disabled) .pf-ret-cta, button.pf-retrat
 .pf-av-erro > button { display: grid; place-items: center; width: 18px; height: 18px; color: var(--pf-erro-texto); }
 
 /* botão pequeno de faixa (Colapso, confirmação do avatar) */
-.pf-cbtn { --k: var(--hx-cy); display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; font: 700 10px var(--hx-display); letter-spacing: .14em; text-transform: uppercase; color: var(--k); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 55%, transparent); }
-.pf-cbtn:hover:not(:disabled) { background: var(--k); color: var(--hx-abismo); }
-.pf-cbtn--sec { color: var(--hx-ice); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-ice) 25%, transparent); }
-.pf-cbtn--sec:hover:not(:disabled) { background: color-mix(in srgb, var(--hx-ice) 12%, transparent); color: var(--pf-forte); }
-.pf-cbtn--mini { height: 22px; padding: 0 8px; }
 
 /* condições ativas */
 .pf-conds { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: auto; }
@@ -132,7 +127,6 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 
 /* linhas de recurso (Ações, Ruptura) */
 .pf-col { display: flex; flex-direction: column; }
-.pf-col > .pf-cat { width: 100%; margin-top: auto; }
 .pf-col > *:nth-last-child(2) { margin-bottom: 12px; }
 .pf-linha { --lh: var(--hx-cy); position: relative; display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--hx-cy) 7%, transparent); transition: background .15s; }
 .pf-linha > svg { flex: none; color: var(--pf-icone); }
@@ -163,12 +157,6 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-pval > span { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* botão de categoria (Rolar defesa, Surto) */
-.pf-cat { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; font: 700 10px var(--hx-display); letter-spacing: .16em; text-transform: uppercase; color: var(--hx-cy); background: color-mix(in srgb, var(--hx-cy) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 35%, transparent); }
-.pf-cat:hover:not(:disabled) { background: var(--hx-cy); color: var(--hx-abismo); }
-.pf-aba .pf-cat:active:not(:disabled) { transform: scale(.985); }
-.pf-cat--surto { color: var(--hx-amb); background: color-mix(in srgb, var(--hx-amb) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-amb) 40%, transparent); }
-.pf-cat--surto:hover:not(:disabled) { background: var(--hx-amb); color: var(--hx-abismo); }
-.pf-cat:disabled { opacity: .4; cursor: not-allowed; }
 
 /* Colapso */
 .pf-coll { --k: var(--pf-pv); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id acoes" "seg seg"; align-items: center; gap: 10px 16px; margin-top: 8px; padding: 12px 14px; background: color-mix(in srgb, var(--k) 7%, var(--hx-casco)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 40%, transparent); animation: pf-pop 200ms var(--pf-ease); }
@@ -176,9 +164,8 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-coll > div:nth-child(1) { grid-area: id; min-width: 0; }
 .pf-coll > div:nth-child(2) { grid-area: seg; min-width: 0; }
 .pf-coll > div:nth-child(3) { grid-area: acoes; }
-.pf-coll > div:nth-child(1) > span:first-child, .pf-coll-segtxt > span, .pf-coll .pf-cbtn { white-space: nowrap; }
+.pf-coll > div:nth-child(1) > span:first-child, .pf-coll-segtxt > span { white-space: nowrap; }
 .pf-coll-nome { display: flex; align-items: center; gap: 7px; font: 700 11px var(--hx-display); letter-spacing: .14em; text-transform: uppercase; color: var(--k); }
-.pf-coll-nome > .pf-cbtn { margin-left: 8px; }
 .pf-coll-det { display: block; margin-top: 4px; font-size: 11px; color: var(--pf-texto-2); }
 .pf-coll-segtxt { display: flex; justify-content: space-between; margin-bottom: 5px; font: 9px var(--hx-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--hx-dim); }
 .pf-cseg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
@@ -247,18 +234,15 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-m-cond .pf-conds { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 0; }
 .pf-aba[data-compacta] .pf-linha { height: 44px; }
 .pf-aba[data-compacta] .pf-linha .pf-mini { width: 32px; height: 32px; }
-.pf-aba[data-compacta] .pf-cat { height: 44px; }
 .pf-aba[data-compacta] .pf-dia { position: relative; }
 .pf-aba[data-compacta] .pf-dia::after { content: ""; position: absolute; inset: -11px; }
 .pf-m-grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.pf-m-grade .pf-col > .pf-cat { margin-top: 10px; }
 .pf-aba[data-compacta] .pf-pers-grade { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: 44px; grid-auto-flow: row; }
 .pf-aba[data-compacta] .pf-per { padding: 0 6px; }
 .pf-aba[data-compacta] .pf-fix-grade { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pf-aba[data-compacta] .pf-fix-slot { width: 100%; height: 44px; }
 .pf-aba[data-compacta] .pf-coll { grid-template-columns: minmax(0, 1fr); grid-template-areas: "id" "seg" "acoes"; }
 .pf-aba[data-compacta] .pf-coll-acoes { flex-wrap: wrap; gap: 8px; }
-.pf-aba[data-compacta] .pf-coll .pf-cbtn { flex: 1; justify-content: center; height: 40px; }
 
 @media (prefers-reduced-motion: reduce) {
   .pf-aba button, .pf-aba button:active { transform: none !important; }
@@ -266,3 +250,16 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
   .pf-val > .pf-tot, .pf-per:has(.pf-atr:hover) .pf-base { transform: none; filter: none; }
   .pf-coll { animation: none; }
 }
+
+/* ── Botões do pack na aba ─────────────────────────────────────────── */
+.pf-col > .botao { width: 100%; margin-top: auto; }
+.pf-m-grade .pf-col > .botao { margin-top: 10px; }
+.pf-troca { display: grid; gap: 10px; padding: 12px 14px; background: color-mix(in srgb, #ff8a1f 9%, var(--hx-casco)); }
+.pf-troca p { margin: 0; font-size: 13px; color: var(--pf-texto-2); }
+.pf-troca > div { display: flex; gap: 10px; }
+.pf-troca > div > .botao { flex: 1; }
+.pf-troca small { font-size: 11.5px; color: #ffcf9f; }
+.pf-coll-nome > .botao { margin-left: 8px; }
+.pf-av-conf > .botao.botao.botao { height: 22px; }
+.pf-aba[data-compacta] .pf-col > .botao.botao { height: 44px; }
+.pf-aba[data-compacta] .pf-coll .botao.botao { flex: 1; height: 40px; }

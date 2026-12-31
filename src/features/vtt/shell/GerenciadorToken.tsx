@@ -40,7 +40,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Eye, ImageUp, Lock, X } from "lucide-react";
 import { type Hex, TAMANHOS, type TamanhoCriatura, hexParaPixel, hexPath } from "@/lib/vtt/hex";
-import { type CondicaoSlug, CONDICOES } from "../dados/cenaDemo";
+import { type CondicaoSlug, CONDICOES, CONDICOES_A_MAO } from "../dados/cenaDemo";
 import { type MapaTerreno, dentroDoMapa, pegadaBloqueada } from "../dominio/movimento";
 import { pegadaEfetiva, projetarPegada, pegadasSobrepoem } from "../dominio/pegada";
 import { type LadoToken, type VertenteToken } from "../dominio/tokenApresentacao";
@@ -144,7 +144,7 @@ function PegadaMini({ tamanho }: { tamanho: TamanhoCriatura }) {
   );
 }
 
-const CONDICOES_LISTA = Object.keys(CONDICOES) as CondicaoSlug[];
+const CONDICOES_LISTA = CONDICOES_A_MAO;
 /**
  * Responde SÓ "a pegada muda de FORMA ao girar" (grande/colossal — as
  * outras três são simétricas: 1 célula ou anel completo, rotacionar não
@@ -818,7 +818,7 @@ export function GerenciadorToken({
                   <ChevronDown size={14} aria-hidden="true" />
                 </label>
                 {modo === "editar" && onCriarFicha && !valoresIniciais.characterId && !valores.characterId && (
-                  <button type="button" className="jf-quieto rv-tok-criar-ficha" data-testid="token-criar-ficha" disabled={criandoFicha}
+                  <button type="button" className="botao botao--neutro botao--ghost botao--p rv-tok-criar-ficha" data-testid="token-criar-ficha" disabled={criandoFicha}
                     onClick={async () => {
                       setCriandoFicha(true);
                       setErro(null);
@@ -956,7 +956,7 @@ export function GerenciadorToken({
                   <span className="jf-rot">
                     Condições{valores.condicoes.length > 0 ? ` · ${valores.condicoes.length}` : ""}
                     {valores.condicoes.length > 0 && (
-                      <button type="button" className="jf-quieto rv-limpar-condicoes" onClick={() => setValores((v) => ({ ...v, condicoes: [] }))}>Limpar</button>
+                      <button type="button" className="botao botao--neutro botao--ghost botao--p rv-limpar-condicoes" onClick={() => setValores((v) => ({ ...v, condicoes: [] }))}>Limpar</button>
                     )}
                   </span>
                   {/* ORDEM FIXA: uma lista de marcar tem que ficar parada. */}
@@ -981,10 +981,9 @@ export function GerenciadorToken({
         {erro && <p className="rv-form-aviso" role="alert">{erro}</p>}
 
         <div className="jf-acao rv-tok-acao">
-          <button type="button" className="jf-cancelar" data-testid="token-cancelar" onClick={pedirFechar} disabled={enviando}>Cancelar</button>
-          <button type="button" className="jf-prim" data-testid="token-confirmar" onClick={confirmar} disabled={!podeConfirmar || enviando}>
+          <button type="button" className="botao botao--neutro botao--ghost" data-testid="token-cancelar" onClick={pedirFechar} disabled={enviando}>Cancelar</button>
+          <button type="button" className="botao botao--solid" data-testid="token-confirmar" onClick={confirmar} disabled={!podeConfirmar || enviando}>
             <span>{enviando ? "Salvando…" : modo === "criar" ? "Posicionar no mapa" : "Salvar alterações"}</span>
-            {modo === "criar" && !enviando && <kbd className="jf-kbd">↵</kbd>}
           </button>
         </div>
         {podeGirar && <p className="jf-nota">A orientação da pegada é escolhida no mapa</p>}

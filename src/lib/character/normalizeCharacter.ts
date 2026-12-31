@@ -1,4 +1,5 @@
 import { characterDerivedFormulas, computeDerivedStats } from "./derived";
+import { sincronizarCondicoesDoColapso } from "./collapse";
 import { estiloTokenDe } from "../vtt/estiloToken";
 import { normalizeItemTechnicalState } from "./inventory";
 import { periciaAtual, trocaDaFicha, trocarNaProgressao, trocarNoBriefing, trocarPericias } from "./periciasRenomeadas";
@@ -246,7 +247,7 @@ export function normalizeCharacter(character: unknown, derived?: DerivedStats): 
     ? (raw.efeitos_temporarios as Character["efeitos_temporarios"])
     : [];
 
-  return {
+  return sincronizarCondicoesDoColapso({
     ...raw,
     progressao,
     ...(briefing ? { briefing_campo_ativo: briefing } : {}),
@@ -280,5 +281,5 @@ export function normalizeCharacter(character: unknown, derived?: DerivedStats): 
     escalpos_instalados,
     niveis_vertente,
     efeitos_temporarios,
-  } as Character;
+  } as Character);
 }

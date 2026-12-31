@@ -33,6 +33,7 @@ import type { TableLogEntry, TableLogVisibility } from "@/lib/table";
    em node nunca carrega o componente). É o que evita duplicar a união
    das seis faixas em dois lugares que precisariam mudar juntos. */
 import type { ResultKey } from "@/features/vtt/dados3d/ResultadoRolagem";
+import { semArmaBase } from "@/lib/character/itemDisplayName";
 import { lerClassificacaoMargem } from "@/lib/dice/types";
 
 /** Versão do contrato de card. Sobe quando a FORMA de um card muda de um jeito que o render antigo não entenderia. */
@@ -1030,7 +1031,7 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
     kind: "ataque",
     workflowId: txt(p, "workflowId", "attackId") ?? entry.id,
     estado,
-    nome: txt(p, "armaNome", "spellNome", "magiaNome", "nome") ?? (magica ? "Ataque mágico" : "Ataque"),
+    nome: semArmaBase(txt(p, "armaNome", "spellNome", "magiaNome", "nome") ?? (magica ? "Ataque mágico" : "Ataque")),
     atacante: txt(p, "atacanteNome", "characterNome") ?? "—",
     tags: lista(p, "tags", "propriedades"),
     custos,
@@ -1186,6 +1187,7 @@ const FASE_COLAPSO: Record<string, FaseColapso> = {
   collapse_resumed: "retomado",
   collapse_ended: "encerrado",
   collapse_outcome: "desfecho",
+  collapse_additional_damage_advance: "avancado",
 };
 
 function projetarColapso(entry: TableLogEntry): CartaoFeed {
@@ -1194,7 +1196,7 @@ function projetarColapso(entry: TableLogEntry): CartaoFeed {
   return {
     ...comum(entry),
     kind: "colapso",
-    fase: FASE_COLAPSO[entry.type] ?? "avancado",
+    fase: FASE_COLAPSO[entry.type] ?? (p.result === "maintained" || p.result === "survived" ? "resistiu" : "avancado"),
     recurso: bruto === "pv" ? "PV" : bruto === "pe" ? "PE" : bruto,
     alvo: txt(p, "characterNome", "alvoNome"),
     segmento: num(p, "segmentos", "segmento"),
@@ -1675,7 +1677,7 @@ export function acentoDoCartao(cartao: CartaoFeed, faixaVisivel?: ResultKey | nu
     case "colapso":
       /* Estabilizado e encerrado são ALÍVIO — o acento muda junto, senão
          o feed fica vermelho depois que o perigo já passou. */
-      return cartao.fase === "estabilizado" || cartao.fase === "encerrado" ? "ok" : "perigo";
+      return cartao.fase === "estabilizado" || cartao.fase === "encerrado" || cartao.fase === "resistiu" ? "ok" : "perigo";
     case "sobrecarga":
       return cartao.rupturaPendente ? "perigo" : "mana";
     case "descanso":

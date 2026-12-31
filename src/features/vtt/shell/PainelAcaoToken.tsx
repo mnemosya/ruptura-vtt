@@ -1,5 +1,6 @@
 "use client";
 
+import { semArmaBase } from "@/lib/character/itemDisplayName";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { RotateCcw, SlidersHorizontal, X } from "lucide-react";
@@ -117,10 +118,10 @@ export function PainelAcaoToken({ pedido, nome, opcoes, alvos, erroCatalogo, onE
       rodape={fase === "revisar" ? <>
         <span className="pa-status">{!faltaAlvo ? "" : alvos.length ? "Escolha o alvo" : "Marque um alvo"}</span>
         {pedido.categoria === "atacar" ? <span className="pa-rolar">
-          <button type="button" className="pa-ajustar" aria-label="Ajustar rolagem" disabled={impedido} {...dicaAjuste.alvo} onClick={() => void confirmar("ajustar")}><SlidersHorizontal size={16} strokeWidth={1.8} aria-hidden="true" /></button>
+          <button type="button" className="botao botao--neutro botao--icone" aria-label="Ajustar rolagem" disabled={impedido} {...dicaAjuste.alvo} onClick={() => void confirmar("ajustar")}><SlidersHorizontal size={16} strokeWidth={1.8} aria-hidden="true" /></button>
           {dicaAjuste.dica}
           <RollButton variante="acao" label={confirmarRotulo} disabled={impedido} onRoll={(forca) => void confirmar({ forca })} />
-        </span> : <button type="button" className="pa-confirmar" disabled={impedido} onClick={() => void confirmar()}>{confirmarRotulo}</button>}
+        </span> : <button type="button" className="botao" disabled={impedido} onClick={() => void confirmar()}>{confirmarRotulo}</button>}
       </> : <span className="pa-status">Escolha para conferir alvo e custo.</span>}>
       <div aria-busy={ocupado} className="pa-corpo">
         {erroCatalogo && <p role="alert" className="pa-erro">{erroCatalogo}</p>}
@@ -278,7 +279,7 @@ function CartaoVisual({ o, onClick, disabled }: { o: OpcaoAcaoToken; onClick: ()
   if (v.tipo === "arma") {
     const c = corCategoria(v.categoria) ?? "#ff5f74";
     // Mesmo molde do item: ícone da arma, perícia no lugar da categoria, dano e PA à direita.
-    return <CartaoListaHud nome={v.nome} subtitulo={v.pericia ?? "perícia não definida"} cor={c} nota={nota} disabled={disabled} opacidade={o.bloqueio ? .55 : 1} onClick={onClick}
+    return <CartaoListaHud nome={semArmaBase(v.nome)} subtitulo={v.pericia ?? "perícia não definida"} cor={c} nota={nota} disabled={disabled} opacidade={o.bloqueio ? .55 : 1} onClick={onClick}
       icone={<span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 36, height: 36, flexShrink: 0, border: `1px solid ${c}66`, background: c + "14" }}>
         <ItemCategoryIcon category={v.categoria} weaponName={v.nome} size={18} color={c} strokeWidth={1.5} />
       </span>}

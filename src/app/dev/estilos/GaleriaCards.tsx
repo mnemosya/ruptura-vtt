@@ -445,7 +445,7 @@ export const GRUPOS_CARDS: Grupo[] = [
         nota: "Estabilizar é ALÍVIO — o acento vira verde. Deixar vermelho manteria o alarme depois que o perigo passou.",
         entradas: [
           log("collapse_stabilized", { characterNome: "Corvo", tipo: "pv", segmentos: 2, motivo: "Primeiros socorros aplicados a tempo." }),
-          log("collapse_ended", { characterNome: "Corvo", tipo: "pv", desfecho: "Consciência recuperada" }),
+          log("collapse_ended", { characterNome: "Corvo", tipo: "pv", motivo: "Recuperou 4 PV." }),
         ],
       },
       {
@@ -453,7 +453,7 @@ export const GRUPOS_CARDS: Grupo[] = [
         titulo: "Desfecho",
         nota: "O último segmento não é mais um aviso: é resultado, e fecha o card numa faixa.",
         entradas: [
-          log("collapse_outcome", { characterNome: "Estivador", tipo: "pe", segmentos: 3, desfecho: "Colapso mental completo", motivo: "Terceiro segmento alcançado." }),
+          log("collapse_outcome", { characterNome: "Estivador", tipo: "pe", segmentos: 3, desfecho: "coma", motivo: "Último teste: 6 no dado." }),
         ],
       },
     ],

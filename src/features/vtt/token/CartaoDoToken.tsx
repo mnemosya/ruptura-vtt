@@ -7,6 +7,7 @@
  * Editar têm tela própria.
  */
 
+import { NIVEIS_DA_CONDICAO } from "../combate/condicoes";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Activity, ChevronRight, CircleUserRound, Copy, CopyPlus, FilePlus, FileText, Hexagon, ImageUp, Minimize2, Pencil, Swords, Trash2, type LucideIcon } from "lucide-react";
 import { TAMANHOS, type TamanhoCriatura } from "@/lib/vtt/hex";
@@ -15,14 +16,14 @@ import { Linha as LinhaDoCartao } from "../combate/Cartao";
 import { Moldura } from "../combate/CartaoDeAcao";
 import { IconeDaCondicao } from "../combate/icones";
 import { estiloVar } from "../combate/pecas";
-import { CONDICOES, type CondicaoSlug } from "../dados/cenaDemo";
+import { CONDICOES, CONDICOES_A_MAO, type CondicaoSlug } from "../dados/cenaDemo";
 import type { LadoToken, TokenApresentacao } from "../dominio/tokenApresentacao";
 import "./token.css";
 
 export const COR_DO_TOKEN: Record<LadoToken, string> = { pj: "#45b8c9", pn: "#e0455f", neutro: "#8ea0bd" };
 const LADO: Record<LadoToken, string> = { pj: "PJ", pn: "PN", neutro: "Neutro" };
-const NIVEIS: Partial<Record<CondicaoSlug, number>> = { contundido: 2, envenenado: 3, lento: 2, ofuscado: 2, queimando: 3, sangrando: 3 };
-const EM_ORDEM = (Object.keys(CONDICOES) as CondicaoSlug[]).sort((a, b) => CONDICOES[a].rotulo.localeCompare(CONDICOES[b].rotulo, "pt-BR"));
+const NIVEIS = NIVEIS_DA_CONDICAO;
+const EM_ORDEM = [...CONDICOES_A_MAO].sort((a, b) => CONDICOES[a].rotulo.localeCompare(CONDICOES[b].rotulo, "pt-BR"));
 
 /** Um ladrilho que liga e desliga. */
 export interface Chave { id: string; nome: string; icone: LucideIcon; ligada: boolean; onMudar: () => void }

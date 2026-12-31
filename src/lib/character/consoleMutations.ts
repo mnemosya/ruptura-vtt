@@ -7,7 +7,7 @@
  */
 
 import { applyAutoHealRemoval } from "./autoHeal";
-import { applyGmCondition } from "./gmActions";
+import { applyGmCondition, pisoPeNegativo } from "./gmActions";
 import { detectCollapseOnResourceChange, resolveCollapseAdditionalDamage } from "./collapse";
 import { spendReactionForDefense, type ReactionRules } from "./reactions";
 import { progression, readClassPlay } from "./classManagement";
@@ -58,16 +58,6 @@ function nonNegativeInteger(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
 }
 
-/**
- * PISO do PE: −⌈pe_max/2⌉. PV e Mana param em zero; o PE é o único
- * recurso que continua contando para baixo depois dele, e é ao chegar
- * NESTE valor que o Colapso mental dispara (ver `collapse.ts`).
- */
-export function pisoPeNegativo(peMax: number): number {
-  const max = Number.isFinite(peMax) && peMax > 0 ? Math.trunc(peMax) : 0;
-  return -Math.max(1, Math.ceil(max / 2));
-}
-
 function inteiroComPiso(value: number, piso: number): number {
   return Number.isFinite(value) ? Math.max(piso, Math.trunc(value)) : piso;
 }
@@ -115,7 +105,6 @@ function applyResourceMutation(
         character: next,
         resource: damageResource,
         damageAmount: damageResource === "pv" ? pvDelta : peDelta,
-        rules: context.rules?.colapso,
         round: next.current_round,
         scene: next.current_scene,
         nowIso: mutation.nowIso,

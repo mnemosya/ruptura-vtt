@@ -31,13 +31,18 @@ export function RolagemJanela(p: {
   cor: string;
   sub: ReactNode[];
   onFechar: () => void;
-  /** Teste decisivo de Colapso: pool de d8 contra o limiar. */
-  colapso?: { dados: string; cd: number; descricao: string; resultado?: { dados: number[]; maior: number; ok: boolean; texto: string } };
+  /** Teste de Colapso. `troca`: o Dado Normal falhou e o de Sobrecarga passa. */
+  colapso?: {
+    dados: string; alvo: { rotulo: string; valor: number }; descricao: string; resultado?: { dado: number; total: number | null; ok: boolean; texto: string };
+    troca?: { normal: number; sobrecarga: number; preco: string; ocupada: boolean; onEscolher: (usar: boolean) => void };
+  };
   formula?: { partes: ParteFormula[]; total: string };
   /** Teste já rolado, na ficha aberta sobre Personagens (sem o chat da mesa ao lado). */
   resultado?: { dados: number[]; maior: number; total: number; cor: string; texto?: string };
   /** Botões de escolha logo acima da fórmula (tipos de defesa). */
   defesas?: { id: string; nome: string; dica: string; sel: boolean; escolher: () => void }[];
+  /** Como atacar com a arma (corpo a corpo ou arremesso). */
+  modos?: { id: string; nome: string; sel: boolean; escolher: () => void }[];
   /** Perícia do Resistir. */
   resistir?: { id: string; nome: string; valor: number; sel: boolean; escolher: () => void }[];
   atributos?: { id: string; nome: string; valor: number; sel: boolean; escolher: () => void }[];
@@ -75,13 +80,20 @@ export function RolagemJanela(p: {
       sub={p.sub}
       onFechar={p.onFechar}
       rodape={feito
-        ? <button type="button" className="pf-rolar" onClick={p.onFechar}>Fechar</button>
+        ? <button type="button" className="botao botao--neutro" onClick={p.onFechar}>Fechar</button>
         : <RollButton label="Rolar" variante="ficha" detalhe={p.rolar.detalhe} disabled={!p.rolar.pode} onRoll={p.rolar.onRoll} onChargeChange={p.rolar.onCarga} />}
     >
       {p.defesas && (
         <div className="pf-escolha pf-def" role="group" aria-label="Tipo de defesa">
           {p.defesas.map((d) => (
             <button key={d.id} type="button" className="pf-opcao" style={{ "--c": p.cor } as CSSProperties} aria-pressed={d.sel} title={d.dica} onClick={d.escolher}><span>{d.nome}</span></button>
+          ))}
+        </div>
+      )}
+      {p.modos && !p.resultado && (
+        <div className="pf-escolha pf-def" role="group" aria-label="Como atacar">
+          {p.modos.map((m) => (
+            <button key={m.id} type="button" className="pf-opcao" style={{ "--c": p.cor } as CSSProperties} aria-pressed={m.sel} onClick={m.escolher}><span>{m.nome}</span></button>
           ))}
         </div>
       )}
@@ -96,18 +108,26 @@ export function RolagemJanela(p: {
       {p.colapso ? (
         <>
           <div className="pf-formula">
-            <div><span className="pf-tag">Dados · maior</span><span className="pf-grande" style={{ color: p.cor }}>{p.colapso.dados}</span></div>
-            <div className="pf-tot"><span className="pf-tag">CD</span><span className="pf-grande">{p.colapso.cd}</span></div>
+            <div><span className="pf-tag">Dado</span><span className="pf-grande" style={{ color: p.cor }}>{p.colapso.dados}</span></div>
+            <div className="pf-tot"><span className="pf-tag">{p.colapso.alvo.rotulo}</span><span className="pf-grande">{p.colapso.alvo.valor}</span></div>
           </div>
-          {p.colapso.resultado && (() => {
-            const r = p.colapso!.resultado!, iMaior = r.dados.indexOf(r.maior);
-            return (
-              <div className="pf-res" role="status" style={{ "--r": r.ok ? "var(--hx-ok)" : "var(--hx-perigo)" } as CSSProperties}>
-                <span className="pf-dados">{r.dados.map((v, i) => <i key={i} data-maior={i === iMaior ? "" : undefined}>{v}</i>)}</span>
-                <b>{r.texto}</b>
+          {p.colapso.resultado && (
+            <div className="pf-res" role="status" data-testid="colapso-resultado" style={{ "--r": p.colapso.resultado.ok ? "var(--hx-ok)" : "var(--hx-perigo)" } as CSSProperties}>
+              <span className="pf-dados"><i data-maior="">{p.colapso.resultado.dado}</i></span>
+              <b>{p.colapso.resultado.texto}</b>
+              {p.colapso.resultado.total !== null && <span className="pf-grande pf-res-total">{p.colapso.resultado.total}</span>}
+            </div>
+          )}
+          {p.colapso.troca && (
+            <div className="pf-troca" role="status" data-testid="colapso-troca">
+              <p>O Dado Normal falhou. Trocar custa 1 Sobrecarga.</p>
+              <div>
+                <button type="button" className="botao botao--outline botao--neutro" disabled={p.colapso.troca.ocupada} onClick={() => p.colapso!.troca!.onEscolher(false)}>Ficar com {p.colapso.troca.normal}</button>
+                <button type="button" className="botao botao--neutro" disabled={p.colapso.troca.ocupada} onClick={() => p.colapso!.troca!.onEscolher(true)}>Trocar por {p.colapso.troca.sobrecarga}</button>
               </div>
-            );
-          })()}
+              <small>{p.colapso.troca.preco}</small>
+            </div>
+          )}
           {quemVe && <div className="pf-linhas">{quemVe}</div>}
           <p className="pf-desc">{p.colapso.descricao}</p>
         </>

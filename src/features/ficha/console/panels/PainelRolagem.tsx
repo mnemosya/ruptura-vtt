@@ -36,7 +36,9 @@
 import { useFichaCompacta } from "../useFichaCompacta";
 import { useCamada } from "@/hooks/camadas";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CharacterAttributes } from "@/lib/character";
+import { limiteSobrecarga, type CharacterAttributes } from "@/lib/character";
+import { CD_DO_COLAPSO, DADO_DO_ULTIMO_TESTE, type TipoDeColapso } from "@/lib/character/collapse";
+import { d4DoProximoPonto } from "@/lib/character/sobrecargaCobranca";
 import type { RupturaRollResult } from "@/lib/dice/types";
 import { FACES_DO_TESTE } from "@/lib/dice/types";
 import { classificarMargem } from "@/lib/dice/rollRuptura";
@@ -44,6 +46,7 @@ import { progression, readClassPlay } from "@/lib/character/classManagement";
 import type { TableLogVisibility } from "@/lib/table";
 import type { PhysicsDieSpec } from "@/features/vtt/dados3d/ArenaDados";
 import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
+import { forcaDoUltimoToque } from "@/features/vtt/dados3d/toque";
 import { lerContextoRolagemAction } from "@/features/vtt/painel/acoes/rolagemPainel";
 import { ACCENTS, RESULTS, type ResultKey } from "@/features/vtt/dados3d/ResultadoRolagem";
 import { CorpoTesteF, type EstadoTesteF, type RolagemF } from "@/features/vtt/dados3d/RoladorDados";
@@ -70,7 +73,8 @@ export type PrefillRolagem =
   | { tipo: "atributo"; atributoId: keyof CharacterAttributes }
   /** `atributoId`: atributo alternativo escolhido na linha da perícia. */
   | { tipo: "pericia"; periciaId: string; atributoId?: keyof CharacterAttributes }
-  | { tipo: "colapso"; atributoId: keyof CharacterAttributes; cd: number }
+  /** `ultimo`: com o marcador cheio, só um 10 no dado serve. */
+  | { tipo: "colapso"; recurso: TipoDeColapso; atributoId: keyof CharacterAttributes; ultimo: boolean }
   /**
    * `acao` é o NOME da ação defensiva escolhida — "Aparar",
    * "Esquivar", "Bloquear", "Resistir". Sem ele a rolagem chega na
@@ -80,12 +84,18 @@ export type PrefillRolagem =
    */
   | { tipo: "defesa"; periciaId: string; acao: string }
   /** Ação da aba Ações (Agarrar, Investigar, Sondar…): o feed mostra o nome da ação, não só a perícia. */
-  | { tipo: "acao"; periciaId: string; acao: string; custoPa?: number };
+  | { tipo: "acao"; periciaId: string; acao: string; custoPa?: number }
+  /** Ataque com a arma empunhada, fora do mapa. Com dois modos (corpo a corpo e arremesso), a janela pergunta qual. */
+  | { tipo: "ataque"; acao: string; periciaId: string; modos: ModoDeAtaque[] };
 
-export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
+export type ModoDeAtaque = { id: string; nome: string; periciaId: string; dano: string | null; aDistancia: boolean };
+
+export function PainelRolagem({ api, prefill, onFechar, acaoToken, direto }: {
   api: ConsoleApi;
   prefill: PrefillRolagem;
   onFechar: () => void;
+  /** Menu do botão direito: rola assim que monta, sem abrir a janela. */
+  direto?: { visibilidade: TableLogVisibility };
   acaoToken?: {
     nome: string;
     visibilidade: "public" | "gm";
@@ -128,7 +138,9 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
   const atributos = api.regras?.atributos ?? [];
   const pericias = api.regras?.pericias ?? [];
 
-  const testeColapso = prefill.tipo === "colapso";
+  const testeColapso = prefill.tipo === "colapso", ultimoTeste = prefill.tipo === "colapso" && prefill.ultimo;
+  const [modoId, setModoId] = useState(prefill.tipo === "ataque" ? prefill.modos[0]?.id : undefined);
+  const modoDeAtaque = prefill.tipo === "ataque" ? prefill.modos.find((m) => m.id === modoId) ?? null : null;
   const atributoInicial: keyof CharacterAttributes =
     prefill.tipo === "atributo" || prefill.tipo === "colapso" ? prefill.atributoId
       : prefill.tipo === "pericia" && prefill.atributoId ? prefill.atributoId : api.atributoDaPericia(prefill.periciaId);
@@ -137,12 +149,14 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
   const [atributoId, setAtributoId] = useState<string>(atributoInicial);
   const [periciaId, setPericiaId] = useState<string>(periciaInicial);
   const [mods, setMods] = useState(0);
-  const [cdInput, setCdInput] = useState(prefill.tipo === "colapso" ? String(prefill.cd) : "");
-  const [visibilidade, setVisibilidade] = useState<TableLogVisibility>(acaoToken?.visibilidade ?? "public");
+  const [cdInput, setCdInput] = useState("");
+  const [visibilidade, setVisibilidade] = useState<TableLogVisibility>(acaoToken?.visibilidade ?? direto?.visibilidade ?? "public");
   const [carga, setCarga] = useState(0);
   const [rolando, setRolando] = useState(false);
   const [landed, setLanded] = useState(false);
   const [resultado, setResultado] = useState<RupturaRollResult | null>(null);
+  /** O Dado Normal falhou e o de Sobrecarga passa: a pessoa escolhe. */
+  const [troca, setTroca] = useState<{ normal: number; sobrecarga: number } | null>(null);
   const [brecha, setBrecha] = useState(false);
   const [erroRolagem, setErroRolagem] = useState<string | null>(null);
   const [defesa, setDefesa] = useState<{ usouReacao: boolean; penalidade: number; defesasSemReacao: number } | null>(null);
@@ -160,19 +174,17 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     : { position: "absolute" as const, inset: 0, display: "grid", placeItems: "center", padding: 24 };
 
   const valorAtributo = api.character.atributos[atributoId as keyof CharacterAttributes] ?? 0;
-  /* O teste rola UM d10 (cap. 13). O teste decisivo de Colapso continua
-     na regra dele (maior de Nd8, N = atributo, contra o limiar do
-     conteúdo) até o capítulo do Colapso ser portado para o d10. */
-  const facesDoTeste = testeColapso ? 8 : FACES_DO_TESTE;
+  /* O teste rola UM d10 (cap. 13), também no Colapso. */
+  const facesDoTeste = FACES_DO_TESTE;
   const nomeAtributo = (id: string) => atributos.find((a) => a.id === id)?.nome ?? id;
-  const quantidadeDados = testeColapso ? Math.max(1, valorAtributo) : 1;
+  const quantidadeDados = 1;
   /* Magista (Vertente com nível ou magia aprendida) rola junto o Dado de
      Sobrecarga, outro d10 laranja (cap. 13) — como no rolador da mesa.
      O resultado sai do Normal; o de Sobrecarga vai para o log (cap. 18). */
   const magista = Object.values(api.character.niveis_vertente ?? {}).some((n) => typeof n === "number" && n > 0)
     || (api.character.magias_aprendidas?.length ?? 0) > 0;
-  const rolaSobrecarga = magista && !testeColapso;
-  const podeRolar = !rolando && !!rolarNaMesa && !((testeColapso || acaoToken) && resultado);
+  const rolaSobrecarga = magista;
+  const podeRolar = !rolando && !!rolarNaMesa && !((testeColapso || acaoToken) && (resultado || troca));
   const podeBrecha = !!api.classe?.testeComBrecha && !!mesa && !testeColapso && !acaoToken &&
     prefill.tipo !== "defesa" && progression(api.character)?.classe_id === "infiltrador" &&
     readClassPlay(api.character).resource > 0;
@@ -181,12 +193,32 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
   const [semMarca, setSemMarca] = useState<ReadonlySet<MarcaVisibilidade>>(new Set());
   const linhasVisibilidade = testeColapso || prefill.tipo === "defesa" ? [] : visibilidadeNoTeste(
     api.visibilidadeDoToken ?? [],
-    { periciaId: periciaId === SEM_PERICIA ? null : periciaId, aDistancia: acaoToken?.aDistancia },
+    { periciaId: periciaId === SEM_PERICIA ? null : periciaId, aDistancia: acaoToken?.aDistancia ?? modoDeAtaque?.aDistancia },
     api.character.escalpos_instalados,
   );
   const modVisibilidade = linhasVisibilidade.reduce((s, l) => s + (semMarca.has(l.marca) ? 0 : l.valor ?? 0), 0);
 
   const penalidadeDoAtaque = (acaoToken?.penalidadeAlcance ?? 0) + (acaoToken?.penalidadeRajada ?? 0);
+
+  const passaNoColapso = (d: number) => (ultimoTeste ? d === DADO_DO_ULTIMO_TESTE : d + valorAtributo >= CD_DO_COLAPSO);
+  const mostrarColapso = (d: number) => {
+    const total = ultimoTeste ? d : d + valorAtributo, cd = ultimoTeste ? DADO_DO_ULTIMO_TESTE : CD_DO_COLAPSO, margem = total - cd;
+    setResultado({
+      atributoId, atributoNome: nomeAtributo(atributoId), atributoValor: ultimoTeste ? 0 : valorAtributo,
+      periciaValor: 0, modificador: 0, dados: [d], dadoEscolhido: d, total, cd, sucesso: margem >= 0, margem, classificacaoMargem: classificarMargem(margem),
+    });
+  };
+  const limite = limiteSobrecarga(api.character), usada = api.character.sobrecarga_usada_dia ?? 0, d4DaTroca = d4DoProximoPonto(api.character, limite);
+  const escolherDado = async (usar: boolean) => {
+    if (!troca || prefill.tipo !== "colapso" || rolando || !rolarNaMesa) return;
+    setRolando(true);
+    const d4 = usar && d4DaTroca ? (await rolarNaMesa(Array.from({ length: d4DaTroca }, (_, i): PhysicsDieSpec => ({ id: `integridade-${i}`, sides: 4, sobrecarga: true, accent: COR_SOBRECARGA, corpo: "brasa" })), COR_SOBRECARGA, 0.4, visibilidade)).map((d) => d.value) : [];
+    const dado = usar ? troca.sobrecarga : troca.normal;
+    api.aplicarTesteDeColapso(prefill.recurso, dado, usar ? d4 : undefined);
+    mostrarColapso(dado);
+    setTroca(null);
+    setRolando(false);
+  };
 
   const doRoll = useCallback(async (forca: number) => {
     if (rolando || !rolarNaMesa || (acaoToken && resultado)) return;
@@ -212,20 +244,10 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     const dadoSobrecarga = fisicos.find((d) => d.id === "sobrecarga-0")?.value ?? null;
 
     if (testeColapso) {
-      // Colapso: o maior d8 contra o limiar. Não vira `rolagem_pericia`
-      // (o log de teste é 1d10): quem registra é o próprio Colapso.
-      const maior = Math.max(...dados);
-      const limiar = Number.parseInt(cdInput, 10);
-      const margem = Number.isFinite(limiar) ? maior - limiar : undefined;
-      setResultado({
-        atributoId, atributoNome: nomeAtributo(atributoId), atributoValor: valorAtributo,
-        periciaValor: 0, modificador: 0, dados, dadoEscolhido: maior, total: maior,
-        cd: Number.isFinite(limiar) ? limiar : undefined,
-        sucesso: margem == null ? undefined : margem >= 0,
-        margem,
-        classificacaoMargem: margem == null ? undefined : classificarMargem(margem),
-      });
-      api.aplicarTesteDecisivoColapso(dados);
+      // Quem registra no chat é o próprio Colapso, não `rolagem_pericia`.
+      const [normal] = dados;
+      if (dadoSobrecarga !== null && !passaNoColapso(normal) && passaNoColapso(dadoSobrecarga)) setTroca({ normal, sobrecarga: dadoSobrecarga });
+      else { api.aplicarTesteDeColapso(prefill.recurso, normal); mostrarColapso(normal); }
       setRolando(false);
       setLanded(true);
       setTimeout(() => setLanded(false), 500);
@@ -249,6 +271,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
       visibilidade,
       intencao: acaoToken ? { tipo: "ATAQUE", nome: acaoToken.nome } : prefill.tipo === "defesa"
         ? { tipo: "DEFESA", nome: nomeDefesa }
+        : prefill.tipo === "ataque" ? { tipo: "ATAQUE", nome: prefill.acao }
         : prefill.tipo === "acao" ? { tipo: "AÇÃO", nome: prefill.acao } : null,
       // Ataque contestado: os dados vão para o cartão do ataque, não
       // para um cartão de rolagem à parte.
@@ -281,12 +304,12 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
   }, [api, atributoId, brecha, cdInput, facesDoTeste, mods, modVisibilidade, periciaId, podeBrecha, prefill, quantidadeDados, rolando, rolarNaMesa, testeColapso, visibilidade, acaoToken, penalidadeDoAtaque, resultado, nomeDefesa, rolaSobrecarga]);
 
   // Sem mesa para os dados caírem, a janela aparece como sempre.
-  const automatica = acaoToken?.forca != null && !!rolarNaMesa;
+  const automatica = (acaoToken?.forca != null || !!direto) && !!rolarNaMesa;
   const jaRolou = useRef(false);
   useEffect(() => {
     if (!automatica || jaRolou.current) return;
     jaRolou.current = true;
-    void doRoll(acaoToken!.forca!);
+    void doRoll(acaoToken?.forca ?? forcaDoUltimoToque());
   }, [automatica, acaoToken, doRoll]);
 
   /* Rolagem de uma AÇÃO DO TOKEN (depois de confirmar o ataque) fecha
@@ -313,10 +336,11 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     return () => clearTimeout(t);
   }, [estiloFicha, testeColapso, foraDaMesa, resultado, onFechar]);
 
-  if (automatica) return null;
+  // Fora da mesa não há chat ao lado: a rolagem direta termina na janela, com o resultado.
+  if (automatica && !(direto && foraDaMesa && resultado)) return null;
 
-  // Linha de modo da janela: só o teste decisivo de Colapso usa.
-  const modo = "colapso · teste decisivo · maior d8";
+  // Linha de modo da janela: só o teste de Colapso usa.
+  const modo = "teste de colapso";
 
   // A vitrine F (a mesma da ferramenta Rolar Dados da mesa) lê o teste
   // neste formato; a regra continua sendo a do Console (`api.rolarTeste`).
@@ -331,8 +355,8 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     dados: resultado.dados,
     maiorDado: resultado.dadoEscolhido,
     faces: facesDoTeste,
-    // No Colapso o atributo diz quantos d8, não soma.
-    atributo: testeColapso ? null : { nome: resultado.atributoNome, valor: resultado.atributoValor },
+    // No último teste de Colapso, só o dado conta.
+    atributo: ultimoTeste ? null : { nome: resultado.atributoNome, valor: resultado.atributoValor },
     pericia: resultado.periciaNome ?? null,
     periciaValor: resultado.periciaValor,
     modificador: resultado.modificador,
@@ -364,7 +388,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     const total = valorAtributo + valorPericia + modVisibilidade + mods + penalidadeDoAtaque - penalidade;
     const cdNum = cdInput.trim() === "" ? null : Number.parseInt(cdInput, 10);
     const cd = cdNum != null && Number.isFinite(cdNum) && cdNum > 0 ? cdNum : null;
-    const corColapso = api.character.colapso?.tipo === "pe" || atributoId === "mente" ? "pe" : "pv";
+    const corColapso = prefill.tipo === "colapso" ? prefill.recurso : "pv";
     const cor = testeColapso ? COR_COLAPSO[corColapso] : corDoAtributo(atributoId);
     const escolherDefesa = (t: TipoDefesa, per?: string) => {
       const id = per ?? DEFESAS[t].pericias[0];
@@ -393,17 +417,22 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     const faixa = resultado?.classificacaoMargem ? RESULTS[resultado.classificacaoMargem as ResultKey] : null;
     return (
       <RolagemJanela
-        titulo={testeColapso ? "Teste decisivo" : acaoToken ? acaoToken.nome : prefill.tipo === "acao" && prefill.acao ? prefill.acao : defesaTipo ? nomeDefesa : pericia?.nome ?? nomeAtributo(atributoId)}
+        titulo={testeColapso ? (ultimoTeste ? "Último teste" : "Teste de Colapso") : acaoToken ? acaoToken.nome : (prefill.tipo === "acao" || prefill.tipo === "ataque") && prefill.acao ? prefill.acao : defesaTipo ? nomeDefesa : pericia?.nome ?? nomeAtributo(atributoId)}
         cor={cor}
-        sub={[<span key="a" className="pf-tag" style={{ color: cor }}>{nomeAtributo(atributoId)}</span>, <span key="r" className="pf-tag hx-dim">{acaoToken || prefill.tipo === "acao" ? (pericia?.nome ?? rotulo) : rotulo}</span>, ...(acaoToken?.penalidadeAlcance ? [<span key="al" className="pf-tag hx-dim">alcance {acaoToken.penalidadeAlcance}</span>] : [])]}
+        sub={[<span key="a" className="pf-tag" style={{ color: cor }}>{nomeAtributo(atributoId)}</span>, <span key="r" className="pf-tag hx-dim">{acaoToken || prefill.tipo === "acao" || prefill.tipo === "ataque" ? (pericia?.nome ?? rotulo) : rotulo}</span>, ...(acaoToken?.penalidadeAlcance ? [<span key="al" className="pf-tag hx-dim">alcance {acaoToken.penalidadeAlcance}</span>] : []), ...(modoDeAtaque?.dano ? [<span key="d" className="pf-tag hx-dim">Dano {modoDeAtaque.dano}</span>] : [])]}
         onFechar={onFechar}
         colapso={testeColapso ? {
-          dados: `${quantidadeDados}d${facesDoTeste}`,
-          cd: cd ?? 0,
-          descricao: `Teste imediato do 3º segmento: o maior d${facesDoTeste} contra ${cd ?? "—"}. Com ${cd ?? "—"}, o Colapso se mantém por mais uma rodada; abaixo disso, ${corColapso === "pe" ? "coma profundo, fora de jogo." : "morte."}`,
+          dados: ultimoTeste ? `1d${FACES_DO_TESTE}` : `1d${FACES_DO_TESTE} ${sinal(valorAtributo)}`,
+          alvo: ultimoTeste ? { rotulo: "No dado", valor: DADO_DO_ULTIMO_TESTE } : { rotulo: "CD", valor: CD_DO_COLAPSO },
+          descricao: ultimoTeste ? `O marcador está cheio. Um 10 no dado garante mais uma rodada; qualquer outro resultado é ${corColapso === "pe" ? "coma profundo" : "morte"}.`
+            : `Com ${CD_DO_COLAPSO} ou mais, resiste mais uma rodada. Abaixo disso, o marcador avança 1 segmento.`,
           resultado: resultado ? {
-            dados: resultado.dados, maior, ok: !!resultado.sucesso,
-            texto: resultado.sucesso ? "Mantém por mais uma rodada" : corColapso === "pe" ? "Coma profundo · fora de jogo" : "Morte",
+            dado: resultado.dadoEscolhido, total: ultimoTeste ? null : resultado.total, ok: !!resultado.sucesso,
+            texto: resultado.sucesso ? "Resiste mais uma rodada" : !ultimoTeste ? "O marcador avança 1" : corColapso === "pe" ? "Coma profundo" : "Morte",
+          } : undefined,
+          troca: troca ? {
+            ...troca, ocupada: rolando, onEscolher: (usar) => void escolherDado(usar),
+            preco: [`Sobrecarga ${usada} → ${usada + 1} de ${limite}`, usada < limite && usada + 1 >= limite && api.character.ruptura_desde_descanso !== true && "Ruptura", d4DaTroca > 0 && `–${d4DaTroca}d4 de Integridade`].filter(Boolean).join(" · "),
           } : undefined,
         } : undefined}
         formula={testeColapso ? undefined : { partes, total: sinal(total) }}
@@ -415,6 +444,10 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
           id: t, nome: DEFESAS[t].nome, sel: defesaTipo === t,
           dica: DEFESAS[t].pericias.map((x) => pericias.find((y) => y.id === x)?.nome ?? x).join(" / "),
           escolher: () => escolherDefesa(t),
+        })) : undefined}
+        modos={prefill.tipo === "ataque" && prefill.modos.length > 1 ? prefill.modos.map((m) => ({
+          id: m.id, nome: m.nome, sel: m.id === modoId,
+          escolher: () => { setModoId(m.id); setPericiaId(m.periciaId); setAtributoId(api.atributoDaPericia(m.periciaId)); },
         })) : undefined}
         resistir={defesaTipo === "resistir" ? DEFESAS.resistir.pericias.map((x) => ({
           id: x, nome: pericias.find((y) => y.id === x)?.nome ?? x, valor: api.character.pericias[x] ?? 0,
@@ -453,7 +486,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
         erro={erroRolagem}
         rolar={{
           pode: podeRolar,
-          detalhe: testeColapso ? `${quantidadeDados}d${facesDoTeste} · maior · CD ${cd ?? "—"}` : `1d${FACES_DO_TESTE}${sinal(total)}${cd ? ` · CD ${cd}` : ""}`,
+          detalhe: testeColapso ? (ultimoTeste ? `1d${FACES_DO_TESTE} · 10 no dado` : `1d${FACES_DO_TESTE}${sinal(valorAtributo)} · CD ${CD_DO_COLAPSO}`) : `1d${FACES_DO_TESTE}${sinal(total)}${cd ? ` · CD ${cd}` : ""}`,
           onRoll: (forca) => void doRoll(forca),
           onCarga: setCarga,
         }}

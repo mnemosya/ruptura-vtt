@@ -37,20 +37,26 @@ export interface GmDamageResult {
   after: number;
 }
 
+/** PV e Mana param em zero; o PE desce até −⌈máximo/2⌉, onde começa o Colapso mental. */
+export function pisoPeNegativo(peMax: number): number {
+  const max = Number.isFinite(peMax) && peMax > 0 ? Math.trunc(peMax) : 0;
+  return -Math.max(1, Math.ceil(max / 2));
+}
+
 /**
- * Aplica dano a PV ou PE — nunca abaixo de 0. Reaproveita
+ * Aplica dano a PV (até 0) ou PE (até `pisoPe`). Reaproveita
  * `detectCollapseOnResourceChange` (mesma regra da ficha) para
  * detectar início/fim de Colapso na mesma mudança.
  */
-export function applyGmDamage(character: Character, resource: "pv" | "pe", amount: number, nowIso: string): GmDamageResult {
+export function applyGmDamage(character: Character, resource: "pv" | "pe", amount: number, nowIso: string, pisoPe = 0): GmDamageResult {
   const recursos = { ...RECURSOS_PADRAO, ...character.recursos_atuais };
   const before = recursos[resource];
   const pvDamage = resource === "pv" ? applyDamageThroughTemporaryPv(character, amount) : null;
-  const after = pvDamage?.pvAfter ?? Math.max(0, before - Math.max(0, Math.trunc(amount)));
+  const after = pvDamage?.pvAfter ?? Math.min(before, Math.max(pisoPe, before - Math.max(0, Math.trunc(amount))));
   const beforePvPe: ResourceSnapshot = { pv: recursos.pv, pe: recursos.pe };
   const afterPvPe: ResourceSnapshot = { ...beforePvPe, [resource]: after };
   const baseChar: Character = pvDamage?.character ?? { ...character, recursos_atuais: { ...recursos, [resource]: after } };
-  const colapso = detectCollapseOnResourceChange(baseChar, beforePvPe, afterPvPe, nowIso);
+  const colapso = detectCollapseOnResourceChange(baseChar, beforePvPe, afterPvPe, nowIso, pisoPe);
   return { character: colapso.character, before, after };
 }
 
@@ -90,7 +96,7 @@ export function applyGmHealing(
     }
     const beforePvPe: ResourceSnapshot = { pv: recursos.pv, pe: recursos.pe };
     const afterPvPe: ResourceSnapshot = { ...beforePvPe, [resource]: after };
-    const colapso = detectCollapseOnResourceChange(nextCharacter, beforePvPe, afterPvPe, nowIso);
+    const colapso = detectCollapseOnResourceChange(nextCharacter, beforePvPe, afterPvPe, nowIso, resource === "pe" ? pisoPeNegativo(max) : 0);
     nextCharacter = colapso.character;
   }
 

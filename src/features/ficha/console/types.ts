@@ -10,6 +10,7 @@
  * removido sem levar lógica junto.
  */
 
+import type { TipoDeColapso } from "@/lib/character/collapse";
 import type { WalletId } from "@/lib/character/inventory";
 import type { ComponentProps } from "react";
 import type { SpellsTab } from "@/features/ficha/character-sheet/components/SpellsTab";
@@ -155,7 +156,8 @@ export interface ConsoleApi {
   }) => RupturaRollResult;
 
   /** Grava PV/PE/Mana — passa por `updateRecursoAtual` (cura automática + colapso). */
-  editarRecurso: (id: RecursoEditavel, valor: number, opcoes?: { confirmarRetorno?: boolean }) => void;
+  /** `temporario`: quanto sobra do PV ou da Mana temporária, quando o gasto passou por ele. */
+  editarRecurso: (id: RecursoEditavel, valor: number, opcoes?: { confirmarRetorno?: boolean; temporario?: number }) => void;
   /** Idem, para a trilha de Integridade (mesmo `updateRecursoAtual`, chave "integridade"). */
   editarIntegridade: (valor: number) => void;
   /** Escolhe uma distorção de identidade do capítulo 19; vazio deixa a vaga por registrar. */
@@ -186,16 +188,19 @@ export interface ConsoleApi {
   /** Resolve a Ruptura pendente (RUPTURA 1.2): preço + Marca + Traço de uma vez. Devolve o erro, ou `null`. */
   ruptura?: { resolver: (escolha: EscolhaRuptura) => string | null };
 
-  avancarColapso: () => void;
-  aplicarTesteDecisivoColapso: (dados: number[]) => void;
-  estabilizarColapso: () => void;
+  /** Sem `tipo`, o Colapso principal: os dois podem valer ao mesmo tempo. */
+  avancarColapso: (tipo?: TipoDeColapso) => void;
+  /** `d4`: o dado é o de Sobrecarga, e a troca custa 1 ponto (com os d4 de Integridade além do limite). */
+  aplicarTesteDeColapso: (tipo: TipoDeColapso, dado: number, d4?: number[]) => void;
+  estabilizarColapso: (tipo?: TipoDeColapso) => void;
   /** Desfaz o Estabilizar (o dano da mesma dimensão também retoma sozinho). */
-  retomarColapso: () => void;
+  retomarColapso: (tipo?: TipoDeColapso) => void;
 
   /** Move um item entre mochila/equipado/empunhado/acesso rápido. */
   equiparNoSlot: (instanceId: string, slot: BodySlotId) => void;
   reordenarInventario?: (id: string, targetId: string, side: "antes" | "depois") => void;
-  desequipar: (instanceId: string) => void;
+  /** Com `slot`, esvazia só aquele encaixe: o kit que está nas duas mãos fica na outra. */
+  desequipar: (instanceId: string, slot?: BodySlotId) => void;
   /** MIT (armadura) e PD (escudo) atuais da instância. */
   /** Com `regiao`, a MIT só daquela região (armadura que cobre mais de uma). */
   definirMit: (instanceId: string, valor: number, regiao?: string) => void;

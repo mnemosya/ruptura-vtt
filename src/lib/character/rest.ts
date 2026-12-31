@@ -23,6 +23,8 @@
 
 import type { Character, CharacterResources, DerivedStats, TemporaryEffect } from "./types";
 import { resetClassLongRest } from "./classManagement";
+import { detectCollapseOnResourceChange, zerarColapsosDoDescanso } from "./collapse";
+import { pisoPeNegativo } from "./gmActions";
 import { resetOverloadForLongRest } from "./overload";
 import { expireRestTemporaryEffects } from "./temporaryEffects";
 import { restaurarArsDescansoLongo } from "./escalpos";
@@ -132,8 +134,9 @@ export function applyLongRest(character: Character, derived: DerivedStats, nowIs
 
   // Efeitos temporários "até o próximo descanso longo" expiram aqui (checkpoint pós-v0.71).
   const restExpiry = expireRestTemporaryEffects(resetOverloadForLongRest(character), nowIso);
+  const recuperado = zerarColapsosDoDescanso(detectCollapseOnResourceChange(resetClassLongRest(restExpiry.character), { pv: before.pv, pe: before.pe }, { pv: pvNovo, pe: peNovo }, nowIso, pisoPeNegativo(peMax)).character);
   const nextCharacter: Character = restaurarArsDescansoLongo({
-    ...resetClassLongRest(restExpiry.character),
+    ...recuperado,
     recursos_atuais,
     metadados: { ...character.metadados, schema_version: character.metadados?.schema_version ?? 1, atualizado_em: nowIso },
   });

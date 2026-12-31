@@ -4,6 +4,7 @@ import { useClassePublicada } from "@/features/ficha/console/useClassePublicada"
 import { applyWorkshop } from "@/lib/character/workshop";
 import { applyClassCommand, guardDefenseBonus, progression, resetRoundPaWithClass } from "@/lib/character/classManagement";
 import { ehCuraHabilidade, montarRegistroHabilidade, montarRegistrosManobra, type CuraHabilidadeId } from "@/lib/character/classAbilityLog";
+import { nasDuasMaos } from "@/lib/character/kits";
 import { somarPaGastos } from "@/lib/character/paGastos";
 import { d4DeExcesso, dadosDoSurto, receberSobrecarga } from "@/lib/character/overload";
 import { limiteSobrecarga, removerUltimoSurto, resolverRupturaV12, type EscolhaRuptura } from "@/lib/character/rupturaV12";
@@ -54,6 +55,11 @@ import {
   detectCollapseOnResourceChange,
   pisoPeNegativo,
   advanceCollapseSegment,
+  colapsoAtivo,
+  colapsosAtivos,
+  passarRodadaDoColapso,
+  LADOS_DO_COLAPSO,
+  type TipoDeColapso,
   stabilizeCollapse,
   resumeCollapse,
   confirmReturnAfterCollapseOutcome,
@@ -84,6 +90,7 @@ import {
   purchaseItem,
   setItemLoadoutState,
   setItemEmEncaixe,
+  tirarDoEncaixe,
   applyToqueDeMidas,
   endToqueDeMidas,
   applyShieldDamage,
@@ -141,6 +148,7 @@ import {
   rollSpellHeal,
   prepareSpellCastResolution,
   rollSpellAttack,
+  rolagemDoAcerto,
   learnSpell,
   forgetSpell,
   isSpellLearned,
@@ -190,6 +198,7 @@ import type {
 import type { TechnicalContentItem } from "@/lib/content";
 import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";
 import { lerPermissaoNaFicha } from "@/lib/campaign/sessionActions";
+import { cobrarSobrecarga } from "@/lib/character/sobrecargaCobranca";
 import { resolverPericia, rollPericia, type PreparedRoll } from "@/lib/dice";
 import { addLog } from "@/lib/table/storage";
 import { mandarParaBandoAction } from "@/features/vtt/painel/acoes/bandoPainel";
@@ -214,6 +223,7 @@ import { ataqueCorpoACorpo } from "@/lib/character/attackWeapon";
 import { deriveItemUseKind, getItemUsePreview, getItemUsePaCost, formulasRoladasDoItem, dadosDaFormula, rngDeFaces } from "@/lib/character/itemUse";
 import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import { COR_DOS_DADOS_DA_MAGIA } from "@/features/vtt/dados3d/coresDosDados";
+import { ehMagista } from "@/features/vtt/combate/arsenal";
 import { registrarRolagemPericiaAction } from "@/features/vtt/painel/acoes/rolagemPainel";
 import { fazerManutencaoClasseAction } from "@/features/vtt/painel/acoes/habilidadesClasse";
 import type { TurnWindow } from "@/lib/table/turnTrack";
@@ -424,6 +434,9 @@ export default function CharacterSheetClient({
     // A física devolve na ordem em que os corpos pararam: volta à ordem do pedido.
     return pedido.map((d) => ({ value: fisicos.find((f) => f.id === d.id)?.value ?? 1, sides: d.sides }));
   }
+  const d10 = () => 1 + Math.floor(Math.random() * 10);
+  /** Quem é magista rola junto o Dado de Sobrecarga: a troca é no cartão do chat. */
+  const dadoDeSobrecarga = () => (ehMagista(characterRef.current) ? d10() : null);
   const characterRef = useRef(character);
   characterRef.current = character;
   // Último payload conhecido como "igual ao banco" — atualizado sempre
@@ -1492,7 +1505,7 @@ export default function CharacterSheetClient({
     characterRef.current = comDano.character;
     setCharacter(comDano.character);
     if (comDano.meta.collapseStarted) {
-      addLogEntry("recurso", "Colapso iniciado (PE no limite) — Inconsciente aplicado.");
+      addLogEntry("recurso", "Colapso mental: Delirando.");
       void persistCollapseEvent("collapse_started", { tipo: comDano.meta.collapseStarted });
     }
     const dadoUnico = getOverloadSurgeDamageDie(overloadRules);
@@ -1614,7 +1627,6 @@ export default function CharacterSheetClient({
           character: finalCharacter,
           resource,
           damageAmount: resource === "pv" ? pvDelta : peDelta,
-          rules: regras?.colapso,
           round: finalCharacter.current_round,
           scene: finalCharacter.current_scene,
           nowIso,
@@ -1637,7 +1649,7 @@ export default function CharacterSheetClient({
    * tudo combinado num único `setCharacter`, para nunca existir um
    * estado intermediário inconsistente.
    */
-  function updateRecursoAtual(id: keyof CharacterResources, rawValue: number, opcoes?: { confirmarRetorno?: boolean }) {
+  function updateRecursoAtual(id: keyof CharacterResources, rawValue: number, opcoes?: { confirmarRetorno?: boolean; temporario?: number }) {
     const anterior = character.recursos_atuais?.[id] ?? 0;
     const novo = parseRecursoAtual(rawValue, id === "pe" ? pisoPeNegativo(derivados.pe_max) : 0);
 
@@ -1652,11 +1664,17 @@ export default function CharacterSheetClient({
 
       const retornoConfirmado = opcoes?.confirmarRetorno === true && (
         id === "pv" && character.colapso?.desfecho === "morte" && novo >= 1
-        || id === "pe" && character.colapso?.desfecho === "coma" && novo >= pisoPeNegativo(derivados.pe_max) + 1
+        || id === "pe" && [character.colapso, character.colapso_simultaneo].some((q) => q?.desfecho === "coma") && novo >= pisoPeNegativo(derivados.pe_max) + 1
       );
-      const finalCharacter = retornoConfirmado
+      let finalCharacter = retornoConfirmado
         ? confirmReturnAfterCollapseOutcome(result.character, nowIso)
         : result.character;
+      const idTemporario = id === "pv" ? "pv_temporario" : id === "mana" ? "mana_temporaria" : null;
+      const temporarioAntes = idTemporario ? character.recursos_atuais?.[idTemporario] ?? 0 : 0;
+      if (idTemporario && opcoes?.temporario !== undefined && opcoes.temporario !== temporarioAntes) {
+        finalCharacter = { ...finalCharacter, recursos_atuais: { ...finalCharacter.recursos_atuais, [idTemporario]: opcoes.temporario } };
+        addLogEntry("recurso", `${RECURSO_LABELS[idTemporario]}: ${temporarioAntes} → ${opcoes.temporario}`);
+      }
       characterRef.current = finalCharacter;
       setCharacter(finalCharacter);
       if (novo !== anterior) {
@@ -1666,7 +1684,7 @@ export default function CharacterSheetClient({
         void handleAutoHealRemovals(result.meta.autoRemovedConditions ?? [], beforePvPe.pv, id === "pv" ? novo : beforePvPe.pv);
       }
       if (result.meta.collapseStarted) {
-        addLogEntry("recurso", `Colapso iniciado (${result.meta.collapseStarted === "pv" ? "PV" : "PE"} a 0) — Inconsciente aplicado.`);
+        addLogEntry("recurso", result.meta.collapseStarted === "pv" ? "Colapso físico: Morrendo e Caído." : "Colapso mental: Delirando.");
         void persistCollapseEvent("collapse_started", { tipo: result.meta.collapseStarted });
       }
       if (result.meta.collapseEnded) {
@@ -1674,8 +1692,8 @@ export default function CharacterSheetClient({
         void persistCollapseEvent("collapse_ended", { tipo: result.meta.collapseEnded, motivo: "cura" });
       }
       if (retornoConfirmado) {
-        addLogEntry("recurso", `${character.colapso?.desfecho === "morte" ? "Morte" : "Coma"} encerrado por retorno confirmado — personagem volta à atividade; cicatriz pendente.`);
-        void persistCollapseEvent("collapse_ended", { tipo: id, motivo: "retorno_confirmado", desfechoAnterior: character.colapso?.desfecho });
+        addLogEntry("recurso", `${id === "pv" ? "Morte" : "Coma"} encerrado por retorno confirmado: volta à atividade, com cicatriz pendente.`);
+        void persistCollapseEvent("collapse_ended", { tipo: id, motivo: "retorno_confirmado", desfechoAnterior: id === "pv" ? "morte" : "coma" });
       }
       if ((result.meta.collapseAdvanceLogs?.length ?? 0) > 0) {
         for (const line of result.meta.collapseAdvanceLogs ?? []) addLogEntry("recurso", line);
@@ -1726,47 +1744,56 @@ export default function CharacterSheetClient({
     }
   }
 
-  /** Botão "Estabilizar Colapso" — interrompe avanço de segmento, NUNCA cura nem remove Inconsciente (regra explícita do PRD). */
-  function handleStabilizeCollapse() {
-    const nowIso = new Date().toISOString();
-    setCharacter((prev) => stabilizeCollapse(prev, nowIso));
-    addLogEntry("recurso", "Colapso estabilizado — avanço de segmento interrompido (não cura).");
-    void persistCollapseEvent("collapse_stabilized", { tipo: character.colapso?.tipo ?? null });
+  const NOME_DO_COLAPSO = { pv: "Colapso físico", pe: "Colapso mental" } as const;
+  const tipoDoColapso = (tipo?: TipoDeColapso): TipoDeColapso | null => tipo ?? colapsosAtivos(characterRef.current)[0]?.tipo ?? null;
+
+  /** Botão "Estabilizar": o marcador para. Não cura nem tira Morrendo, Delirando ou Inconsciente. */
+  function handleStabilizeCollapse(qual?: TipoDeColapso) {
+    const nowIso = new Date().toISOString(), tipo = tipoDoColapso(qual);
+    if (!tipo) return;
+    setCharacter((prev) => stabilizeCollapse(prev, nowIso, tipo));
+    addLogEntry("recurso", `${NOME_DO_COLAPSO[tipo]} estabilizado: o marcador parou.`);
+    void persistCollapseEvent("collapse_stabilized", { tipo });
   }
 
-  /** Botão "Retomar" — desfaz o Estabilizar: o avanço de segmento volta a valer. */
-  function handleResumeCollapse() {
-    if (!character.colapso?.ativo || !character.colapso.estabilizado) return;
-    setCharacter((prev) => resumeCollapse(prev));
-    addLogEntry("recurso", "Colapso retomado — avanço de segmento volta a valer.");
-    void persistCollapseEvent("collapse_resumed", { tipo: character.colapso?.tipo ?? null, segmentos: character.colapso?.segmentos ?? null });
+  /** Botão "Retomar": desfaz o Estabilizar. */
+  function handleResumeCollapse(qual?: TipoDeColapso) {
+    const tipo = tipoDoColapso(qual), colapso = tipo && colapsoAtivo(characterRef.current, tipo);
+    if (!tipo || !colapso?.estabilizado) return;
+    setCharacter((prev) => resumeCollapse(prev, tipo));
+    addLogEntry("recurso", `${NOME_DO_COLAPSO[tipo]} retomado: o marcador voltou a correr.`);
+    void persistCollapseEvent("collapse_resumed", { tipo, segmentos: colapso.segmentos });
   }
 
-  /** Botão "Avançar segmento manualmente" — sem fim de rodada automático ainda (checkpoint v0.38). */
-  function handleAdvanceCollapseSegmentManual() {
-    const nowIso = new Date().toISOString();
-    const result = advanceCollapseSegment(character, "manual", nowIso);
+  /** Clicar no próximo segmento do marcador. */
+  function handleAdvanceCollapseSegmentManual(qual?: TipoDeColapso) {
+    const tipo = tipoDoColapso(qual);
+    if (!tipo) return;
+    const result = advanceCollapseSegment(characterRef.current, "manual", new Date().toISOString(), tipo);
     setCharacter(result.character);
-    addLogEntry("recurso", `Colapso — segmento avançado manualmente: ${result.segmentos}/${MAX_COLLAPSE_SEGMENTS}.`);
-    void persistCollapseEvent("collapse_advanced", { segmentos: result.segmentos, motivo: "manual", tipo: character.colapso?.tipo ?? null });
+    addLogEntry("recurso", `${NOME_DO_COLAPSO[tipo]}: marcador em ${result.segmentos} de ${MAX_COLLAPSE_SEGMENTS}.`);
+    void persistCollapseEvent("collapse_advanced", { segmentos: result.segmentos, motivo: "manual", tipo });
   }
 
-  /** Atalho do Console em 3/3 — resolve só o teste decisivo, sem encerrar a rodada. */
-  async function handleResolveCollapseDecisiveTest(dados: number[]) {
+  /** O teste de Colapso feito pela ficha, sem encerrar a rodada. */
+  async function handleResolveCollapseTest(tipo: TipoDeColapso, dado: number, d4?: number[]) {
     const current = characterRef.current;
-    if (!current.colapso?.ativo || current.colapso.estabilizado || current.colapso.segmentos < MAX_COLLAPSE_SEGMENTS) return;
+    if (!colapsoAtivo(current, tipo) || colapsoAtivo(current, tipo)?.estabilizado) return;
+    const cobrado = d4 ? cobrarSobrecarga(current, limiteSobrecarga(current, regras?.sobrecarga), d4) : null;
 
     const result = resolveCollapseEndRound({
-      character: current,
-      rules: regras?.colapso,
+      character: cobrado?.character ?? current,
       round: current.current_round ?? 1,
       scene: current.current_scene ?? 1,
       nowIso: new Date().toISOString(),
-      dados,
+      dados: [dado],
+      tipo,
+      manual: true,
     });
 
     characterRef.current = result.character;
     setCharacter(result.character);
+    if (cobrado) addLogEntry("recurso", `Dado de Sobrecarga no teste de Colapso: ${cobrado.cobranca.titulo} (${cobrado.cobranca.detalhe}).`);
     for (const line of result.logs) addLogEntry("recurso", line);
     for (const warning of result.warnings) addLogEntry("recurso", `⚠ ${warning}`);
 
@@ -1787,30 +1814,9 @@ export default function CharacterSheetClient({
     }
   }
 
-  /**
-   * Botões "Teste de Colapso — Corpo/Mente CD 7" — rola sem perícia
-   * (só o atributo puro, como pede o PRD 10.7: "teste simples de
-   * Corpo/Mente"); resultado abaixo de 7 avança 1 segmento.
-   */
-  function handleRollCollapseTest(atributoId: "corpo" | "mente") {
-    const atributoDef = regras?.atributos.find((a) => a.id === atributoId);
-    const resultado = rollPericia({
-      atributoId,
-      atributoNome: atributoDef?.nome ?? atributoId,
-      atributoValor: character.atributos[atributoId],
-      modificador: 0,
-      cd: 7,
-    });
-    const nowIso = new Date().toISOString();
-    addLogEntry(
-      "recurso",
-      `Teste de Colapso — ${atributoDef?.nome ?? atributoId} CD 7: total ${resultado.total} — ${resultado.sucesso ? "mantém" : "avança segmento"}.`,
-    );
-    if (!resultado.sucesso) {
-      const result = advanceCollapseSegment(character, `teste_${atributoId}`, nowIso);
-      setCharacter(result.character);
-      void persistCollapseEvent("collapse_advanced", { segmentos: result.segmentos, motivo: `teste_${atributoId}`, total: resultado.total, tipo: character.colapso?.tipo ?? null });
-    }
+  /** Rola 1d10 e aplica o teste de Colapso daquele tipo. */
+  function handleRollCollapseTest(tipo: TipoDeColapso) {
+    void handleResolveCollapseTest(tipo, 1 + Math.floor(Math.random() * LADOS_DO_COLAPSO));
   }
 
   /**
@@ -1977,13 +1983,10 @@ export default function CharacterSheetClient({
     const scene = current.current_scene ?? 1;
     const nowIso = new Date().toISOString();
 
-    // Colapso (checkpoint v0.51): teste/avanço/desfecho de fim de rodada
-    // ANTES das condições, a partir da regra canônica `regras.colapso`
-    // (mesma ordem de `endRound.ts` da mesa). Um colapso iniciado pelo
-    // dano de condição desta rodada só é testado na próxima.
+    // O teste de Colapso vem antes das condições, como em `endRound.ts`.
+    // Quem caiu nesta rodada só testa no fim da próxima.
     const collapseResult = resolveCollapseEndRound({
       character: current,
-      rules: regras?.colapso,
       round,
       scene,
       nowIso,
@@ -1995,11 +1998,10 @@ export default function CharacterSheetClient({
       round,
       scene,
       nowIso,
-      collapseRules: regras?.colapso,
     });
 
     let nextCharacter = resolved.character;
-    nextCharacter = resetRoundPaWithClass(nextCharacter);
+    nextCharacter = resetRoundPaWithClass(passarRodadaDoColapso(nextCharacter));
     nextCharacter = resetRoundReactionState(nextCharacter);
 
     const paReduction = applyRoundScopedPaReductions({
@@ -2079,7 +2081,6 @@ export default function CharacterSheetClient({
       outcome,
       conditions: conditionContents,
       nowIso,
-      collapseRules: regras?.colapso,
     });
     characterRef.current = result.character;
     setCharacter(result.character);
@@ -3085,13 +3086,14 @@ export default function CharacterSheetClient({
     // Ataque mágico (checkpoint pós-v0.70) — só rola quando o payload estrutura
     // perícia+atributo de acerto (atributoAtaque "vertente"); nunca inventa fallback.
     const attackRoll = resolution.attackProfile.isAttack
-      ? rollSpellAttack({ spell, character: current, vertenteLevel, dado: pedidos.at(-1)?.tipo === "ataque" ? faces?.at(-1)?.value : undefined })
+      ? rollSpellAttack({ spell, character: current, vertenteLevel, dado: pedidos.at(-1)?.tipo === "sobrecarga" ? faces?.at(-2)?.value : undefined })
       : null;
+    const sobrecargaDoAcerto = attackRoll ? faces?.at(-1)?.value ?? d10() : null;
     if (resolution.attackProfile.isAttack) {
       if (attackRoll) {
         addLogEntry(
           "recurso",
-          `Ataque mágico — ${current.nome} conjurou ${spell.nome}: total ${attackRoll.total}${resolution.damage ? `, dano ${resolution.damage.result} (${resolution.damage.tipoDano})` : ""}. Resolva em /dev/table.`,
+          `Ataque mágico — ${current.nome} conjurou ${spell.nome}: total ${attackRoll.total} (Dado de Sobrecarga: ${sobrecargaDoAcerto})${resolution.damage ? `, dano ${resolution.damage.result} (${resolution.damage.tipoDano})` : ""}. Resolva em /dev/table.`,
         );
       } else if (resolution.attackProfile.notRollableReason) {
         addLogEntry("recurso", `Ataque mágico — ${resolution.attackProfile.notRollableReason}`);
@@ -3100,6 +3102,10 @@ export default function CharacterSheetClient({
 
     if (selectedCampaignId) {
       try {
+        if (attackRoll) await addLog({
+          campaignId: selectedCampaignId, characterId: characterId ?? undefined, type: "rolagem_pericia", visibility: contexto?.logVisibility ?? "public",
+          payload: rolagemDoAcerto(attackRoll, sobrecargaDoAcerto, { id: characterId ?? null, nome: current.nome }, spell.nome),
+        });
         await addLog({
           campaignId: selectedCampaignId,
           characterId: characterId ?? undefined,
@@ -4282,7 +4288,7 @@ export default function CharacterSheetClient({
         modificador: 0,
       });
       addLogEntry("rolagem_pericia", `Console — ${def?.nome ?? id}: ${r.dados.join(", ")} → d10 ${r.dadoEscolhido}, total ${r.total}.`);
-      void publicarRolagemNaMesa(id, null, r.dados, 0);
+      void publicarRolagemNaMesa(id, null, r.dados, 0, null, "public", null, dadoDeSobrecarga());
       return r;
     },
     rolarPericia: (periciaId) => {
@@ -4301,7 +4307,7 @@ export default function CharacterSheetClient({
         modificador: 0,
       });
       addLogEntry("rolagem_pericia", `Console — ${def?.nome ?? periciaId}: ${r.dados.join(", ")} → d10 ${r.dadoEscolhido}, total ${r.total}.`);
-      void publicarRolagemNaMesa(atributoId, periciaId, r.dados, 0);
+      void publicarRolagemNaMesa(atributoId, periciaId, r.dados, 0, null, "public", null, dadoDeSobrecarga());
       return r;
     },
     mesa: selectedCampaignId && characterId ? { campaignId: selectedCampaignId, characterId } : null,
@@ -4426,7 +4432,7 @@ export default function CharacterSheetClient({
       // A penalidade de Reação entra como modificador da rolagem, então
       // vai junto pra mesa — senão o total publicado não bateria com o
       // que a pessoa viu na ficha.
-      void publicarRolagemNaMesa(atributoId, periciaId, r.dados, modificadorDefesa);
+      void publicarRolagemNaMesa(atributoId, periciaId, r.dados, modificadorDefesa, null, "public", null, dadoDeSobrecarga());
       return {
         resultado: r,
         usouReacao: mutation.meta.usedReaction === true,
@@ -4467,7 +4473,7 @@ export default function CharacterSheetClient({
     ruptura: { resolver: handleResolverRuptura },
 
     avancarColapso: handleAdvanceCollapseSegmentManual,
-    aplicarTesteDecisivoColapso: (dados) => void handleResolveCollapseDecisiveTest(dados),
+    aplicarTesteDeColapso: (tipo, dado, d4) => void handleResolveCollapseTest(tipo, dado, d4),
     estabilizarColapso: handleStabilizeCollapse,
     retomarColapso: handleResumeCollapse,
 
@@ -4491,10 +4497,14 @@ export default function CharacterSheetClient({
       }
       handleSetItemEstado(instanceId, "acesso_rapido");
     },
-    desequipar: (instanceId: string) => {
+    desequipar: (instanceId, slot) => {
       const instancia = character.inventario?.find((i) => i.id === instanceId);
       if (instancia?.equipadoDefensivo) handleUnequipDefensive(instanceId);
-      else handleSetItemEstado(instanceId, "mochila");
+      else if (instancia && slot && nasDuasMaos(instancia)) {
+        const next = tirarDoEncaixe(characterRef.current, instanceId, slot, catalogoItens);
+        characterRef.current = next;
+        setCharacter(next);
+      } else handleSetItemEstado(instanceId, "mochila");
     },
     definirMit: handleSetMitAtual,
     definirMunicao: handleSetMunicaoAtual,
@@ -4789,7 +4799,7 @@ export default function CharacterSheetClient({
           type="button"
           data-testid="abrir-console"
           onClick={() => setConsoleAberto(true)}
-          style={{ ...buttonStyle, marginBottom: 12 }}
+          className="botao" style={{ marginBottom: 12 }}
         >
           Abrir Console do Personagem
         </button>
@@ -4810,7 +4820,7 @@ export default function CharacterSheetClient({
           <span data-testid="ficha-data-sync-status" style={{ fontSize: 11, color: CHARACTER_DATA_SYNC_LABEL[characterDataSyncState].cor }}>
             {CHARACTER_DATA_SYNC_LABEL[characterDataSyncState].texto}
           </span>
-          <button data-testid="ficha-recarregar" onClick={refetchCharacterFromRealtime} style={{ ...buttonStyle, padding: "3px 10px", fontSize: 11 }}>
+          <button data-testid="ficha-recarregar" onClick={refetchCharacterFromRealtime} className="botao botao--neutro botao--p">
             Atualizar agora
           </button>
         </div>
@@ -4842,10 +4852,10 @@ export default function CharacterSheetClient({
           }}
         >
           <span>⚠ Há uma versão mais recente no servidor. Recarregar estado?</span>
-          <button data-testid="ficha-remoto-recarregar" onClick={handleAcceptRemoteCharacter} style={{ ...buttonStyle, padding: "3px 10px", fontSize: 12 }}>
+          <button data-testid="ficha-remoto-recarregar" onClick={handleAcceptRemoteCharacter} className="botao botao--neutro botao--p">
             Recarregar do servidor
           </button>
-          <button data-testid="ficha-remoto-manter-local" onClick={handleKeepLocalCharacter} style={{ ...buttonStyle, padding: "3px 10px", fontSize: 12, opacity: 0.8 }}>
+          <button data-testid="ficha-remoto-manter-local" onClick={handleKeepLocalCharacter} className="botao botao--outline botao--neutro botao--p">
             Manter minha versão
           </button>
         </div>
@@ -4875,13 +4885,13 @@ export default function CharacterSheetClient({
             ✚ Removida(s) automaticamente por cura (PV {autoHealBanner.pvAnterior} → {autoHealBanner.pvNovo}):{" "}
             <strong>{autoHealBanner.nomes.join(", ")}</strong>.
           </span>
-          <button data-testid="auto-heal-desfazer-button" onClick={handleUndoAutoHeal} style={buttonStyle}>
+          <button data-testid="auto-heal-desfazer-button" onClick={handleUndoAutoHeal} className="botao botao--outline botao--neutro botao--p">
             Desfazer
           </button>
           <button
             data-testid="auto-heal-dispensar-button"
             onClick={() => setAutoHealBanner(null)}
-            style={{ ...buttonStyle, opacity: 0.7 }}
+            className="botao botao--ghost botao--neutro botao--p"
           >
             Dispensar
           </button>

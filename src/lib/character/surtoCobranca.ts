@@ -4,7 +4,8 @@
  * Devolver age sobre a ficha de AGORA, sem mexer no que mudou depois.
  */
 
-import { applyConsoleMutation, pisoPeNegativo } from "./consoleMutations";
+import { applyConsoleMutation } from "./consoleMutations";
+import { pisoPeNegativo } from "./gmActions";
 import { mudancasDaFicha, reverterMudancas, type MudancaFicha } from "./desfazerDano";
 import { useOverloadSurge } from "./overload";
 import { cobrarSobrecarga, devolverSobrecarga, lerCobranca, type CobrancaDeSobrecarga } from "./sobrecargaCobranca";

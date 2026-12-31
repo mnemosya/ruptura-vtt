@@ -217,10 +217,11 @@ function formatOverloadWillRoll(payload: Record<string, unknown>): string {
 /** Checkpoint v0.38: cartões de collapse_started/collapse_advanced/collapse_stabilized/collapse_ended. */
 function formatCollapse(payload: Record<string, unknown>): string {
   const characterNome = typeof payload.characterNome === "string" ? payload.characterNome : "Personagem";
-  const tipo = payload.tipo === "pv" ? "PV" : payload.tipo === "pe" ? "PE" : "?";
+  const tipo = payload.tipo === "pv" ? "Colapso físico" : payload.tipo === "pe" ? "Colapso mental" : "Colapso";
   const segmentos = typeof payload.segmentos === "number" ? ` — segmento ${payload.segmentos}/${MAX_COLLAPSE_SEGMENTS}` : "";
   const motivo = typeof payload.motivo === "string" ? ` (${payload.motivo})` : "";
-  return `${characterNome}: ${tipo}${segmentos}${motivo}`;
+  const desfecho = payload.desfecho === "morte" ? " — Morte" : payload.desfecho === "coma" ? " — Coma profundo" : "";
+  return `${characterNome}: ${tipo}${segmentos}${desfecho}${motivo}`;
 }
 
 /** Checkpoint v0.39: cartões de round_ended/scene_ended/scene_rupture_pending. */
@@ -577,7 +578,7 @@ function formatItemUsed(payload: Record<string, unknown>): string {
   if (removedConditions.length > 0) partes.push(`removeu ${removedConditions.join(", ")}`);
 
   if (payload.stabilizedCollapse === "pv" || payload.stabilizedCollapse === "pe") {
-    partes.push(`estabilizou colapso (${(payload.stabilizedCollapse as string).toUpperCase()})`);
+    partes.push(`estabilizou o Colapso ${payload.stabilizedCollapse === "pv" ? "físico" : "mental"}`);
   }
 
   // Uso em aliado (checkpoint pós-v0.71) — o efeito foi aplicado no ALVO, não no usuário; os

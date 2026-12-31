@@ -20,7 +20,7 @@ import { itemPropertyPresentation } from "@/lib/character/itemPropertyPresentati
 
 import { espacosDoItem, espacosDaInstancia } from "@/lib/character/carga";
 import type { InventoryItemInstance, ItemContent } from "@/lib/character";
-import { itemCabeNoSlot, type BodySlot, type BodySlotId } from "../slots";
+import { itemCabeNoSlot, kitCabeNaOutraMao, type BodySlot, type BodySlotId } from "../slots";
 import type { ConsoleApi } from "../types";
 import { SEM_MESA, type NaMesa } from "../naMesa";
 import { TextoComRegras } from "../TextoComRegras";
@@ -142,7 +142,7 @@ export function EquipmentPanel({
      trazer para a mochila; equipar direto do abrigo não existe. */
   const candidatos = (e: EncaixeHud): PecaHud[] =>
     inventario
-      .filter((i) => (i.estado === "mochila" || i.estado === "abrigo") && !ocupados.has(i.id) && itemCabeNoSlot(api.catalogo.get(i.itemSlug), e) && (!e.startsWith("acesso_rapido") || espacosDaInstancia({quantidade:1,estado:"mochila"},api.catalogo.get(i.itemSlug)) <= 1))
+      .filter((i) => kitCabeNaOutraMao(i, api.catalogo.get(i.itemSlug), e) || (i.estado === "mochila" || i.estado === "abrigo") && !ocupados.has(i.id) && itemCabeNoSlot(api.catalogo.get(i.itemSlug), e) && (!e.startsWith("acesso_rapido") || espacosDaInstancia({quantidade:1,estado:"mochila"},api.catalogo.get(i.itemSlug)) <= 1))
       .map((i) => pecaDe(api, i));
 
   return (
@@ -155,7 +155,7 @@ export function EquipmentPanel({
             candidatos={candidatos}
             somenteLeitura={api.somenteLeitura}
             onEquipar={(id, e) => api.equiparNoSlot(id, e)}
-            onTirar={(id) => api.desequipar(id)}
+            onTirar={(id, e) => api.desequipar(id, e)}
             onTrazer={(id) => api.moverItemPara(id, "mochila")}
             onMover={(id, estado) => api.moverItemPara(id, estado)}
             onDescartar={(id) => api.descartarItem(id)}

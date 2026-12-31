@@ -664,13 +664,23 @@ export function rollSpellAttack(params: {
  * O que a conjuração rola, na ordem em que as faces voltam da mesa: o
  * dano, as rolagens avulsas da opção escolhida e o teste de acerto.
  */
-export function formulasDaConjuracao(spell: SpellContent, rolagens: readonly { formula: string }[], vertenteLevel: number | null): { formula: string; tipo: "dano" | "avulsa" | "ataque" }[] {
+export function formulasDaConjuracao(spell: SpellContent, rolagens: readonly { formula: string }[], vertenteLevel: number | null): { formula: string; tipo: "dano" | "avulsa" | "ataque" | "sobrecarga" }[] {
   const dano = getSpellDamageEffect(spell)?.dado;
   return [
     ...(dano ? [{ formula: dano, tipo: "dano" as const }] : []),
     ...rolagens.map((r) => ({ formula: r.formula, tipo: "avulsa" as const })),
-    ...(vertenteLevel != null && getSpellAttackProfile(spell).rollable ? [{ formula: "1d10", tipo: "ataque" as const }] : []),
+    ...(vertenteLevel != null && getSpellAttackProfile(spell).rollable ? [{ formula: "1d10", tipo: "ataque" as const }, { formula: "1d10", tipo: "sobrecarga" as const }] : []),
   ];
+}
+
+/** O teste de acerto como rolagem do chat: o cartão mostra os dois dados e deixa trocar pelo de Sobrecarga. */
+export function rolagemDoAcerto(acerto: SpellAttackRoll, dadoSobrecarga: number | null, quem: { id: string | null; nome: string }, magia: string): Record<string, unknown> {
+  return {
+    characterId: quem.id, characterNome: quem.nome, atributo: "Vertente", atributoValor: acerto.diceCount,
+    pericia: acerto.attackSkill.charAt(0).toUpperCase() + acerto.attackSkill.slice(1), periciaValor: acerto.skillValue, modificador: acerto.modifiersTotal,
+    regra: "1d10", faces: 10, dados: acerto.dice, dadoEscolhido: acerto.highestDie, dadoSobrecarga, total: acerto.total,
+    cd: null, intencaoTipo: "ATAQUE", intencaoNome: magia, origem: "Conjuração", source: "ataque_magico",
+  };
 }
 
 /**

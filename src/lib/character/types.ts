@@ -317,6 +317,24 @@ export interface TemporaryEffect {
   endedReason?: "manual" | "rounds" | "scene" | "rest";
 }
 
+export interface ColapsoDaFicha {
+  ativo: boolean;
+  tipo: "pv" | "pe" | null;
+  /** 0..3. No 3º, só um 10 no dado evita a morte (PV) ou o coma (PE). */
+  segmentos: number;
+  /** O kit parou o marcador; a Condição continua. */
+  estabilizado: boolean;
+  /** Começou nesta rodada: o primeiro teste é no fim da próxima. */
+  recente?: boolean;
+  iniciadoEm?: string;
+  /** null enquanto ativo. */
+  encerradoEm?: string | null;
+  /** Sobreviveu: falta anotar a cicatriz. */
+  cicatrizPendente?: boolean;
+  desfecho?: "morte" | "coma" | null;
+  ultimoEvento?: string;
+}
+
 export interface Character {
   /** Slugs de produtos desejados no mercado. */
   wishlist?: string[];
@@ -379,32 +397,14 @@ export interface Character {
   /** Válvula de Escape: já usada nesta cena. Volta no fim da cena ou em qualquer descanso. */
   valvula_de_escape_usada?: boolean;
   /**
-   * Colapso (checkpoint v0.38, PRD 10.7; teste/avanço/desfecho
-   * automáticos de fim de rodada no v0.51) — dispara quando PV ou PE
-   * chega a 0. Ausente = personagem nunca colapsou.
+   * Colapso (cap. 13): PV em 0 deixa Morrendo; PE em −⌈máximo/2⌉ deixa
+   * Delirando. Quem está nos dois ao mesmo tempo tem o físico aqui e o
+   * mental em `colapso_simultaneo`. Ausente = nunca colapsou.
    */
-  colapso?: {
-    ativo: boolean;
-    tipo: "pv" | "pe" | null;
-    /** 0..3 — no 3º, teste imediato: 8+ mantém, senão morte (PV) ou coma (PE). */
-    segmentos: number;
-    /** Estabilizar interrompe o avanço de segmento, mas NÃO cura nem remove Inconsciente. */
-    estabilizado: boolean;
-    iniciadoEm?: string;
-    /** null enquanto ativo. */
-    encerradoEm?: string | null;
-    /** true após sobreviver a um colapso (cura) — campo de cicatriz pendente de preenchimento manual (fora de escopo ainda). */
-    cicatrizPendente?: boolean;
-    /**
-     * Desfecho terminal do 3º segmento (checkpoint v0.51) — `"morte"`
-     * (colapso de PV/físico) ou `"coma"` (colapso de PE/mental).
-     * Ausente/null enquanto o personagem não atingiu o desfecho. A
-     * resolução narrativa final (remover da mesa, ficha de coma) fica a
-     * cargo do narrador — este campo só REGISTRA o desfecho mecânico.
-     */
-    desfecho?: "morte" | "coma" | null;
-    ultimoEvento?: string;
-  };
+  colapso?: ColapsoDaFicha;
+  colapso_simultaneo?: ColapsoDaFicha;
+  /** Colapsos de cada tipo desde o último descanso longo: o marcador do próximo já começa com eles, até 2. */
+  colapsos_desde_descanso?: { pv?: number; pe?: number };
   /**
    * Histórico de evolução (checkpoint v0.40, PRD 4.3) — append-only,
    * nunca reescrito/apagado. Cobre ganho/gasto de PM e ajustes
@@ -879,6 +879,8 @@ export interface Character {
     /** Fonte de recarga padrão da arma (tipo + lugar) — ver `reloadSources.ts`. */
     fonteRecargaPadrao?: { local: "suporte" | "acesso_rapido" | "mochila"; contentSlug: string };
     encaixeEscolhido?: import("./inventory").EncaixeEscolhido;
+    /** Uma peça do kit em cada mão — ver `kits.ts`. */
+    segundaMao?: boolean;
     adquiridoEm: string;
     precoPago?: number;
     /** Preço por unidade editado na ficha — ver `precoDaInstancia`. */
@@ -1206,17 +1208,6 @@ export interface CharacterRulesPayload {
     inventario?: { aretz_iniciais?: number };
   };
   /**
-   * Regra canônica de Colapso (checkpoint v0.51, achado A3 da auditoria
-   * v0.50) — vem do payload real de `regras_personagem.colapso`
-   * (`db_regras_personagem_normalizado_v1_4.json`). Subconjunto mínimo
-   * lido por `resolveCollapseEndRound` (collapse.ts): qual atributo
-   * testar e o limiar de falha por recurso (`gatilhos`), e o desfecho
-   * do teste imediato do 3º segmento (`terceiro_segmento`). Ausente =
-   * `resolveCollapseEndRound` não inventa teste nem desfecho (fallback
-   * defensivo).
-   */
-  colapso?: CollapseRulesPayload;
-  /**
    * Regra canônica de Sobrecarga (checkpoint pós-v0.65) — vem do payload
    * real de `regras_personagem.sobrecarga`. Subconjunto lido por
    * `useOverloadSurge`/`getOverloadWillTestRule` (overload.ts): máximo
@@ -1253,38 +1244,3 @@ export interface OverloadRulesPayload {
   [key: string]: unknown;
 }
 
-/**
- * `payload_automacao`-equivalente de Colapso — não vem de
- * `content_documents` (não é uma condição da Biblioteca), mas do
- * mesmo singleton `character_rule` acima. `falha_se_menor_que`: abaixo
- * disso no teste de fim de rodada avança 1 segmento; 7+ mantém (PRD
- * 10.7). `terceiro_segmento` é aberto (`[key: string]: unknown`)
- * porque o limiar do teste imediato vem codificado no NOME da chave
- * (ex.: `"resultado_8"` → 8, ver `parseTerceiroSegmentoThreshold` em
- * collapse.ts) — evita hardcoded "8" no código.
- */
-export interface CollapseGatilhoTeste {
-  atributo: string;
-  falha_se_menor_que: number;
-}
-
-export interface CollapseGatilho {
-  recurso: "pv" | "pe";
-  /** "fisico" | "mental" — chave usada em `terceiro_segmento.falha` para achar o desfecho certo. */
-  tipo: string;
-  condicao?: string;
-  teste_fim_rodada: CollapseGatilhoTeste;
-}
-
-export interface CollapseTerceiroSegmentoRules {
-  teste_imediato?: boolean;
-  /** ex.: `{ fisico: "morte", mental: "coma_profundo_fora_de_jogo" }`. */
-  falha?: Record<string, string>;
-  [key: string]: unknown;
-}
-
-export interface CollapseRulesPayload {
-  segmentos?: number;
-  gatilhos?: CollapseGatilho[];
-  terceiro_segmento?: CollapseTerceiroSegmentoRules;
-}

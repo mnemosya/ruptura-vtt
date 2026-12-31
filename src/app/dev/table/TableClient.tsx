@@ -33,6 +33,7 @@ import { buildCampaignEndSceneSummary } from "@/lib/table/endSceneSummary";
 import {
   characterDerivedFormulas,
   computeDerivedStats,
+  pisoPeNegativo,
   normalizeCharacter,
   applyGmDamage,
   applyGmHealing,
@@ -1495,7 +1496,6 @@ export default function TableClient({ mesasIniciais, personagensIniciais, curren
         marginDamageModifier,
         mit,
         nowIso,
-        collapseRules: regras?.colapso,
         round: targetNormalizado.current_round,
         scene: targetNormalizado.current_scene,
       });
@@ -1802,7 +1802,6 @@ export default function TableClient({ mesasIniciais, personagensIniciais, curren
         marginDamageModifier,
         mit,
         nowIso,
-        collapseRules: regras?.colapso,
         round: targetNormalizado.current_round,
         scene: targetNormalizado.current_scene,
       });
@@ -1977,7 +1976,7 @@ export default function TableClient({ mesasIniciais, personagensIniciais, curren
     const form = gmDanoForm[characterId];
     if (!record || !form || !form.valor) return;
     const nowIso = new Date().toISOString();
-    const result = applyGmDamage(record.payload, form.recurso, form.valor, nowIso);
+    const result = applyGmDamage(record.payload, form.recurso, form.valor, nowIso, pisoPeNegativo(computeDerivedStats(record.payload.atributos, regras, record.payload.mana_bonus_ruptura ?? 0, characterDerivedFormulas(record.payload)).pe_max));
     await persistGmMutation({
       characterId,
       nextCharacter: result.character,

@@ -26,7 +26,7 @@
 import { detectCollapseOnResourceChange, resolveCollapseAdditionalDamage } from "./collapse";
 import { resolveLayeredDefense } from "./arsDefense";
 import { applyDamageThroughTemporaryPv } from "./temporaryPv";
-import type { Character, CollapseRulesPayload } from "./types";
+import type { Character } from "./types";
 import {
   armaduraDaRegiao,
   deriveItemProperties,
@@ -268,7 +268,6 @@ export function applyMarginBasedAttackDamage(params: {
   marginDamageModifier: number;
   mit: number;
   nowIso: string;
-  collapseRules?: CollapseRulesPayload | null;
   round?: number;
   scene?: number;
   rng?: () => number;
@@ -299,7 +298,6 @@ export function applyMarginBasedAttackDamage(params: {
       character: finalCharacter,
       resource: "pv",
       damageAmount: damage.appliedToPv,
-      rules: params.collapseRules,
       round: params.round,
       scene: params.scene,
       nowIso: params.nowIso,
@@ -381,9 +379,7 @@ export interface AttackDamageResult {
  * mitigado). Se o alvo já estava em Colapso de PV ANTES deste ataque,
  * o dano final conta como "dano adicional da mesma dimensão"
  * (checkpoint v0.52, `resolveCollapseAdditionalDamage`) e pode avançar
- * o segmento — `collapseRules` (opcional) é a fonte canônica; sem ela,
- * o avanço simplesmente não é aplicado (fallback defensivo, nunca
- * inventa regra).
+ * o segmento.
  */
 export function applyAttackDamage(params: {
   character: Character;
@@ -405,7 +401,6 @@ export function applyAttackDamage(params: {
   region?: BodyRegion;
   nowIso: string;
   rng?: () => number;
-  collapseRules?: CollapseRulesPayload | null;
   round?: number;
   scene?: number;
 }): AttackDamageResult {
@@ -444,7 +439,6 @@ export function applyAttackDamage(params: {
       character: finalCharacter,
       resource: "pv",
       damageAmount: damage.appliedToPv,
-      rules: params.collapseRules,
       round: params.round,
       scene: params.scene,
       nowIso: params.nowIso,
