@@ -66,7 +66,7 @@ import { useJanelasDaMesa } from "../shell/JanelasDaMesa";
  */
 const JanelaMercado = dynamic(() => import("./janelas/JanelaMercado").then((m) => m.JanelaMercado), { ssr: false });
 const JanelaLivro = dynamic(() => import("./janelas/JanelaLivro").then((m) => m.JanelaLivro), { ssr: false });
-const JanelaConfiguracoes = dynamic(() => import("./janelas/JanelaConfiguracoes").then((m) => m.JanelaConfiguracoes), { ssr: false });
+const JanelaConfiguracoes = dynamic(() => import("./janelas/configuracoes/JanelaConfiguracoes").then((m) => m.JanelaConfiguracoes), { ssr: false });
 const JanelaConteudo = dynamic(() => import("./janelas/JanelaConteudo").then((m) => m.JanelaConteudo), { ssr: false });
 const JanelaOrganizador = dynamic(() => import("./janelas/organizador/JanelaOrganizador").then((m) => m.JanelaOrganizador), { ssr: false });
 const JanelaEvolucao = dynamic(() => import("./janelas/JanelaEvolucao").then((m) => m.JanelaEvolucao), { ssr: false });
