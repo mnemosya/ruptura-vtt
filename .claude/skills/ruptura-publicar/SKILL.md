@@ -1,6 +1,6 @@
 ---
 name: ruptura-publicar
-description: Processo de commit, branch, versão, migração, publicação e volta atrás do Ruptura VTT, que é responsabilidade do Claude e não da autora. Use sempre que ela pedir "commita", "faz push", "publica", "sobe", "manda pra main", "lança versão", perguntar se falta commitar ou se já está no ar, ou quando o site publicado quebrar. Use também antes de começar mudança grande ou arriscada, para decidir onde trabalhar, e antes de qualquer git push, npm run versao ou ação na Vercel.
+description: Processo de commit, branch, versão, migração, publicação e volta atrás do Ruptura VTT, que é responsabilidade do Claude e não da autora. Use sempre que ela pedir "commita", "faz push", "publica", "sobe", "manda pra main", "lança versão", perguntar se falta commitar ou se já está no ar, ou quando o site publicado quebrar. Use também ao terminar qualquer mudança no código, porque o commit local é automático, antes de começar mudança grande ou arriscada, para decidir onde trabalhar, e antes de qualquer git push, npm run versao ou ação na Vercel.
 ---
 
 # Publicar o Ruptura
@@ -11,7 +11,7 @@ description: Processo de commit, branch, versão, migração, publicação e vol
 
 A autora decide **publicar, gastar dinheiro e apagar dados**. O resto é seu: nome de branch, ordem dos passos, testes, versão, conferência. Não entregue uma lista de comandos para ela rodar. Conte o resultado em linguagem simples: o que mudou para quem joga, se está no ar e o que ficou de fora.
 
-Cada pedido autoriza o que ele diz. "Commita" não inclui push; "faz push" na `main` inclui publicar.
+O commit local é seu: faça sem perguntar, nos casos da seção "Commit". Push, versão, migração e apagar coisas pedem o sim dela. "Commita" não inclui push; "faz push" na `main` inclui publicar.
 
 ## Onde trabalhar
 
@@ -23,6 +23,22 @@ Cada pedido autoriza o que ele diz. "Commita" não inclui push; "faz push" na `m
 O endereço de teste da Vercel usa **o mesmo banco** do site publicado: branch protege o código, não os dados. Avise antes de testar ali algo que grava. Não troque de branch no checkout principal com trabalho de outra sessão aberto.
 
 ## Commit
+
+**Commite sozinho quando:**
+- a correção ou o ajuste que ela pediu terminou e passou na conferência;
+- uma fase de trabalho grande fechou e a mesa funciona;
+- ela aprovou o que viu, ou passou para outro assunto sem recusar;
+- você vai começar algo arriscado e o que já está pronto merece um ponto de volta.
+
+**Não commite quando:**
+- o trabalho está pela metade, ou um teste falhou por causa da mudança;
+- a mudança é visual e ela ainda não viu;
+- ela disse para esperar, ou que é só um teste;
+- o arquivo mistura mudanças de outra sessão e não dá para separar com segurança.
+
+Conte em uma linha no fim da resposta o que entrou. Se ela não gostar, desfaça com `git revert`, sem reescrever o histórico.
+
+Como fazer:
 
 1. `git status` e `git diff`. Várias sessões trabalham na mesma pasta ao mesmo tempo.
 2. "Commit de tudo" quer dizer tudo **desta conversa**. Adicione arquivo por arquivo, nunca `git add -A` nem `git add src`. Num arquivo com mudanças de duas sessões, separe os trechos. Diga o que ficou de fora.
