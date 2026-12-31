@@ -226,9 +226,9 @@ function DetalheMagia({ spell, api }: { spell: SpellContent; api: ConsoleApi }) 
     </div>
     {/* Só leitura: conjurar e rolar dano são ações — o rodapé sai inteiro. */}
     {!api.somenteLeitura && <div className="rc-inv-det-rodape rc-mag-rodape">
-      {evolucao ? <button type="button" className="rc-inv-btn" onClick={() => aprendida ? m.onForget(aprendida.id) : m.onLearn(spell.slug)}>{aprendida ? "Esquecer" : "Aprender"}</button> : <>
-        <button type="button" className="rc-inv-btn rc-mag-conjurar" disabled={bloqueada || !aprendida} onClick={() => m.onCast(spell.slug)}>Conjurar</button>
-        {dano && <details className="rc-mag-opcoes"><summary>Dano</summary><div className="rc-mag-opcoes-corpo"><button type="button" className="rc-inv-btn" onClick={() => m.onRollDamage(spell.slug)}>{dano.dado ? `Rolar dano (${dano.dado})` : `Dano fixo (${dano.valor})`}</button></div></details>}
+      {evolucao ? <button type="button" className="botao botao--neutro" onClick={() => aprendida ? m.onForget(aprendida.id) : m.onLearn(spell.slug)}>{aprendida ? "Esquecer" : "Aprender"}</button> : <>
+        <button type="button" className="botao botao--solid botao--largo" disabled={bloqueada || !aprendida} onClick={() => m.onCast(spell.slug)}>Conjurar</button>
+        {dano && <details className="rc-mag-opcoes"><summary>Dano</summary><div className="rc-mag-opcoes-corpo"><button type="button" className="botao botao--outline botao--neutro" onClick={() => m.onRollDamage(spell.slug)}>{dano.dado ? `Rolar dano (${dano.dado})` : `Dano fixo (${dano.valor})`}</button></div></details>}
       </>}
     </div>}
   </div>;

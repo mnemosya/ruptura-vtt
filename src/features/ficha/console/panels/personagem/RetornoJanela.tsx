@@ -26,8 +26,8 @@ export function RetornoJanela({ nome, recurso, valor, desfecho, onConfirmar, onF
       onFechar={onFechar}
       rodapePar
       rodape={<>
-        <button type="button" className="pf-rolar pf-rolar--sec" onClick={onFechar}>Cancelar</button>
-        <button type="button" className="pf-rolar" onClick={onConfirmar}>Retornar</button>
+        <button type="button" className="botao botao--outline botao--neutro" onClick={onFechar}>Cancelar</button>
+        <button type="button" className="botao botao--neutro" onClick={onConfirmar}>Retornar</button>
       </>}
     >
       <p className="pf-desc">

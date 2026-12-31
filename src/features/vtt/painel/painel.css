@@ -402,44 +402,6 @@
 }
 .pn-alvo-acoes { display: flex; gap: 3px; flex: none; }
 
-/* BOTÃO TÉCNICO */
-/* MESMA receita dos botões das janelas de ferramenta (`.rv-btn` em
-   `vtt.css`): secundária é NEUTRA — fio cinza, tinta apagada — e só a
-   primária carrega o acento. Antes toda a família vinha acentuada
-   (`--pn-a-line` no fio, `--pn-a` na tinta), então "Atualizar" gritava
-   tanto quanto "Criar personagem" e a hierarquia do rodapé sumia. */
-.pn-btn.pn-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  padding: 6px 11px; min-height: 26px;
-  border: 1px solid var(--rv-line-strong); border-radius: var(--rv-r);
-  background: var(--rv-peca, #0c1526); color: var(--rv-ink-dim);
-  /* CORPO, e não display: em caixa alta e com espaçamento, o Chakra
-     Petch pesava demais pra um botão secundário de painel — ele
-     competia com o nome do personagem ao lado. A classe segue
-     duplicada porque `.rm-root button` continua lá; o que mudou foi a
-     família pedida, não o mecanismo. */
-  font-family: var(--rv-body);
-  font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
-  cursor: pointer; text-decoration: none;
-  transition: background .14s, border-color .14s, color .14s;
-}
-.pn-btn:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--pn-a) 53%, transparent);
-  background: var(--pn-a-soft); color: var(--pn-a);
-}
-.pn-btn:focus-visible { outline: 2px solid var(--pn-cy); outline-offset: 2px; }
-.pn-btn:disabled { opacity: .45; cursor: not-allowed; }
-.pn-btn[data-primario="true"] {
-  width: 100%; min-height: 30px;
-  border-color: color-mix(in srgb, var(--pn-a) 53%, transparent);
-  background: var(--pn-a-soft); color: var(--pn-a); font-weight: 700;
-}
-.pn-btn[data-primario="true"]:hover:not(:disabled) {
-  border-color: var(--pn-a); background: color-mix(in srgb, var(--pn-a) 16%, transparent); color: var(--pn-txt-forte);
-}
-.pn-btn[data-ocupado="true"] { cursor: progress; }
-.pn-btn-ico { display: flex; flex: none; }
-.pn-btn-ico svg { width: 12px; height: 12px; }
 .pn-acoes { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 
 /* PAINEL TÉCNICO — `.rc-panel`, canto cortado. */
@@ -557,14 +519,6 @@
   padding: 6px 0 8px 8px;
   display: flex; flex-direction: column; gap: 5px;
 }
-.rv-pn-chat-carregar {
-  align-self: center; flex: none; margin: 4px 0 8px; padding: 6px 10px;
-  border: 1px solid var(--pn-line-hair); background: var(--pn-inset);
-  color: var(--pn-txt); font: 600 11px var(--font-mono), ui-monospace, monospace;
-  cursor: pointer;
-}
-.rv-pn-chat-carregar:hover { border-color: var(--pn-cy); }
-.rv-pn-chat-carregar:focus-visible { outline: 2px solid var(--pn-cy); outline-offset: 2px; }
 
 /* MENSAGEM — densidade mínima: sem caixa, só uma barra de acento. */
 .pn-msg { display: flex; flex-direction: column; gap: 2px; padding: 5px 2px 6px; position: relative; }
@@ -663,32 +617,6 @@
   text-align: center; overflow-wrap: anywhere;
 }
 
-/* OS DOIS BOTÕES FLUTUANTES DO FEED — "novas mensagens" e "ir para o
-   fim" — são A MESMA PEÇA, sem variante nenhuma: mesmo tamanho, mesmo
-   respiro, mesmo canto, mesmo fio, mesma tinta. Eles ocupam o mesmo
-   lugar na tela e levam ao mesmo lugar no feed; o que muda é só a
-   FRASE, que é o que de fato difere entre os dois casos.
-
-   RAIO PRÓPRIO nos quatro cantos: a peça flutua solta sobre o feed, e
-   o 4px do chassi — pensado pra peça encostada em outra — deixava cara
-   de retângulo cortado. */
-.rv-pn-chat-novas {
-  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 2;
-  display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px;
-  /* FIO NEUTRO, tinta ciana. O fio ciano veio do aviso de novas e era
-     o que sobrava quando os dois viraram a mesma peça: uma moldura
-     acesa em volta de um botão que só leva ao fim da lista. O ciano
-     fica no texto e no ícone, que é onde ele diz "clique aqui". */
-  border: 1px solid var(--pn-line-soft); border-radius: var(--rv-r-md);
-  background: var(--fj-fundo-6, #101b33); color: var(--pn-cy);
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
-  cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, .6);
-  transition: border-color .14s, background .14s, color .14s;
-}
-.rv-pn-chat-novas svg { width: 15px; height: 15px; }
-.rv-pn-chat-novas:hover { background: var(--fj-fundo-7, #16233f); border-color: color-mix(in srgb, var(--pn-cy) 45%, transparent); }
-.rv-pn-chat-novas:focus-visible { outline: 2px solid var(--pn-cy); outline-offset: 2px; }
 /* VOLTAR PRO FIM é o mesmo botão com outro recado: ninguém chegou, só
    se subiu muito. Neutro no TOM — o ciano é do aviso de NOVIDADE, e
    usá-lo aqui mandaria a pessoa descer achando que perdeu algo — mas
@@ -916,7 +844,6 @@
 .rv-pn-chat .pn-cartao-autor { text-transform: uppercase; letter-spacing: .06em; font-size: 10px; }
 .rv-pn-chat .pn-cartao-corpo { padding-top: 2px; }
 .rv-pn-chat .pn-cartao-acoes { padding-top: 2px; border-top: 1px solid var(--pn-line-hair); }
-.rv-pn-chat .pn-btn[data-primario="true"] { border-radius: 0 0 0 0; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px)); }
 
 /* MENSAGEM — Figma "FioCardB", nó 469:7881.
    Duas faixas empilhadas: cabeçalho com fundo próprio e corpo com a
@@ -1818,13 +1745,6 @@
    brilho do online). Sem ela o ponto colava no conteúdo ao lado. */
 .rv-pn-presenca { flex: none; display: inline-flex; align-items: center; padding: 0 2px; }
 .rv-pn-presenca[data-estado="ausente"] .rv-dot { opacity: .55; }
-.rv-pn-retry {
-  flex: none; border: none; background: transparent; padding: 0; cursor: pointer;
-  font-family: var(--rv-display);
-  font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
-  color: inherit; text-decoration: underline;
-}
-.rv-pn-retry:focus-visible { outline: 2px solid var(--pn-cy); outline-offset: 2px; }
 .rv-pn-corpo-erro { padding: 6px 0; }
 .rv-pn-aviso {
   font-family: var(--rv-display);
@@ -1834,15 +1754,6 @@
 /* ═══════════════════════ DETALHE ═══════════════════════ */
 
 .rv-pn-detalhe-cab { flex: none; padding: 6px 8px 4px; }
-.rv-pn-voltar {
-  display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px;
-  border: 1px solid var(--pn-line-hair); border-radius: var(--pn-radius);
-  background: transparent; color: var(--pn-cy); cursor: pointer;
-  font-family: var(--rv-display);
-  font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
-}
-.rv-pn-voltar:hover { background: var(--rv-cy-soft); }
-.rv-pn-voltar:focus-visible { outline: 2px solid var(--pn-cy); outline-offset: 2px; }
 .rv-pn-bloco { margin-top: 9px; display: flex; flex-direction: column; gap: 4px; }
 .rv-pn-bloco h4 {
   margin: 0; font-family: var(--rv-display);
@@ -2779,8 +2690,6 @@ textarea.rv-pn-input.rv-pn-input {
 .rv-pn-chat .pn-cartao[data-kind="referencia"] .pn-chat-referencia-dados { margin: 0; color: #7f95b3; font: 10px var(--font-mono), monospace; letter-spacing: .04em; }
 .rv-pn-chat .pn-cartao[data-kind="referencia"] .pn-texto { color: #cfeff4; font: 14px/1.5 var(--font-corpo), sans-serif; letter-spacing: var(--corpo-espaco); }
 .rv-pn-chat .pn-cartao:is([data-kind="referencia"],[data-kind="resolucao"],[data-kind="marcador"]) .pn-cartao-autor-nome { color: #7f95b3; font: 10px var(--font-mono), monospace; letter-spacing: .08em; text-transform: none; }
-.rv-pn-chat .pn-cartao[data-kind="referencia"] .rv-pn-voltar { align-self: flex-start; padding: 0; border: 0; background: transparent; color: #0089a8; font: 800 12px var(--font-oxanium), Oxanium, sans-serif; letter-spacing: .16em; text-transform: uppercase; }
-.rv-pn-chat .pn-cartao[data-kind="referencia"] .rv-pn-voltar svg { display: none; }
 .rv-pn-chat .pn-cartao[data-kind="referencia"] .pn-chips { display: none; }
 .rv-pn-chat .pn-chat-meta-linha { margin: 0; color: #7f95b3; font: 10px/1.5 var(--font-mono), monospace; letter-spacing: .04em; }
 .rv-pn-chat .pn-cartao[data-kind="magia"] .pn-texto,
@@ -2814,8 +2723,6 @@ textarea.rv-pn-input.rv-pn-input {
 .rv-pn-chat .pn-chat-ataque-resultado b { font-size: 14px; }
 .rv-pn-chat .pn-chat-ataque-resultado small { font-size: 12px; }
 .rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-classe-efeitos { padding-inline-start: 12px; font-size: 12.5px; line-height: 1.55; }
-.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-btn { min-height: 44px; padding: 0 18px; border-radius: 0; clip-path: none; font-size: 13px; letter-spacing: .06em; }
-.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-btn:not([data-primario]) { color: #a9bdd3; }
 .rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-faixa { align-items: center; min-height: 48px; padding: 10px 16px; gap: 10px; }
 /* Número à esquerda, o que aconteceu à direita. `text-box` centraliza pela
    altura das maiúsculas: as duas fontes têm respiros diferentes na linha. */
@@ -2847,16 +2754,12 @@ textarea.rv-pn-input.rv-pn-input {
 .pn-ataque-previa-usando dd { color: var(--rv-cy); font-weight: 700; }
 .pn-ataque-botoes { display: flex; flex-wrap: wrap; gap: 10px; }
 /* O secundário só cresce quando cai sozinho para a linha de baixo. */
-.pn-ataque-botoes .pn-btn { flex: 1 0 auto; width: auto; white-space: nowrap; }
-.pn-ataque-botoes .pn-btn[data-primario="true"] { flex: 999 1 0; }
 .rv-pn-chat .pn-chat-ataque-etapas { display: flex; gap: 3px; }
 .rv-pn-chat .pn-chat-ataque-etapas > span { flex: 1; height: 2px; background: rgba(127,149,179,.3); }
 .rv-pn-chat .pn-chat-ataque-etapas > span[data-ativo="true"] { background: var(--pn-a); }
 .rv-pn-chat .pn-cartao[data-kind="uso"] .pn-texto { margin: 0; color: #cfeff4; font: 13px/1.5 var(--font-corpo), sans-serif; letter-spacing: var(--corpo-espaco); }
 .rv-pn-chat .pn-cartao[data-kind="uso"] .pn-chat-meta-linha { font-size: 10px; }
 .rv-pn-chat .pn-cartao[data-kind="magia"] .pn-cartao-estado { display: none; }
-.rv-pn-chat .pn-cartao[data-kind="magia"] .pn-cartao-acoes .pn-btn { flex: none; width: auto; padding: 0; border: 0; background: transparent; color: #5f84bd; font: 800 10px var(--font-oxanium), Oxanium, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
-.rv-pn-chat .pn-cartao[data-kind="magia"] .pn-cartao-acoes .pn-btn svg { display: none; }
 .rv-pn-chat .pn-cartao[data-kind="magia"] [data-testid="painel-feed-magia-manual"] { display: none; }
 .rv-pn-chat .pn-cartao[data-kind="efeito"] .pn-cartao-detalhes { display: none; }
 .rv-pn-chat .pn-cartao[data-kind="efeito"] .pn-cartao-acoes { display: none; }
@@ -2884,8 +2787,6 @@ textarea.rv-pn-input.rv-pn-input {
 .rv-pn-chat .pn-cartao[data-kind="uso"] .pn-cartao-nome { font: 600 22px/.9 var(--font-teko), Teko, sans-serif; }
 .rv-pn-chat .pn-cartao[data-kind="pendencia"] .pn-cartao-estado { display: none; }
 .rv-pn-chat .pn-cartao[data-kind="pendencia"] .pn-texto { margin: 0; color: #cfeff4; font: 14px/1.5 var(--font-corpo), sans-serif; letter-spacing: var(--corpo-espaco); }
-.rv-pn-chat .pn-chat-rolar { align-self: flex-start; padding: 8px 14px; border: 0; background: #f5a200; color: #06121c; font: 800 10px var(--font-oxanium), Oxanium, sans-serif; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
-.rv-pn-chat .pn-chat-rolar:hover { filter: brightness(1.12); }
 .rv-pn-chat .pn-chat-pendencia-resolvida { color: #22d3aa; }
 
 /* Avisos e console dividem a mesma âncora à direita do mapa. */
@@ -2950,11 +2851,17 @@ textarea.rv-pn-input.rv-pn-input {
   border: 1px solid var(--rv-line-strong);
   font: inherit;
 }
-.rv-pn-chat .pn-classe-comandos button { justify-self: start; }
-.rv-pn-chat .pn-classe-comandos button:disabled { opacity: .55; }
 .rv-pn-chat .pn-classe-comandos p { margin: 6px 0 0; }
 
 /* Avatar no lugar do ícone, ao lado do nome (cards e conversa): o card
    ocupa a largura toda, e o avatar fica do tamanho do quadrado do ícone. */
 .rv-pn-chat .pn-cartao-cab .pn-av,
 .rv-pn-chat .pn-msg-cab .pn-msg-av { width: 34px; height: 34px; font-size: 11px; }
+
+/* Pack de botões no painel: só lugar e cor; o desenho é de `src/styles/botoes.css`. */
+.pn-btn--acento { --botao-cor: var(--pn-a); }
+.rv-pn-chat-carregar { align-self: center; flex: none; margin: 4px 0 8px; }
+:is(.pn-chat-rolar, .rv-pn-voltar) { align-self: flex-start; }
+.pn-ataque-botoes .pn-btn.botao { flex: 1 0 auto; width: auto; }
+.pn-ataque-botoes .pn-btn.botao--largo { flex: 999 1 0; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-btn { height: 42px; padding: 0 16px; font-size: 12px; }

@@ -251,8 +251,7 @@ export function VitrineSobreposicoes() {
       <Bancada nome="MenuAncorado" nota="popover próprio, nunca um select nativo">
         <button
           type="button"
-          className="pn-btn"
-          data-acento="cy"
+          className="botao botao--tonal botao--p"
           onClick={(e) => setMenu(menu ? null : e.currentTarget)}
         >
           Abrir menu

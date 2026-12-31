@@ -1,5 +1,6 @@
 "use client";
 
+import { semArmaBase } from "@/lib/character/itemDisplayName";
 import { corCategoria } from "@/styles/itemCategoryColors";
 import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 import { FilledIcon } from "@/components/icons/FilledIcon";
@@ -92,7 +93,7 @@ export interface PropsEquipamentoHud {
   candidatos: (e: EncaixeHud) => PecaHud[];
   somenteLeitura?: boolean;
   onEquipar: (id: string, e: EncaixeHud) => void;
-  onTirar: (id: string) => void;
+  onTirar: (id: string, e: EncaixeHud) => void;
   onTrazer: (id: string) => void;
   onMover?: (id: string, estado: "acesso_rapido" | "abrigo" | "mochila") => void;
   onDescartar?: (id: string) => void;
@@ -237,7 +238,7 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
         { rotulo: "Ver item", icone: <Eye aria-hidden />, agir: () => { abrir(null); setVer(pecaDoMenu); } },
         ...(props.somenteLeitura ? [] : [
           { rotulo: "Trocar…", icone: <ArrowLeftRight aria-hidden />, agir: () => abrir(menuDoEncaixe.encaixe) },
-          { rotulo: "Desequipar", icone: <X aria-hidden />, agir: () => props.onTirar(pecaDoMenu.id) },
+          { rotulo: "Desequipar", icone: <X aria-hidden />, agir: () => props.onTirar(pecaDoMenu.id, menuDoEncaixe.encaixe) },
         ]),
       ]}
     />
@@ -315,8 +316,7 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
               <FichaItemConteudo p={ver} voltar={() => setVer(null)} />
               {ver.suporteMunicao && !props.somenteLeitura && (
                 <div style={{ flexShrink: 0, display: "flex", justifyContent: "flex-end", borderTop: "1px solid rgba(0,212,255,.1)", padding: "10px 16px" }}>
-                  <button type="button" onClick={() => { const id = ver.id; setVer(null); props.onRecarregar(id); }}
-                    style={{ height: 34, padding: "0 18px", border: 0, background: CY, color: "#06121c", cursor: "pointer", font: "700 11px var(--font-mono), monospace", letterSpacing: 2, textTransform: "uppercase" }}>
+                  <button type="button" className="botao botao--neutro botao--m" onClick={() => { const id = ver.id; setVer(null); props.onRecarregar(id); }}>
                     Munição
                   </button>
                 </div>
@@ -356,7 +356,7 @@ function EquipamentoCompacto(props: PropsEquipamentoHud & { sel: EncaixeHud | nu
                     onMenu={p || !props.somenteLeitura ? (ancora) => props.onMenuEncaixe(e, ancora) : undefined} />
                   <span className="hx-eqc-txt">
                     <Tag className="hx-dim" style={{ fontSize: 10 }}>{BODY_SLOT_LABELS[e]}</Tag>
-                    <span className="hx-display hx-eqc-nome">{p ? p.nome : "vazio"}</span>
+                    <span className="hx-display hx-eqc-nome">{p ? semArmaBase(p.nome) : "vazio"}</span>
                   </span>
                 </div>
               );
@@ -483,7 +483,7 @@ function Encaixe({ peca, encaixe, ativo, quente, onClick, onMenu, lado = "e" }: 
       <span className="hx-encaixe-placa" />
       {peca && (
         <span id={previaId} role="tooltip" className="hx-eq-previa">
-          <span className="hx-eq-previa-nome">{peca.nome}</span>
+          <span className="hx-eq-previa-nome">{semArmaBase(peca.nome)}</span>
           {resumo && <span className="hx-eq-previa-stat">{resumo}</span>}
         </span>
       )}
@@ -585,7 +585,7 @@ const Cobertura = ({ p }: { p: PecaHud }) => {
   return <Tag className="hx-dim" style={{ display: "block", fontSize: 10, lineHeight: 1.4 }}>{nomes.length === REGIOES.length ? "Corpo inteiro" : nomes.join(", ")}</Tag>;
 };
 const Btn = ({ children, onClick, ambar }: { children: ReactNode; onClick: () => void; ambar?: boolean }) => (
-  <button type="button" className="hx-btn-acao" data-ambar={ambar || undefined} onClick={(ev) => { ev.stopPropagation(); onClick(); }}>{children}</button>
+  <button type="button" className={`botao botao--outline botao--p${ambar ? " botao--laranja" : ""}`} onClick={(ev) => { ev.stopPropagation(); onClick(); }}>{children}</button>
 );
 function Secao({ titulo, acao, children }: { titulo: string; acao?: ReactNode; children: ReactNode }) {
   return (
@@ -682,7 +682,7 @@ function Comando({ rotulo, icone, onClick, primario, perigo }: { rotulo: string;
   const { alvo, dica } = useDicaPortal(rotulo, { lado: "acima" });
   return (
     <>
-      <button {...alvo} type="button" className="hx-comando-btn" data-primario={primario || undefined} data-perigo={perigo || undefined}
+      <button {...alvo} type="button" className={`botao botao--icone ${primario ? "botao--neutro " : `botao--ghost ${perigo ? "botao--laranja" : "botao--neutro"} `}hx-comando-btn`}
         aria-label={rotulo} onClick={(ev) => { ev.stopPropagation(); onClick(); }}>{icone}</button>
       {dica}
     </>
@@ -801,7 +801,7 @@ function Gaveta(props: PropsEquipamentoHud & { sel: EncaixeHud; onFechar: () => 
             Atacar, e não divide a coluna de comando com o uso da arma. */}
         <Secao titulo={ehArmadura(e) ? "vestido" : "equipado"}
           acao={atual && !leitura ? (
-            <button type="button" className="hx-secao-acao" onClick={() => props.onTirar(atual.id)} data-testid="console-eq-tirar">
+            <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => props.onTirar(atual.id, e)} data-testid="console-eq-tirar">
               remover <X size={11} strokeWidth={2} aria-hidden="true" />
             </button>
           ) : undefined}>
@@ -827,8 +827,8 @@ function Gaveta(props: PropsEquipamentoHud & { sel: EncaixeHud; onFechar: () => 
           onEquipar={(enc) => props.onEquipar(menu.p.id, enc)}
           onTrazer={() => props.onTrazer(menu.p.id)}
           onVer={() => onVer(menu.p)}
-          onMover={props.onMover ? (estado) => props.onMover?.(menu.p.id, estado) : undefined}
-          onDescartar={props.onDescartar ? () => props.onDescartar?.(menu.p.id) : undefined}
+          onMover={props.onMover && menu.p.onde !== "equipado" ? (estado) => props.onMover?.(menu.p.id, estado) : undefined}
+          onDescartar={props.onDescartar && menu.p.onde !== "equipado" ? () => props.onDescartar?.(menu.p.id) : undefined}
         />
       )}
     </>
@@ -848,7 +848,7 @@ function MenuDoItem({ p, x, y, encaixe, onFechar, onEquipar, onTrazer, onVer, on
   const fazer = (f: () => void) => () => { f(); onFechar(); };
   const noAbrigo = p.onde === "abrigo";
   const verbo = noAbrigo ? "Trazer" : ehArmadura(encaixe) ? "Vestir" : "Equipar";
-  const outra: EncaixeHud | null = ehArma(encaixe) && !p.duasMaos && !noAbrigo ? (encaixe === "arma_primaria" ? "arma_secundaria" : "arma_primaria") : null;
+  const outra: EncaixeHud | null = ehArma(encaixe) && !p.duasMaos && p.onde === "mochila" ? (encaixe === "arma_primaria" ? "arma_secundaria" : "arma_primaria") : null;
   const titulo = separarTipo(p.nome).titulo;
   const sub = p.mit ? `MIT ${p.mit[0]}/${p.mit[1]}` : p.pd ? `PD ${p.pd[0]}/${p.pd[1]}` : separarTipo(p.nome).tipo ?? p.categoriaRotulo;
   return (
@@ -875,11 +875,11 @@ function MenuDoItem({ p, x, y, encaixe, onFechar, onEquipar, onTrazer, onVer, on
  * mover, descartar…). `fixo`: posição fixa (cobre a janela do Console)
  * em vez de absoluta no palco de quem chama.
  */
-export function ModalFichaHud({ titulo, onFechar, children, fixo = false, saindo = false, controlarFoco = false, largura = 420, borda }: { titulo: string; onFechar: () => void; children: ReactNode; fixo?: boolean; saindo?: boolean; controlarFoco?: boolean; /** Largura da janela (px). */ largura?: number; /** Cor do fio de 1px em volta (padrão: ciano 12%, de `.hx-edge`). */ borda?: string }) {
+export function ModalFichaHud({ titulo, onFechar, children, fixo = false, saindo = false, controlarFoco = false, naTela = false, largura = 420, borda }: { titulo: string; onFechar: () => void; children: ReactNode; fixo?: boolean; saindo?: boolean; controlarFoco?: boolean; /** Centro da tela, e não do Console: para quem abre de uma janela que ocupa a tela (Mercado). */ naTela?: boolean; /** Largura da janela (px). */ largura?: number; /** Cor do fio de 1px em volta (padrão: ciano 12%, de `.hx-edge`). */ borda?: string }) {
   const centro = useCentroDoConsole();
   const ref = useRef<HTMLDivElement>(null);
   useCamada({ aberta: controlarFoco, fechar: onFechar, raiz: ref, modal: true });
-  const noCentro = fixo && centro ? { position: "absolute" as const, left: centro.x, top: centro.y, transform: "translate(-50%, -50%)" } : undefined;
+  const noCentro = fixo && centro && !naTela ? { position: "absolute" as const, left: centro.x, top: centro.y, transform: "translate(-50%, -50%)" } : undefined;
   const modal = (
     <div className={`hx ${oxanium.variable} hx-modal-ficha-veu`} data-saindo={saindo || undefined} onClick={(ev) => { if (ev.target === ev.currentTarget) onFechar(); }}
       style={{ position: fixo ? "fixed" : "absolute", inset: 0, zIndex: fixo ? 700 : 40, display: "grid", placeItems: "center", background: "rgba(6,18,28,.75)", backdropFilter: "blur(2px)" }}>
@@ -905,8 +905,8 @@ export function FichaItemModal({ p, onFechar, rodape, fixo = false }: { p: PecaH
 export function FichaItemConteudo({ p, voltar }: { p: PecaHud; voltar?: () => void }) {
   const c = corDe(p), pr = prot(p.protecao);
   return (
-    // `--k`: o negrito do texto (`.rc-negrito`) sai na cor do tema do item.
-    <div style={{ ["--k" as string]: c, position: "relative", display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
+    // `--rv-vertente-cor`: negrito, marcadores e links do texto de regra saem na cor do tema do item.
+    <div style={{ ["--k" as string]: c, ["--rv-vertente-cor" as string]: c, position: "relative", display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
       {voltar && <button type="button" onClick={voltar} aria-label="Fechar" className="hx-ch-hex hx-fechar" style={{ position: "absolute", right: 12, top: 12, zIndex: 3 }}><Svg d="M6 6l12 12M18 6 6 18" tam={14} cor="currentColor" traco={2} /></button>}
       <div className="hx-semsb" style={{ minHeight: 0, flex: 1, overflowY: "auto" }}>
       <div style={{ position: "relative", display: "grid", placeItems: "center", height: 160, flexShrink: 0, overflow: "hidden", background: `radial-gradient(circle at 50% 55%, ${c}38, transparent 62%)` }}>

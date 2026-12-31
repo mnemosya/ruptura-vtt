@@ -48,9 +48,9 @@ try {
   console.log("ok E avança e Q volta com modal ao fundo");
 
   await page.keyboard.press("u");
-  await page.getByRole("dialog", { name: /Avatar do refratário/i }).waitFor();
+  await page.getByRole("dialog", { name: /Retrato do personagem/i }).waitFor();
   await page.keyboard.press("Escape");
-  await page.getByRole("dialog", { name: /Avatar do refratário/i }).waitFor({ state: "hidden" });
+  await page.getByRole("dialog", { name: /Retrato do personagem/i }).waitFor({ state: "hidden" });
   console.log("ok U abre avatar e Escape fecha");
 
   await page.keyboard.press("e");

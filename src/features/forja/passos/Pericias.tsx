@@ -14,7 +14,7 @@ export function SemClasse({ irParaClasse, oque }: { irParaClasse: () => void; oq
     <div className="fj-sem-classe">
       <Mono tom="am">Depende da Classe</Mono>
       <p>{oque} vêm do perfil da Classe. Escolha uma Classe primeiro.</p>
-      <button type="button" onClick={irParaClasse} className="fj-ch fj-escolha">Escolher Classe</button>
+      <button type="button" onClick={irParaClasse} className="botao botao--solid">Escolher Classe</button>
     </div>
   );
 }

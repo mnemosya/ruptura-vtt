@@ -166,7 +166,7 @@ export function ProgressaoFluxo({ contexto, d, set, catalogos, etapas, classe, s
     <section className={`fj-pg fj-pg--${passo.tipo}`}>
       {cab(ROTULO_PASSO[passo.tipo], nota_ && <span className="pg-mono pg-mono--am">{nota_}</span>)}
       {corpo}
-      {passo.tipo !== "vertente" && <Rodape voltar={voltar} avancar={avancar} fecho={fimDoRanking} erro={erro} />}
+      {passo.tipo !== "vertente" && <Rodape voltar={voltar} avancar={avancar} pronto={passoResolvido(etapa, passo.tipo)} fecho={fimDoRanking} erro={erro} />}
     </section>
   );
 }

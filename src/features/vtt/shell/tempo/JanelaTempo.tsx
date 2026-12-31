@@ -233,9 +233,9 @@ export function JanelaTempo(p: PropsJanelaTempo) {
   const aviso = avisoClima && <p style={css("flex:none;margin:0;padding:9px 11px;background:rgba(196,139,255,.08);border:1px solid rgba(196,139,255,.3);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.04em;color:var(--roxo)")}>{avisoClima}</p>;
   const atalhos = ehNarrador && (
     <div style={css("flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:7px")}>
-      <button type="button" className="rv-btn tb-acao" disabled={p.salvando} onClick={() => avancar(10, "+10 minutos")} style={css("cursor:pointer")}>+10 MIN</button>
-      <button type="button" className="rv-btn tb-acao" disabled={p.salvando} onClick={() => avancar(60, "+1 hora")} style={css("cursor:pointer")}>+1 HORA</button>
-      <button type="button" className="rv-btn tb-acao" disabled={p.salvando} onClick={() => avancar(1440, "+1 dia")} style={css("cursor:pointer")}>+1 DIA</button>
+      <button type="button" className="botao botao--neutro botao--m" disabled={p.salvando} onClick={() => avancar(10, "+10 minutos")}>+10 MIN</button>
+      <button type="button" className="botao botao--neutro botao--m" disabled={p.salvando} onClick={() => avancar(60, "+1 hora")}>+1 HORA</button>
+      <button type="button" className="botao botao--neutro botao--m" disabled={p.salvando} onClick={() => avancar(1440, "+1 dia")}>+1 DIA</button>
     </div>
   );
   const linhaEvento = ({ m, dias: dd }: { m: MarcacaoCalendario; dias: number }, aoClicar: () => void) => (
@@ -253,7 +253,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
   );
   const irParaMes = (m: MarcacaoCalendario) => { setMesNav(m.ano === t.ano && m.mes === t.mes ? null : { ano: m.ano, mes: m.mes }); setMenu(null); };
   const publicar = (
-    <button type="button" className="rv-btn rv-btn--pri" disabled={p.salvando || (p.existeEstado && !mud)}
+    <button type="button" className="botao botao--tonal botao--m" disabled={p.salvando || (p.existeEstado && !mud)}
       onClick={async () => { if (await p.aoPublicar()) avisar("Alterações publicadas"); }}>Publicar</button>
   );
   const barraPublicar = (
@@ -319,7 +319,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
       {aviso}
       {!ehNarrador && p.existeEstado && t.descricao && <p style={css("margin:0;font-family:'Exo 2',sans-serif;font-size:13px;line-height:1.5;color:var(--texto)")}>{t.descricao}</p>}
       {ehNarrador && <>
-        <button type="button" className="rv-btn rv-btn--pri tb-acao" disabled={p.salvando} onClick={sortear}>{iconeDado}Sortear clima</button>
+        <button type="button" className="botao botao--tonal botao--m" disabled={p.salvando} onClick={sortear}>{iconeDado}Sortear clima</button>
         <div className="editwrap" style={css("flex:none;display:flex;flex-direction:column;gap:13px")}>
           <div style={css("display:flex;flex-direction:column;gap:6px")}>
             <span className="idlab" style={css("color:var(--cy)")}>CONDIÇÃO</span>
@@ -370,7 +370,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
             <span className="idlab" style={css("color:var(--cy)")}>D{diaDaSemanaImperial(destaque.mes, destaque.dia)} · {destaque.dia} {MESES_IMPERIAIS[destaque.mes - 1].toUpperCase()} · {destaque.ano} CI</span>
             <span style={css("font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.04em;color:var(--apagado)")}>{doDia.length} {doDia.length === 1 ? "evento" : "eventos"} · {distanciaRelativa(diasEntre(hoje, destaque))}</span>
           </span>
-          <button type="button" className="rv-btn" onClick={() => setDestaque(null)}>Ver todos</button>
+          <button type="button" className="botao botao--neutro botao--m" onClick={() => setDestaque(null)}>Ver todos</button>
         </div>
       )}
       {listaAgenda.map((e) => linhaEvento(e, () => { irParaMes(e.m); setAba("calendario"); }))}
@@ -411,8 +411,8 @@ export function JanelaTempo(p: PropsJanelaTempo) {
         </div>}
         {atalhos}
         <div style={css(ehNarrador ? "display:grid;grid-template-columns:1fr 1fr;gap:10px" : "display:grid;grid-template-columns:1fr;gap:10px")}>
-          {ehNarrador && <button type="button" className="rv-btn rv-btn--pri tb-acao" disabled={p.salvando} onClick={sortear}>{iconeDado}Sortear clima</button>}
-          <button type="button" className="rv-btn tb-acao" onClick={() => abrir("calendario")}>Calendário</button>
+          {ehNarrador && <button type="button" className="botao botao--tonal botao--m" disabled={p.salvando} onClick={sortear}>{iconeDado}Sortear clima</button>}
+          <button type="button" className="botao botao--neutro botao--m" onClick={() => abrir("calendario")}>Calendário</button>
         </div>
       </div>}
       {!completo && ehNarrador && <div style={css("position:relative;flex:none")}>{barraPublicar}</div>}
@@ -487,7 +487,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
           </div>
           <div style={css("display:flex;align-items:center;justify-content:space-between;padding-top:2px")}>
             <span style={css("font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--apagado)")}>Enter salva · Esc fecha</span>
-            <button type="submit" className="rv-btn rv-btn--pri" disabled={!novaTitulo.trim()}>{compondo.id ? "Salvar alterações" : "Salvar marcação"}</button>
+            <button type="submit" className="botao botao--tonal botao--m" disabled={!novaTitulo.trim()}>{compondo.id ? "Salvar alterações" : "Salvar marcação"}</button>
           </div>
         </form>
       </div>}

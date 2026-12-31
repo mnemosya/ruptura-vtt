@@ -86,7 +86,7 @@ export function FaixaMarcadores({ marcadores, ehNarrador, emCombate, onAjustar, 
       {removido && ehNarrador && (
         <div className="rv-mk-aviso" role="status">
           <span>Marcador removido</span>
-          <button type="button" className="rv-mk-aviso-desfazer" onClick={onDesfazerRemocao}>Desfazer</button>
+          <button type="button" className="botao botao--neutro botao--p" onClick={onDesfazerRemocao}>Desfazer</button>
         </div>
       )}
     </div>

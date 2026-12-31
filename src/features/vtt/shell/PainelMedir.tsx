@@ -249,7 +249,7 @@ export function PainelMedir(p: PropsPainelMedir) {
               {p.permanentesNaCena} {p.permanentesNaCena === 1 ? "medição" : "medições"} no mapa
             </span>
             <button
-              type="button" className="jf-quieto is-perigo"
+              type="button" className="botao botao--neutro botao--ghost botao--p"
               onClick={p.onLimpar}
               disabled={p.limpando || p.permanentesQuePodeLimpar === 0}
               title={

@@ -61,6 +61,8 @@
 
 /* chanfros */
 .hx-ch { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+/* Janela (a casca `hx-pop` e o miolo dela): só o canto de cima, à direita. */
+.hx-ch.hx-pop, .hx-pop > .hx-ch { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
 .hx-ch-tab { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 .hx-ch-hex { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
 /* A janela recebe o foco ao abrir só para prender o Tab: o anel fica nos controles de dentro, não nela. */
@@ -114,9 +116,6 @@
 .hx-cartao-magia:disabled:hover > span { background: #081925 !important; }
 
 /* botão principal ciano */
-.hx-btn-conjurar { background: rgba(0, 212, 255, .14) !important; color: var(--hx-cy) !important; transition: all .15s; }
-.hx-btn-conjurar:hover:not(:disabled) { background: var(--hx-cy) !important; color: var(--hx-abismo) !important; }
-.hx-btn-conjurar:disabled { opacity: .3; }
 
 /* encaixe quadrado do Equipamento */
 .hx-encaixe { position: relative; flex-shrink: 0; transition: opacity .15s; }
@@ -145,14 +144,6 @@
 .hx-cartao:hover .hx-cartao-miolo { background: #0c2129; }
 
 /* botões pequenos */
-.hx-btn-acao {
-  flex-shrink: 0; padding: 4px 12px !important; transition: all .15s;
-  font-family: var(--hx-display); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .16em;
-  background: rgba(0, 212, 255, .1) !important; color: var(--hx-cy) !important;
-}
-.hx-btn-acao:hover { background: var(--hx-cy) !important; color: var(--hx-abismo) !important; }
-.hx-btn-acao[data-ambar] { background: rgba(255, 138, 31, .15) !important; color: var(--hx-amb) !important; }
-.hx-btn-acao[data-ambar]:hover { background: var(--hx-amb) !important; color: var(--hx-abismo) !important; }
 .hx-passo-mit {
   display: grid !important; place-items: center; width: 28px; height: 24px; flex-shrink: 0;
   background: rgba(0, 212, 255, .1) !important; color: var(--hx-cy) !important;
@@ -298,24 +289,13 @@
 
 /* ── Cartão equipado: coluna de comando ─────────────────────────────
    As ações moram numa coluna colada à borda direita do cartão, só
-   ícone (a dica do VTT diz o nome). Atacar/Usar é o bloco ciano cheio
-   — a mesma peça da ferramenta ativa; as outras são secundárias. */
+   ícone (a dica do VTT diz o nome). Atacar/Usar é o soft do pack; as
+   outras, ghost. */
 .hx-comando { display: flex; flex-direction: column; border-left: 1px solid rgba(0, 212, 255, .14); }
-.hx-comando-btn {
-  flex: 1; min-height: 38px; display: grid; place-items: center; padding: 0; cursor: pointer;
-  border: 0; border-top: 1px solid rgba(0, 212, 255, .14); background: transparent; color: #9fb2c8;
-  transition: background .14s, color .14s;
-}
-.hx-comando-btn:first-child { border-top: 0; }
-/* Retos: sem o raio/chanfro que a regra global do chassi dá a botões de ícone. */
-.hx-comando-btn.hx-comando-btn { border-radius: 0 !important; corner-shape: round !important; clip-path: none !important; }
-.hx-comando-btn:hover { background: rgba(0, 212, 255, .09); color: #d3f4ff; }
-.hx-comando-btn:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
-.hx-comando-btn[data-primario] { flex: 1.4; background: #00d4ff; color: #06121c; }
-.hx-comando-btn[data-primario]:hover { background: #45e0ff; color: #06121c; }
-.hx-comando-btn[data-primario] svg { stroke-width: 2.4; }
-.hx-comando-btn[data-perigo] { color: #6a7f99; }
-.hx-comando-btn[data-perigo]:hover { background: rgba(255, 138, 31, .1); color: #ff8a1f; }
+.hx-comando-btn.botao.botao { flex: 1; width: 100%; height: auto; min-height: 38px; border-width: 0; }
+.hx-comando-btn.botao.botao + .hx-comando-btn { border-top: 1px solid rgba(0, 212, 255, .14); }
+/* O cartão recorta o que passa da borda: o foco fica por dentro. */
+.hx-comando-btn.botao.botao:focus-visible { outline-offset: -2px; }
 
 /* ── Munição: barra contínua + valor editável entre − e + ──────────── */
 .hx-mun-barra { position: relative; flex: 1; min-width: 0; height: 6px; background: rgba(0, 212, 255, .07); }
@@ -336,13 +316,6 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 }
 
 /* Ação de seção ("tirar" no cabeçalho EQUIPADO): texto discreto, acende em âmbar. */
-.hx-secao-acao {
-  display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border: 0; background: transparent; cursor: pointer;
-  font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: #6a7f99;
-  transition: color .14s;
-}
-.hx-secao-acao:hover { color: #ff8a1f; }
-.hx-secao-acao:focus-visible { outline: 2px solid #00d4ff; outline-offset: 2px; }
 
 /* ── Cartão disponível: o cartão inteiro é o botão ──────────────────
    Hover: a borda acende, uma barra na cor do item sobe na esquerda e o
@@ -382,6 +355,11 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 .hx-menu { position: fixed; z-index: 640; width: max-content; min-width: 284px; max-width: min(372px, calc(100vw - 16px)); outline: none; }
 .cbt.hx-menu .lg > svg, .cbt.ih-modal-acoes-menu .lg > svg { width: 18px; height: 18px; stroke-width: 1.7; }
 .hx-menu-escolhas { display: grid; gap: 12px; padding: 2px 0 16px; }
+.cbt .hx-menu-qtd { cursor: text; }
+.cbt .hx-menu-qtd input { all: unset; box-sizing: border-box; width: 46px; height: 34px; text-align: center; font: 700 17px var(--font-oxanium), sans-serif; font-variant-numeric: tabular-nums; color: #eaf6ff; cursor: text; }
+.cbt .hx-menu-qtd:focus-within { box-shadow: inset 0 0 0 1px #00d4ff; }
+.cbt .hx-menu-qtd .u:disabled { opacity: .35; background: none; }
+.cbt.hx-menu .fmn { font: 700 13px var(--font-oxanium), sans-serif; font-variant-numeric: tabular-nums; color: #cfeff4; white-space: nowrap; }
 
 /* ── Propriedades no detalhe do item ───────────────────────────────
    Uma linha de termos, como os termos de regra grifados no texto:
@@ -412,15 +390,10 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 .hx-anel-vert:hover .hx-anel-hex:not([data-on]) { opacity: 1; transform: scale(1.1); filter: brightness(1.5); }
 
 /* Surto de Energia no aviso de mana insuficiente — âmbar cheio; no hover, o gelo do VTT (`--hx-ice`). */
-.hx-btn-surto { background: var(--hx-amb) !important; color: var(--hx-abismo) !important; transition: background .15s; }
-.hx-btn-surto:hover { background: var(--hx-ice) !important; }
 
 /* "Rolar" na linha de dano/cura do modal — contorno na cor do efeito (`--k`), cheio no hover. */
 /* Reto. A regra global de botões do chassi (raio + chanfro) já pula botões com
    `aria-label` e ícone, que é o caso deste; isto cobre o resto. */
-.hx-btn-rolar.hx-btn-rolar { border-radius: 0 !important; corner-shape: round !important; clip-path: none !important; }
-.hx-btn-rolar { color: var(--k) !important; background: transparent !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); transition: background .15s, color .15s; }
-.hx-btn-rolar:hover { background: var(--k) !important; color: var(--hx-abismo) !important; }
 
 /* Tabela de níveis da magia como seletor e as setas ‹ › do custo no rodapé. */
 .hx-linha-nivel { cursor: pointer; transition: background .12s; }
@@ -445,18 +418,9 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 .hx-busca input::placeholder { color: color-mix(in srgb, var(--hx-dim) 60%, transparent); }
 .hx-busca-tecla { font-family: var(--hx-mono); font-size: 10px; color: var(--hx-dim) !important; background: transparent !important; }
 .hx-busca-atalho { padding: 1px 5px; border: 1px solid #00d4ff30; font: 10px var(--hx-mono); }
-.hx-catalogo {
-  display: flex !important; align-items: center; gap: 10px; height: var(--hx-controle-altura); padding: 0 14px !important; flex: none;
-  border: 1px solid color-mix(in srgb, var(--hx-cy) 40%, transparent) !important; color: var(--hx-cy) !important;
-  background: transparent !important; transition: all .15s;
-}
-.hx-catalogo:hover { border-color: var(--hx-cy) !important; background: var(--hx-cy) !important; color: var(--hx-abismo) !important; }
-.hx-catalogo-rot { font-family: var(--hx-display); font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .2em; }
-/* Traço escuro sobre o ciano parece mais fino: engrossa no hover. */
-.hx-catalogo svg { transition: stroke-width .15s; }
-.hx-catalogo:hover svg { stroke-width: 2.2; }
+.hx-catalogo.botao.botao { height: var(--hx-controle-altura); }
 @container hx-barra-catalogo (max-width: 260px) {
-  .hx-catalogo { padding-inline: 10px !important; }
+  .hx-catalogo.botao.botao { padding-inline: 10px; }
   .hx-catalogo-rot { display: none; }
 }
 
@@ -582,16 +546,9 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 
 .pa-rodape { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid rgba(0, 212, 255, .1); }
 .pa-status { font: 500 10px var(--font-mono), monospace; letter-spacing: 1.4px; text-transform: uppercase; color: var(--hx-dim); }
-.pa-confirmar { height: 34px; padding: 0 18px; border: 0; background: var(--hx-cy); color: var(--hx-abismo); cursor: pointer; font: 700 11px var(--font-mono), monospace !important; letter-spacing: 1.6px; text-transform: uppercase; white-space: nowrap; transition: background .18s, box-shadow .22s; }
-.pa-confirmar:hover:not(:disabled) { background: #45e0ff; box-shadow: 0 0 14px rgba(0, 212, 255, .45); }
 .pa-rolar { display: flex; gap: 8px; }
 /* Largura presa: "Solte para lançar!" é mais curto que o rótulo e o botão encolheria sob o cursor. */
-.pa-rolar .pa-confirmar { display: grid; place-items: center; min-width: 225px; }
-.pa-ajustar { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; padding: 0; border: 1px solid rgba(0, 212, 255, .3); background: transparent; color: var(--hx-cy); cursor: pointer; transition: background .15s, border-color .15s; }
-.pa-ajustar:hover:not(:disabled) { border-color: var(--hx-cy); background: rgba(0, 212, 255, .12); }
-.pa-ajustar:disabled { border-color: #16303f; color: #4f6285; cursor: default; }
-.pa-ajustar:focus-visible { outline: 1px solid var(--hx-cy); outline-offset: 2px; }
-.pa-confirmar:disabled { background: #16303f; color: #4f6285; cursor: default; }
+.pa-rolar .botao:not(.botao--icone) { min-width: 225px; }
 
 /* ── Equipamentos na ficha compacta (celular) ──────────────────────
    Sem silhueta: os encaixes em grade de duas colunas, em três grupos.

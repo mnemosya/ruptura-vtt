@@ -105,7 +105,6 @@
 }
 .jf-img:hover .jf-img-acts, .jf-img:focus-within .jf-img-acts { opacity: 1; pointer-events: auto; }
 .jf-img:hover .jf-img-estado, .jf-img:focus-within .jf-img-estado { opacity: 0; }
-.jf-imagens .jf-quieto:disabled { opacity: .45; cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
   .jf-placa, .jf-cam, .jf-img, .jf-img-acts, .jf-img-estado, .jf-cam-ordem { transition: none; }

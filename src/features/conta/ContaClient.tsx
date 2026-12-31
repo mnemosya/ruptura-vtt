@@ -192,6 +192,7 @@ export default function ContaClient({
             )}
             {envioAvatar && (
               <EnvioImagem
+                semPack
                 titulo="AVATAR"
                 contexto="CONTA"
                 forma="hexagono"

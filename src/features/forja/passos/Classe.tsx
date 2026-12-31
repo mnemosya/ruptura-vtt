@@ -47,7 +47,7 @@ function Sinergia({ id }: { id: string }) {
 
 function Assumir({ id, d, escolher }: { id: string; d: DraftV12; escolher: (slug: string) => void }) {
   const on = d.classeSlug === id;
-  return <BotaoEscolha on={on} onClick={() => escolher(id)}>{on ? `✓ ${meta(id).nome} assumida` : "Assumir classe"}</BotaoEscolha>;
+  return <BotaoEscolha on={on} onClick={() => escolher(id)}>{on ? `${meta(id).nome} assumida` : "Assumir classe"}</BotaoEscolha>;
 }
 
 export function ClasseLateral({ d, escolher, id, pericias }: { d: DraftV12; escolher: (slug: string) => void; id: string; pericias: { id: string; nome: string }[] }) {

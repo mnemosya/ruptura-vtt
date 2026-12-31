@@ -30,7 +30,7 @@ export function RelatorioImportacao({ r, onAbrir, onFechar }: {
     <article className="og-pagina" data-testid="organizador-relatorio">
       <div className="og-topo">
         <i />
-        <button type="button" className="og-sec" onClick={onFechar}><X size={14} aria-hidden="true" />Fechar relatório</button>
+        <button type="button" className="botao botao--neutro botao--p" onClick={onFechar}><X size={14} aria-hidden="true" />Fechar relatório</button>
       </div>
       <div className="og-doc og-rol">
         <div className="og-pg og-rel">

@@ -11,7 +11,7 @@
   --ev-oxa:var(--rv-display);--ev-mono:var(--rv-mono);--ev-plex:var(--rv-body)}
 .ev-jan{width:min(600px,calc(100vw - 32px));font-family:var(--rv-body)}
 .ev-jan[data-console=true]{left:var(--ev-x);top:var(--ev-y)}
-.ev-jan button:not(.pn-jan-btn):not(.ev-fj){font:inherit;color:inherit;cursor:pointer}
+.ev-jan button:not(.pn-jan-btn):not(.ev-fj):not(.botao){font:inherit;color:inherit;cursor:pointer}
 .ev-jan button:disabled{cursor:default}
 .ev-corpo{display:flex;flex-direction:column;gap:14px;padding:14px}
 .ev-corpo button:focus-visible{outline:2px solid var(--ev);outline-offset:2px}

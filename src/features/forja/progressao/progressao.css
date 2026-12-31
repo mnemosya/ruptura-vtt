@@ -59,8 +59,9 @@
 .fj-pg .pg-stps { display: flex; align-items: center; gap: 10px; }
 .fj-pg .pg-stp { display: flex; align-items: center; gap: 7px; padding: 0; background: none; border: 0; cursor: pointer; font: 700 10.5px/1 var(--pg-d); letter-spacing: .14em; text-transform: uppercase; color: var(--fj-apagado); }
 .fj-pg .pg-stp b { display: grid; place-items: center; width: 17px; height: 17px; font-size: 9px; border: 1px solid currentColor; border-radius: 50%; }
-/* O Oxanium desenha os algarismos e a ★ acima do centro: compensa em em (vale em qualquer tamanho). */
-.fj-pg .pg-stp b .pg-stp__n { display: block; line-height: 1; transform: translateY(0.08em); }
+/* O espaçamento do rótulo empurraria o número para a esquerda; o Oxanium desenha os algarismos acima do centro: compensa em em (vale em qualquer tamanho). */
+.fj-pg .pg-stp b .pg-stp__n { display: block; line-height: 1; letter-spacing: 0; transform: translateY(0.055em); }
+.fj-pg .pg-stp b svg { display: block; }
 .fj-pg .pg-stp--feito { color: var(--fj-cy); }
 .fj-pg .pg-stp--atual { color: var(--fj-am); }
 .fj-pg .pg-stp-fio { width: 18px; height: 1px; background: rgba(127,149,179,.35); }
@@ -69,18 +70,9 @@
 .fj-pg .pg-corpo { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 20px 0 18px; }
 .fj-pg .pg-corpo--coluna { flex-direction: column; gap: 0; }
 
-/* ── Rodapé: Q volta, E avança (a doca da Forja) ── */
+/* ── Rodapé (a doca da Forja) ── */
 .fj-pg .pg-rod { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 16px; border-top: 1px solid rgba(0,212,255,.14); }
 .fj-pg .pg-rod__dir { display: flex; align-items: center; gap: 16px; }
-.fj-pg .pg-voltar { display: flex; align-items: center; gap: 8px; font: 600 14px/1 var(--pg-d); text-transform: uppercase; letter-spacing: .1em; color: rgba(207,239,244,.7); background: none; border: 0; padding: 0; cursor: pointer; transition: color .14s ease; }
-.fj-pg .pg-voltar:hover { color: var(--fj-gelo); }
-.fj-pg .pg-tecla { display: inline-grid; place-items: center; height: 24px; min-width: 24px; box-sizing: border-box; padding: 0 4px; border: 1px solid rgba(0,212,255,.6); background: rgba(0,212,255,.1); font: 400 11px/1 var(--pg-m); color: var(--fj-cy); }
-.fj-pg .pg-avancar { display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
-.fj-pg .pg-avancar:disabled { cursor: not-allowed; opacity: .45; }
-.fj-pg .pg-proximo { padding: 12px 28px; background: var(--fj-cy); color: var(--fj-abismo); font: 800 16px/1.2 var(--pg-d); text-transform: uppercase; letter-spacing: .2em; box-shadow: 0 0 20px rgba(0,212,255,.53); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); transition: background-color .14s ease; }
-.fj-pg .pg-avancar:hover:not(:disabled) .pg-proximo { background: var(--fj-gelo); }
-.fj-pg .pg-selar { padding: 12px 28px; background: var(--fj-am); color: var(--fj-abismo); font: 800 16px/1.2 var(--pg-d); text-transform: uppercase; letter-spacing: .2em; box-shadow: 0 0 24px var(--fj-am); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
-.fj-pg .pg-avancar:disabled .pg-selar { box-shadow: none; }
 .fj-pg .pg-nota { font: 400 13px/1.4 var(--pg-c); color: var(--fj-apagado); }
 .fj-pg .pg-erro { max-width: 420px; font: 400 14px/1.35 var(--pg-c); color: var(--fj-perigo); text-align: right; }
 
@@ -403,7 +395,6 @@
 .fj-pg .pg-vt-row, .fj-pg .pg-at-row { transition: border-color .16s ease, background-color .2s ease, transform .2s var(--fj-ease); }
 .fj-pg .pg-pk-carta__corpo { transition: border-color .16s ease, opacity .16s ease, transform .2s var(--fj-ease); }
 .fj-pg :is(.pg-en-item, .pg-vt-row, .pg-at-row, .pg-pk-carta__corpo):active:not(:disabled) { transform: scale(.985); }
-.fj-pg .pg-avancar { transition: opacity .2s ease; }
 
 /* Escolher: o nome da linha acende. */
 .fj-pg :is(.pg-vt-row--on .pg-vt-row__nome, .pg-at-row--on .pg-at-row__nome) { animation: pg-acende .5s var(--fj-ease); }
@@ -516,13 +507,7 @@
   font: 800 18px/1 var(--pg-d, var(--fj-display)); letter-spacing: .08em; text-transform: uppercase; color: #fff1e4;
 }
 .pg-ampliada__quadro figcaption i { width: 24px; height: 3px; background: var(--fj-am); }
-.pg-ampliada__fechar {
-  position: absolute; top: 20px; right: 20px; display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer;
-  color: #fff1e4; background: rgba(6, 18, 28, .8); border: 1px solid rgba(255, 138, 31, .45);
-  transition: background .15s ease, scale .12s cubic-bezier(0.23, 1, 0.32, 1);
-}
-.pg-ampliada__fechar:hover { background: rgba(255, 138, 31, .18); }
-.pg-ampliada__fechar:active { scale: .95; }
+.botao.botao.pg-ampliada__fechar { position: absolute; top: 20px; right: 20px; --botao-base: rgba(6, 18, 28, .8); }
 .pg-ampliada--sai { animation: pg-ampliada-sai .18s ease-out both; }
 .pg-ampliada--sai .pg-ampliada__quadro { animation: pg-ampliada-quadro-sai .18s ease-out both; }
 @keyframes pg-ampliada-fundo { from { opacity: 0; } }
@@ -589,16 +574,12 @@
     border-top: 1px solid rgba(0,212,255,.18); background: color-mix(in srgb, var(--fj-abismo) 94%, transparent);
   }
   .fj-pg .pg-rod > .pg-voltar, .fj-pg .pg-rod > span:empty { flex: none; }
-  .fj-pg .pg-voltar { min-height: 48px; padding: 0 14px; border: 1px solid rgba(127,149,179,.4); font-size: 13px; }
+  .fj-pg .botao:is(.pg-voltar, .pg-avancar) { height: 48px; }
+  .fj-pg .pg-avancar { flex: 1 1 0; min-width: 0; }
+  .fj-pg .pg-avancar__rotulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .fj-pg .pg-rod__dir { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .fj-pg .pg-nota { display: none; }
   .fj-pg .pg-erro { order: -1; flex-basis: 100%; max-width: none; text-align: left; font-size: 13px; }
-  .fj-pg .pg-avancar { flex: 1 1 0; min-width: 0; }
-  .fj-pg :is(.pg-proximo, .pg-selar) {
-    display: flex; flex: 1; min-width: 0; min-height: 48px; box-sizing: border-box; align-items: center; justify-content: center;
-    padding: 0 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px;
-  }
-  .fj-pg .pg-selar { letter-spacing: .14em; }
 
   /* ── Entrada: a identidade vira uma faixa com a arte da classe; o Ranking e a lista embaixo ── */
   .fj-pg .pg-en-id { width: auto; container-type: normal; min-height: 0; }
@@ -689,12 +670,11 @@
 
   /* Arte ampliada: sem a moldura larga. */
   .pg-ampliada { padding: 16px; }
-  .pg-ampliada__fechar { top: 12px; right: 12px; width: 44px; height: 44px; }
+  .botao.botao.pg-ampliada__fechar { top: 12px; right: 12px; width: 44px; height: 44px; }
 }
-/* Toque: sem as teclas Q/E; o voltar ganha a seta da doca. */
+/* Toque: o voltar ganha a seta da doca. */
 @container forja (max-width: 899.98px) {
   @media (hover: none) {
-    .fj-pg .pg-tecla { display: none; }
-    .fj-pg .pg-voltar::before { content: "‹"; font-size: 18px; line-height: 1; color: var(--fj-cy); }
+    .fj-pg .pg-voltar::before { content: "‹"; font-size: 18px; line-height: 1; }
   }
 }

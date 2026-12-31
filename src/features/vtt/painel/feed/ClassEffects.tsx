@@ -56,7 +56,7 @@ export function ClassEffectPicker({ campaignId, characterId, logId, opcoes, onAp
           <option value="">Escolha o dado</option>
           {opcao.dados.map((face, i) => <option key={i} value={i}>Dado {i + 1} · {face}</option>)}
         </select> : null}
-        <button type="submit" disabled={ocupado || !opcao || (!!opcao.confirmacao && !confirmou) || (!!opcao.dados && dado == null)}>Aplicar</button>
+        <button type="submit" className="botao botao--tonal botao--p" disabled={ocupado || !opcao || (!!opcao.confirmacao && !confirmou) || (!!opcao.dados && dado == null)}>Aplicar</button>
       </form>
       {ocupado ? <p role="status">Processando…</p> : null}
       {erro ? <p role="alert">{erro}</p> : null}

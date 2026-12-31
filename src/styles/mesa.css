@@ -527,41 +527,6 @@
 .rm-card-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 /* ── Botões ─────────────────────────────────────────────────────── */
-.rm-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 7px 16px;
-  border: 1px solid var(--rm-line-strong);
-  background: transparent;
-  color: var(--rm-text);
-  font-family: var(--font-corpo), sans-serif;
-  font-size: 13px; font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-  transition: background var(--mo-dur-micro) var(--mo-ease-standard),
-              border-color var(--mo-dur-micro) var(--mo-ease-standard),
-              opacity var(--mo-dur-micro) var(--mo-ease-standard),
-              transform var(--mo-dur-micro) var(--mo-ease-standard);
-              letter-spacing: var(--corpo-espaco);
-}
-.rm-btn:hover:not(:disabled) { border-color: var(--cy); }
-.rm-btn:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
-.rm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-/* Feedback do CLIQUE — o gesto mais barato e o mais sentido: responde
-   no frame do `mousedown`, sem esperar rede nenhuma. Fica no primitivo
-   (e não numa classe opcional) porque "o botão reagiu" não é enfeite de
-   uma tela específica. */
-.rm-btn:active:not(:disabled) { transform: scale(var(--mo-scale-press)); }
-/* Ação assíncrona em curso. `[data-pending]` (atributo, não classe) pra
-   o TSX poder derivá-lo do mesmo booleano que já controla `disabled` e
-   `aria-busy` — o estado visual nunca diverge do anunciado ao leitor de
-   tela. O rótulo continua legível: some o "clicável", não a informação. */
-.rm-btn[data-pending="true"] { cursor: progress; opacity: 0.75; }
-.rm-btn-primary { background: rgba(0, 212, 255, 0.1); border-color: var(--rm-line-strong); color: var(--cy); }
-.rm-btn-primary:hover:not(:disabled) { background: rgba(0, 212, 255, 0.18); border-color: var(--cy); }
-.rm-btn-ghost { background: transparent; border-color: var(--rm-line); color: var(--rm-text-dim); }
-.rm-btn-ghost:hover:not(:disabled) { color: var(--rm-text); border-color: var(--rm-line-strong); }
-.rm-btn-danger { background: rgba(255, 95, 116, 0.1); border-color: rgba(255, 95, 116, 0.4); color: #ffb3bd; }
-.rm-btn-danger:hover:not(:disabled) { background: rgba(255, 95, 116, 0.18); border-color: var(--rm-danger); }
 
 /* ── Formulário ─────────────────────────────────────────────────── */
 .rm-field { display: flex; flex-direction: column; gap: 4px; }
@@ -675,9 +640,6 @@
 .rm-origem-oficial { color: var(--rm-text-dim); }
 .rm-origem-modificado { color: var(--am); }
 .rm-origem-homebrew { color: var(--rm-success); }
-
-/* Botão compacto — cabe numa célula de tabela sem esticar a linha. */
-.rm-btn-sm { padding: 4px 9px; font-size: 11px; }
 
 /* Bloco de aviso/aviso-de-erro com corpo de texto (≠ `.rm-badge`, que é
    pílula curta). Neutro por padrão; modificadores para os três estados

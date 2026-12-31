@@ -25,8 +25,10 @@ export interface ItemVisualizador {
 interface Acao { rotulo: string; fazer: () => void }
 
 export function VisualizadorImagem({
-  itens, chave, onTrocar, onFechar, acoes,
+  itens, chave, onTrocar, onFechar, acoes, naFicha,
 }: {
+  /** Aberta da ficha: fica por cima da janela dela. */
+  naFicha?: boolean;
   itens: ItemVisualizador[];
   chave: string;
   onTrocar: (chave: string) => void;
@@ -51,7 +53,7 @@ export function VisualizadorImagem({
   return createPortal(
     <div
       ref={ref}
-      className="im-exp"
+      className={naFicha ? "im-exp im-exp--ficha" : "im-exp"}
       role="dialog"
       aria-modal="true"
       aria-label={`${atual.nome} expandida`}
@@ -100,9 +102,9 @@ export function VisualizadorImagem({
         </div>
         {acoes && (
           <div className="im-exp-acoes">
-            <button type="button" className="im-prim" onClick={acoes.primaria.fazer}>{acoes.primaria.rotulo}</button>
-            {acoes.secundaria && <button type="button" className="im-sec" onClick={acoes.secundaria.fazer}>{acoes.secundaria.rotulo}</button>}
-            <button type="button" className="im-lix" aria-label={acoes.lixo.rotulo} title={acoes.lixo.rotulo} onClick={acoes.lixo.fazer}>
+            <button type="button" className="botao botao--solid" onClick={acoes.primaria.fazer}>{acoes.primaria.rotulo}</button>
+            {acoes.secundaria && <button type="button" className="botao botao--neutro" onClick={acoes.secundaria.fazer}>{acoes.secundaria.rotulo}</button>}
+            <button type="button" className="botao botao--vermelho botao--outline botao--icone" aria-label={acoes.lixo.rotulo} title={acoes.lixo.rotulo} onClick={acoes.lixo.fazer}>
               <Trash2 size={15} strokeWidth={2} aria-hidden />
             </button>
           </div>

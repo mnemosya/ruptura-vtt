@@ -37,6 +37,10 @@ export interface ItemMenuContextual {
   icone?: ReactNode;
   /** Teclas do atalho, uma por entrada (ex.: `["Shift", "A"]`), à direita da linha. Nunca dentro do `rotulo`. */
   atalho?: string[];
+  /** Quanto custa em PA, à direita da linha. */
+  pa?: number;
+  /** Os PA não chegam: o custo sai cortado, sem travar o item. */
+  falta?: boolean;
   /** Liga e desliga: mostra o visto quando `true`, e o menu continua aberto depois do clique. */
   marcado?: boolean;
 }
@@ -145,9 +149,11 @@ export function MenuContextual({
               sub={item.detalhe}
               tipo={["rv-menu-item", item.perigoso && "pg", item.separadorAntes && i > 0 && "sp"].filter(Boolean).join(" ")}
               desligada={item.desabilitado}
+              pa={item.pa ?? null}
+              falta={item.falta}
               title={item.dica}
               fim={item.marcado ? <Check className="rv-menu-item-visto" size={16} strokeWidth={2.2} aria-hidden="true" />
-                : item.atalho ? <span className="tkq" aria-hidden="true">{item.atalho.join(" ")}</span> : null}
+                : item.atalho ? <span className="tkq" aria-hidden="true">{item.atalho.join(" ")}</span> : undefined}
               onClick={() => { item.onSelecionar(); if (item.marcado === undefined) onFechar(); }}
             />
           ))}

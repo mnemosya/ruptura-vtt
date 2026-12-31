@@ -100,7 +100,7 @@ export function PainelMarcadores({ onCriar, onFechar }: {
           <input ref={campoNome} className="rv-mk-input" value={nome} maxLength={NOME_MAX} placeholder="Sem nome" onChange={(e) => setNome(e.target.value)} />
         </label>
 
-        <button type="submit" className="rv-mk-criar" disabled={enviando}>
+        <button type="submit" className="botao botao--solid botao--largo rv-mk-criar" disabled={enviando}>
           <span className="rv-mk-caps">CRIAR MARCADOR</span>
         </button>
       </form>

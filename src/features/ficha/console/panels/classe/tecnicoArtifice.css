@@ -22,7 +22,6 @@
 /* Projetos. */
 .af-projetos-cab{margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .af-projetos-cab .te-rotulo{margin:0}
-.af-projetos-cab .te-link{position:relative;min-height:32px}
 .af-projeto{display:flex;align-items:center;gap:14px;padding:10px 12px;border:1px solid #1c3445;background:#081925}
 .af-projeto-arte{position:relative;width:46px;height:46px;flex:none;display:grid;place-items:center;color:var(--k);border:1px solid rgba(0,212,255,.1);background:radial-gradient(ellipse at 50% 55%,color-mix(in srgb,var(--k) 22%,#081925) 0%,#081925 75%)}
 .af-projeto-arte>svg{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--k) 50%,transparent))}
@@ -36,7 +35,6 @@
 .af-progresso i{display:block;height:100%;background:var(--k);box-shadow:0 0 8px color-mix(in srgb,var(--k) 50%,transparent)}
 .af-materiais{width:170px;flex:none;font:700 9.5px/1.35 var(--ar-mono);letter-spacing:.1em;color:#8fa6b4;text-align:right}
 .af-materiais[data-coberto=true]{color:var(--ca-claro)}
-.ar-tela .af-botao{min-width:108px;min-height:40px;font-size:10px}
 .ar-tela .af-vaga-projeto{min-height:68px;flex-direction:row;gap:12px;padding:0 14px}
 .af-vaga-projeto>span:first-child{font-size:20px}
 .af-vaga-projeto>span:last-child{display:flex;flex-direction:column;gap:5px;text-align:left}

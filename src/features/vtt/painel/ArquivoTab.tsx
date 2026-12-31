@@ -196,7 +196,7 @@ export function ArquivoTab({ campaignId, ehNarrador, visivel, onNovos, onAbrirFi
       </div>
       {ehNarrador ? (
         <div className="arq-organizador">
-          <button type="button" data-testid="arquivo-abrir-organizador" onClick={() => window.dispatchEvent(new Event(EVENTO_ABRIR_ORGANIZADOR))}>
+          <button type="button" className="botao botao--laranja botao--tonal botao--largo" data-testid="arquivo-abrir-organizador" onClick={() => window.dispatchEvent(new Event(EVENTO_ABRIR_ORGANIZADOR))}>
             <FolderTree size={18} strokeWidth={1.6} aria-hidden="true" />
             <span>Organizador</span>
           </button>

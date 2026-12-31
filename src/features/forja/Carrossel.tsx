@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Feito } from "./ui";
 
 export interface ItemCarrossel {
   id: string;
@@ -154,8 +155,8 @@ export function Carrossel({ items, value, viewId, onView, onPick, cta }: {
       </div>
       <div className="fj-carrossel__controles">
         <button type="button" onClick={() => go(-1)} className="fj-seta fj-seta--esq" aria-label="Anterior" />
-        <button type="button" onClick={() => onPick(atual.id)} className={`fj-ch fj-carrossel__cta ${picked ? "fj-carrossel__cta--escolhido" : ""}`}>
-          {picked ? `✓ ${atual.nome}` : cta}
+        <button type="button" onClick={() => onPick(atual.id)} className={`botao fj-carrossel__cta ${picked ? "botao--laranja" : "botao--solid"}`}>
+          {picked ? <><Feito />{atual.nome}</> : cta}
         </button>
         <button type="button" onClick={() => go(1)} className="fj-seta fj-seta--dir" aria-label="Próximo" />
       </div>

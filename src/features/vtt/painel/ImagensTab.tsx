@@ -368,22 +368,22 @@ export function ImagensTab(p: PropsImagensTab) {
               {soTira ? "Sai do mapa. O arquivo continua em Campanha." : sel.arquivo ? efeitoDeExcluir(sel.arquivo) : ""}
             </span>
             <div className="im-conf-bt">
-              <button type="button" className="im-can" onClick={() => setConfirma(null)}>Cancelar</button>
-              <button type="button" className="im-dgb" disabled={p.ocupado} onClick={() => { void confirmar(); }}>{soTira ? "Remover" : "Excluir"}</button>
+              <button type="button" className="botao botao--neutro botao--outline botao--m" onClick={() => setConfirma(null)}>Cancelar</button>
+              <button type="button" className="botao botao--vermelho botao--outline botao--m" disabled={p.ocupado} onClick={() => { void confirmar(); }}>{soTira ? "Remover" : "Excluir"}</button>
             </div>
           </div>
         )}
 
         {sel && !confirmando && primaria && (
           <div className="im-acoes">
-            <button type="button" className="im-prim" disabled={p.ocupado} onClick={primaria.fazer}>{primaria.rotulo}</button>
+            <button type="button" className="botao botao--solid" disabled={p.ocupado} onClick={primaria.fazer}>{primaria.rotulo}</button>
             {secundaria && (
-              <button type="button" className={`im-sec${secundaria.ligada ? " is-on" : ""}`} aria-pressed={secundaria.ligada ?? undefined}
+              <button type="button" className={"botao botao--neutro"} aria-pressed={secundaria.ligada ?? undefined}
                 disabled={!secundaria.fazer || p.ocupado} title={secundaria.dica} onClick={secundaria.fazer ?? undefined}>
                 {secundaria.rotulo}
               </button>
             )}
-            <button type="button" className="im-lix" aria-label={rotLixo} title={rotLixo}
+            <button type="button" className="botao botao--vermelho botao--outline botao--icone" aria-label={rotLixo} title={rotLixo}
               disabled={(soTira && travada) || (!soTira && !sel.arquivo)}
               onClick={() => { setConfirma(sel.chave); avisar(null); }}>
               <Trash2 size={15} strokeWidth={2} aria-hidden />

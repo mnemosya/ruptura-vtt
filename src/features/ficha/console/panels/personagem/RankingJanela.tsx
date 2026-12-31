@@ -29,7 +29,7 @@ export function RankingJanela({ ranking, onEscolher, onFechar }: {
         </ArteJanela>
       }
       rodape={
-        <button type="button" className="pf-rolar" disabled={alvo == null} onClick={() => { if (alvo != null) { onFechar(); onEscolher(RANKINGS_V12[alvo]); } }}>
+        <button type="button" className="botao botao--solid" disabled={alvo == null} onClick={() => { if (alvo != null) { onFechar(); onEscolher(RANKINGS_V12[alvo]); } }}>
           Abrir Forja{passos != null && <small>{ranking} → {RANKINGS_V12[alvo!]} · {passos} {passos > 1 ? "rankings" : "ranking"}</small>}
         </button>
       }

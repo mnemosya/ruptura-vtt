@@ -27,6 +27,7 @@ export function JanelaFicha({
   rodapePar = false,
   onFechar,
   saindo,
+  naTela,
   cabecalho,
   classe,
   children,
@@ -46,6 +47,8 @@ export function JanelaFicha({
   rodapePar?: boolean;
   onFechar: () => void;
   saindo?: boolean;
+  /** Centro da tela, e não do Console: para quem abre de dentro do Mercado. */
+  naTela?: boolean;
   /** Substitui o miolo do título (h2 + rótulos). */
   cabecalho?: ReactNode;
   /** Classe extra no miolo da janela (variações de uma janela só). */
@@ -54,7 +57,7 @@ export function JanelaFicha({
 }) {
   const estilo = { ...(tom ? { "--pf-tom": tom } : null), ...(acento ? { "--k": acento } : null) } as CSSProperties;
   return (
-    <ModalFichaHud titulo={titulo} onFechar={onFechar} fixo controlarFoco saindo={saindo} largura={largura}
+    <ModalFichaHud titulo={titulo} onFechar={onFechar} fixo controlarFoco saindo={saindo} naTela={naTela} largura={largura}
       borda={tom ? `color-mix(in srgb, ${tom} 20%, transparent)` : undefined}>
       <div className={`pf pf-j${classe ? ` ${classe}` : ""}`} data-tingida={tom ? "" : undefined} style={estilo}>
         <button type="button" className="hx-fechar hx-ch-hex pf-j-fechar" aria-label="Fechar" onClick={onFechar}><X size={14} strokeWidth={2} /></button>

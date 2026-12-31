@@ -33,8 +33,6 @@
 .rv-luz .rv-luz__presa { gap: 9px; padding-right: 10px; color: #b8d8e8; font: 13px/1 var(--font-corpo), sans-serif; }
 .rv-luz .rv-luz__presa > svg { color: #00d4ff; }
 .rv-luz .rv-luz__presa > span > b { font: 700 13px/1 var(--font-corpo), sans-serif; }
-.rv-luz .rv-luz__fim button { display: flex; align-items: center; height: 30px; padding: 0 14px; box-shadow: inset 0 0 0 1px #1a3a4b; color: #b8d8e8; font: 700 10.5px var(--font-oxanium), sans-serif; letter-spacing: .14em; text-transform: uppercase; transition: background 120ms, color 120ms; }
-.rv-luz .rv-luz__fim button:hover { background: #143044; color: #eaf6ff; }
 
 /* ── no mapa: a luz ────────────────────────────────────────────── */
 .rv-luz-tinta { mix-blend-mode: multiply; }

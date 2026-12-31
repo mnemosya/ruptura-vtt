@@ -3,7 +3,7 @@
 import { estiloCategoria } from "@/styles/itemCategoryColors";
 import { LinhaConfirmarHud, LinhaMenuHud, MenuHud } from "@/features/ficha/console/panels/hud/MenuContextoHud";
 import { FichaItemModal, IconeDoEncaixe, type EncaixeHud, type PecaHud } from "@/features/ficha/console/panels/hud/EquipamentoHud";
-import { ResourceValueCard } from "@/features/ficha/console/panels/ResourceValueCard";
+import { ContadorQuantidade } from "./ContadorQuantidade";
 import { IconeLinhaLista, LinhaLista } from "@/features/ficha/console/panels/LinhaLista";
 import { Caixa } from "@/features/vtt/combate/Cartao";
 import { Select } from "@/features/vtt/dados3d/ResultadoRolagem";
@@ -307,9 +307,9 @@ export function InventarioHud(props: PropsInventarioHud) {
               setEmSelecao(!emSelecao); setMarcados(new Set());
             }}><ListChecks size={18} strokeWidth={1.6} aria-hidden="true" /></button>}
           {props.onAbrirMercado && !props.somenteLeitura && (
-            <button type="button" className="ih-mercado" onClick={() => { setAncora(null); props.onAbrirMercado!(); }}>
+            <button type="button" className="botao botao--outline botao--laranja botao--m" onClick={() => { setAncora(null); props.onAbrirMercado!(); }}>
               <Glifo d="M3 4h2l2 11h11l2-8H6m3 13a1 1 0 1 0 0-.01M17 20a1 1 0 1 0 0-.01" tam={18} />
-              <span className="ih-mercado-rot">Mercado</span>
+              Mercado
             </button>
           )}
         </div>
@@ -364,7 +364,7 @@ export function InventarioHud(props: PropsInventarioHud) {
           onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMenuLote(false); }}>
           {!descarteLote && <>
           <span className="ih-lote-contagem" aria-live="polite"><strong>{escolhidos.length}</strong><span>{escolhidos.length === 1 ? "selecionado" : "selecionados"}</span></span>
-          <button type="button" className="ih-lote-todos" disabled={!visiveis.length}
+          <button type="button" className="botao botao--outline botao--neutro botao--m" disabled={!visiveis.length}
             aria-pressed={visiveis.length > 0 && escolhidos.length === visiveis.length}
             title={escolhidos.length === visiveis.length ? "Limpar seleção" : "Selecionar todos os itens visíveis"}
             onClick={() => { setMenuLote(false); setMarcados(escolhidos.length === visiveis.length ? new Set() : new Set(visiveis.map(i => i.id))); }}>
@@ -372,7 +372,7 @@ export function InventarioHud(props: PropsInventarioHud) {
           </button>
           <span className="ih-lote-separador" aria-hidden="true" />
           <div className="ih-lote-destinos">
-            <button type="button" className="ih-lote-mover" aria-expanded={menuLote} aria-controls="ih-lote-destinos"
+            <button type="button" className="botao botao--neutro botao--m ih-lote-mover" aria-expanded={menuLote} aria-controls="ih-lote-destinos"
               disabled={!escolhidos.length} onClick={() => setMenuLote(!menuLote)}>
               <ArrowRightLeft size={16} strokeWidth={1.7} /><span>Mover itens</span><ChevronUp size={14} data-aberto={menuLote || undefined} />
             </button>
@@ -386,16 +386,16 @@ export function InventarioHud(props: PropsInventarioHud) {
           {descarteLote ? (
             <div className="ih-lote-confirmacao" role="group" aria-label="Confirmar descarte dos itens selecionados">
               <span>Descartar {descarteLote.length} {descarteLote.length === 1 ? "item" : "itens"}?</span>
-              <button type="button" className="ih-lote-descartar" onClick={descartarSelecionados}>Confirmar</button>
-              <button type="button" onClick={() => setDescarteLote(null)}>Cancelar</button>
+              <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setDescarteLote(null)}>Cancelar</button>
+              <button type="button" className="botao botao--vermelho botao--m" onClick={descartarSelecionados}>Confirmar</button>
             </div>
           ) : (
-            <button type="button" className="ih-lote-descartar" disabled={!escolhidos.length}
+            <button type="button" className="botao botao--outline botao--vermelho botao--m" disabled={!escolhidos.length}
               onClick={() => { setMenuLote(false); setDescarteLote(escolhidos.map(i => i.id)); }}>
               <Trash2 size={16} strokeWidth={1.7} /><span>Descartar</span>
             </button>
           )}
-          {!descarteLote && <button type="button" className="ih-lote-fechar" title="Encerrar seleção" aria-label="Encerrar seleção" onClick={() => { setEmSelecao(false); setMarcados(new Set()); setMenuLote(false); }}><X size={16} strokeWidth={1.7} /></button>}
+          {!descarteLote && <button type="button" className="botao botao--ghost botao--neutro botao--icone botao--m" title="Encerrar seleção" aria-label="Encerrar seleção" onClick={() => { setEmSelecao(false); setMarcados(new Set()); setMenuLote(false); }}><X size={16} strokeWidth={1.7} /></button>}
         </div>
       </div>}
       </div>
@@ -686,7 +686,7 @@ function CartaoItem({ item: it, ancora, palco, podeCrescer, somenteLeitura, dest
                   <span aria-live="polite">{it.quantidade}</span>
                   <button type="button" disabled={!podeCrescer} onClick={() => onAjustar(+1)} aria-label="Aumentar quantidade">+</button>
                 </div>
-                <button type="button" className="ih-usar" disabled={!it.usavel} onClick={onUsar}
+                <button type="button" className="botao botao--neutro" style={{ flex: 1 }} disabled={!it.usavel} onClick={onUsar}
                   title={it.usavel ? undefined : "Este item não declara uso automatizável."}>
                   {it.examinar ? "Examinar" : it.usavel ? "Usar" : "Passivo"}
                 </button>
@@ -766,8 +766,8 @@ function Descartar({ onFeito }: { onFeito: () => void }) {
     <div className="ih-descartar-confirmacao" role="group" aria-label="Excluir item?"
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setConfirmando(false); } }}>
       <span className="ih-tag">Excluir item?</span>
-      <button type="button" className="ih-descartar-confirmar" autoFocus onClick={onFeito}>Excluir</button>
-      <button type="button" onClick={() => setConfirmando(false)}>Cancelar</button>
+      <button type="button" className="botao botao--vermelho botao--p" autoFocus onClick={onFeito}>Excluir</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setConfirmando(false)}>Cancelar</button>
     </div>
   );
   return (
@@ -809,20 +809,14 @@ export function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar,
   const outros = destinos.filter((d) => d.motivo == null && d !== principal);
   return (
     <div className="ih-modal-acoes" ref={ref}>
-      <span className="ih-modal-acoes-qtd">
-        <button type="button" disabled={travarQuantidade || it.quantidade <= 1} onClick={() => onAjustar(-1)} aria-label="Diminuir quantidade">−</button>
-        <ResourceValueCard atual={it.quantidade} max={podeCrescer && !travarQuantidade ? 9999 : it.quantidade} min={travarQuantidade ? it.quantidade : 1} rotulo="Quantidade" mostrarMax={false}
-          className="ih-modal-acoes-valor" inputClassName="ih-modal-acoes-input" testIdPrefix="console-inv"
-          onGravar={(v) => { if (v !== it.quantidade) onAjustar(v - it.quantidade); }} />
-        <button type="button" disabled={travarQuantidade || !podeCrescer} onClick={() => onAjustar(+1)} aria-label="Aumentar quantidade">+</button>
-        <small>unid.</small>
-      </span>
+      <ContadorQuantidade valor={it.quantidade} min={travarQuantidade ? it.quantidade : 1} max={podeCrescer && !travarQuantidade ? 9999 : it.quantidade}
+        unidade="unid." testIdPrefix="console-inv" onMudar={(v) => onAjustar(v - it.quantidade)} />
       <span style={{ flex: 1 }} />
-      {onGerenciarSuporte && <button type="button" className="ih-modal-acoes-usar" onClick={onGerenciarSuporte}>Munição</button>}
-      {acao ? <button type="button" className="ih-modal-acoes-usar" onClick={acao.agir}>{acao.rotulo}</button>
-        : principal ? <button type="button" className="ih-modal-acoes-usar" onClick={() => onMover(principal.id)}>{rotuloDestino(principal)}</button>
-        : it.usavel && <button type="button" className="ih-modal-acoes-usar" onClick={onUsar}>{it.examinar ? "Examinar" : "Usar"}</button>}
-      <button type="button" className="ih-modal-acoes-mais" data-on={menu || undefined} aria-expanded={menu} aria-haspopup="menu"
+      {onGerenciarSuporte && <button type="button" className={`botao botao--neutro botao--m${acao || principal || it.usavel ? " botao--outline" : ""}`} onClick={onGerenciarSuporte}>Munição</button>}
+      {acao ? <button type="button" className="botao botao--neutro botao--m" onClick={acao.agir}>{acao.rotulo}</button>
+        : principal ? <button type="button" className="botao botao--neutro botao--m" onClick={() => onMover(principal.id)}>{rotuloDestino(principal)}</button>
+        : it.usavel && <button type="button" className="botao botao--neutro botao--m" onClick={onUsar}>{it.examinar ? "Examinar" : "Usar"}</button>}
+      <button type="button" className="botao botao--outline botao--neutro botao--icone botao--m ih-modal-acoes-mais" data-on={menu || undefined} aria-expanded={menu} aria-haspopup="menu"
         aria-label="Mais ações" onClick={() => setMenu((m) => !m)}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
       </button>

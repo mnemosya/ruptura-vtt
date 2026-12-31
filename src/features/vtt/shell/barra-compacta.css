@@ -133,6 +133,11 @@
 /* Duas fileiras: a de todos embaixo e, por cima, a do narrador, que o chevron abre e recolhe. */
 .rv-ferr-linha { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
 @media (max-width: 1180px) { .rv-ferr-linha { gap: 4px; } }
+/* O retrato que abre a ficha. O do narrador muda com a seleção: fica fora do fluxo para não empurrar as ferramentas. */
+.rv-ferr-linha { position: relative; }
+.rv-ferr-quem { display: flex; align-items: center; gap: inherit; flex: none; }
+.rv-ferr-quem .quem.quem { margin-right: 0; }
+@media (min-width: 1181px) { .rv-ferr-quem[data-solto] { position: absolute; left: calc(100% + 8px); top: 0; height: 100%; } }
 .rv-ferr-linha--narrador { animation: rv-ferr-abre 180ms cubic-bezier(.16,1,.3,1); }
 .rv-ferr-linha--narrador[data-recolhida] { align-items: flex-start; height: 0; margin-bottom: -10px; visibility: hidden; animation: none; }
 /* `clip-path`, e não `translate`: as janelas medem os botões enquanto a fileira abre. */

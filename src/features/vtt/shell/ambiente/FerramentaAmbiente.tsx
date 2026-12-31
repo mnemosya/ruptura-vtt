@@ -104,7 +104,7 @@ function Cobertas({ temSalas, aoConcluir }: { temSalas: boolean; aoConcluir: () 
       <span className="rv-ambiente__qual"><Umbrella size={16} strokeWidth={1.9} aria-hidden />Áreas cobertas</span>
       <i />
       <p>{temSalas ? "Clique numa sala para cobrir ou abrir." : "Nenhuma sala fechada nesta cena."}</p>
-      <button type="button" onClick={aoConcluir}>Concluir</button>
+      <button type="button" className="botao botao--neutro botao--p" onClick={aoConcluir}>Concluir</button>
     </div>
   );
 }

@@ -162,7 +162,7 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
     </header>
 
     <div className="ar-miolo">
-    {!allies.length ? <div className="ar-vazio"><strong>{api.classe?.carregandoAlvos ? "Carregando aliados…" : api.classe?.erroAlvos ? "Não foi possível carregar os aliados" : "Nenhum aliado disponível"}</strong><p>{api.classe?.erroAlvos ?? "Os outros personagens de jogador vinculados à campanha aparecem aqui. Personagens arquivados não entram na lista."}</p>{api.classe?.atualizarAlvos && <button type="button" className="ar-link" disabled={api.classe.carregandoAlvos} onClick={api.classe.atualizarAlvos}>Atualizar aliados</button>}</div> : <>
+    {!allies.length ? <div className="ar-vazio"><strong>{api.classe?.carregandoAlvos ? "Carregando aliados…" : api.classe?.erroAlvos ? "Não foi possível carregar os aliados" : "Nenhum aliado disponível"}</strong><p>{api.classe?.erroAlvos ?? "Os outros personagens de jogador vinculados à campanha aparecem aqui. Personagens arquivados não entram na lista."}</p>{api.classe?.atualizarAlvos && <button type="button" className="botao botao--ghost botao--p" disabled={api.classe.carregandoAlvos} onClick={api.classe.atualizarAlvos}>Atualizar aliados</button>}</div> : <>
     <div className="ar-palco" style={{ "--ar-raio": `${R}px`, "--ar-tam": `${tam}px`, height: alturaPalco } as React.CSSProperties}>
       <div className="ar-esmaece" data-esmaecido={fase === "entra"}>
         <div className="ar-anel" data-todos={todos} aria-hidden="true" />
@@ -204,7 +204,7 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
       </div>
     </div>
 
-    {alerta && fase === "anel" && <div className="ar-alerta"><i /><span><b>{alerta.nome}</b> está com metade dos PV ou menos</span><button type="button" disabled={locked} onClick={() => focos.length < limite ? send?.({ type: "focus", id: alerta.id }) : (setEntra(alerta.id), setSai(alvo?.id ?? null), setFase("sai"))}>TORNAR FOCO</button></div>}
+    {alerta && fase === "anel" && <div className="ar-alerta"><i /><span><b>{alerta.nome}</b> está com metade dos PV ou menos</span><button type="button" className="botao botao--vermelho botao--m" disabled={locked} onClick={() => focos.length < limite ? send?.({ type: "focus", id: alerta.id }) : (setEntra(alerta.id), setSai(alvo?.id ?? null), setFase("sai"))}>TORNAR FOCO</button></div>}
 
     {fase === "anel" && !n && !todos && <div className="ar-acoes">
       <span className="ar-rotulo">QUEM ENTRA NA REDE?</span>
@@ -214,27 +214,27 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
     {fase === "anel" && alvo && (orientar ? <div key="orientar" className="ar-acoes">
       <span className="ar-rotulo">ORIENTAÇÕES COORDENADAS · {orientar.destino ? <><b>{allies.find(a => a.id === orientar.destino)?.nome.toUpperCase()}</b> PODE</> : "CLIQUE NO FOCO QUE RECEBE"}</span>
       <div className="ar-botoes ar-tres">
-        {["DESLOCAR ATÉ 2 M", "SACAR OU GUARDAR", "INTERAÇÃO SIMPLES"].map(opcao => <button key={opcao} type="button" disabled={locked || !orientar.destino} onClick={() => { send?.({ type: "use", id: "orientar", target: orientar.destino! }); setOrientar(null); }}>{opcao}</button>)}
+        {["DESLOCAR ATÉ 2 M", "SACAR OU GUARDAR", "INTERAÇÃO SIMPLES"].map(opcao => <button key={opcao} type="button" className="botao botao--outline" disabled={locked || !orientar.destino} onClick={() => { send?.({ type: "use", id: "orientar", target: orientar.destino! }); setOrientar(null); }}>{opcao}</button>)}
       </div>
       {orientar.destino && <p className="ar-texto">Se a ação de {allies.find(a => a.id === orientar.origem)?.nome} der certo, {allies.find(a => a.id === orientar.destino)?.nome} ganha +1 no próximo teste até o fim do próximo turno dele.</p>}
-      <button type="button" className="ar-link ar-link-neutro" onClick={() => setOrientar(null)}>SEM ORIENTAÇÃO</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setOrientar(null)}>SEM ORIENTAÇÃO</button>
     </div> : <div key="intervir" className="ar-acoes">
       {ultimaId && resultado(ultimaId, alvo.nome) ? <span key={`${ultimaId}-${alvo.id}-${state.last}`} className="ar-resultado" data-tom={MARCA[ultimaId]?.tom}>{resultado(ultimaId, alvo.nome)}</span> : <span className="ar-rotulo">INTERVIR EM <b>{alvo.nome.toUpperCase()}</b></span>}
       <div className="ar-botoes">
         {(["ajustar", "conter"] as const).map((id, index) => {
           const action = acao(id); const block = action ? classActionBlock(api.character, action, paMax, alvo.id) : "Indisponível";
-          return <button key={id} type="button" data-primaria={index === 0} disabled={locked || !!block} title={block ?? action?.description} onClick={() => usar(id, alvo.id)}>{id === "ajustar" ? "AJUSTAR +1" : "CONTER"}</button>;
+          return <button key={id} type="button" className={index === 0 ? "botao" : "botao botao--outline"} disabled={locked || !!block} title={block ?? action?.description} onClick={() => usar(id, alvo.id)}>{id === "ajustar" ? "AJUSTAR +1" : "CONTER"}</button>;
         })}
       </div>
-      {subclassId === "terapeuta" && acao("aterramento") && <button type="button" className="ar-extra" data-tom="pe" disabled={locked || curando || !api.classe?.curar || !!classActionBlock(api.character, acao("aterramento")!, paMax, alvo.id)} onClick={() => void curar("aterramento", alvo.id)}>ATERRAR {alvo.nome.toUpperCase()} <small>2 PA · 1d6 + 2 PE</small></button>}
-      {subclassId === "vitalista" && acao("socorros") && <button type="button" className="ar-extra" data-tom="pv" disabled={locked || curando || !api.classe?.curar || !!classActionBlock(api.character, acao("socorros")!, paMax, alvo.id)} onClick={() => void curar("socorros", alvo.id)}>PRIMEIROS SOCORROS <small>2 PA · 1d4 PV</small></button>}
+      {subclassId === "terapeuta" && acao("aterramento") && <button type="button" className="botao botao--outline" style={{ "--botao-cor": "#a98bff" } as React.CSSProperties} disabled={locked || curando || !api.classe?.curar || !!classActionBlock(api.character, acao("aterramento")!, paMax, alvo.id)} onClick={() => void curar("aterramento", alvo.id)}>ATERRAR {alvo.nome.toUpperCase()} <small>2 PA · 1d6 + 2 PE</small></button>}
+      {subclassId === "vitalista" && acao("socorros") && <button type="button" className="botao botao--outline" style={{ "--botao-cor": "#ff7a90" } as React.CSSProperties} disabled={locked || curando || !api.classe?.curar || !!classActionBlock(api.character, acao("socorros")!, paMax, alvo.id)} onClick={() => void curar("socorros", alvo.id)}>PRIMEIROS SOCORROS <small>2 PA · 1d4 PV</small></button>}
       {curando ? <span className="ar-rotulo" role="status">Resolvendo recuperação…</span> : null}
       {retornoCura ? <span className="ar-resultado" role={retornoCura.erro ? "alert" : "status"} data-tom={retornoCura.erro ? undefined : "verde"}>{retornoCura.mensagem}</span> : null}
-      {subclassId === "coordenador" && acao("ritmo") && <button type="button" className="ar-extra" disabled={locked || !!classActionBlock(api.character, acao("ritmo")!, paMax, alvo.id)} onClick={() => usar("ritmo", alvo.id)}>IMPOR RITMO <small>{alvo.nome.toUpperCase()} AGE AGORA</small></button>}
+      {subclassId === "coordenador" && acao("ritmo") && <button type="button" className="botao botao--outline" disabled={locked || !!classActionBlock(api.character, acao("ritmo")!, paMax, alvo.id)} onClick={() => usar("ritmo", alvo.id)}>IMPOR RITMO <small>{alvo.nome.toUpperCase()} AGE AGORA</small></button>}
       {(!state.resource || ultimaId) && <div className="ar-linha-info">
         {!state.resource && <span className="ar-rotulo">SEM INTERVENÇÕES NESTA RODADA</span>}
-        {ultimaId ? <button type="button" className="ar-link" disabled={locked} onClick={() => send?.({ type: "undo" })}>{ultimaFoiIntervencao ? "RECUPERAR INTERVENÇÃO" : "DESFAZER"}</button>
-          : !state.resource && <button type="button" className="ar-link" disabled={locked} onClick={() => send?.({ type: "refill" })}>RESTAURAR INTERVENÇÕES</button>}
+        {ultimaId ? <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={() => send?.({ type: "undo" })}>{ultimaFoiIntervencao ? "RECUPERAR INTERVENÇÃO" : "DESFAZER"}</button>
+          : !state.resource && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={() => send?.({ type: "refill" })}>RESTAURAR INTERVENÇÕES</button>}
       </div>}
     </div>)}
 
@@ -246,8 +246,8 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
     {fase === "sai" && <div key="sai" className="ar-acoes">
       <div className="ar-troca"><span className="ar-avatar-mini"><Rosto aliado={allies.find(a => a.id === entra)} /></span><strong>{sai ? `${allies.find(a => a.id === entra)?.nome} entra no lugar de ${allies.find(a => a.id === sai)?.nome}` : `Clique no Foco que sai para ${allies.find(a => a.id === entra)?.nome} entrar`}</strong></div>
       <div className="ar-botoes">
-        <button type="button" data-primaria="true" disabled={locked || !sai} onClick={() => confirmarTroca(false)}>TROCAR · 1 PA</button>
-        {trocaGratis && <button type="button" data-gratis="true" disabled={locked || !sai} onClick={() => confirmarTroca(true)}>TROCA GRÁTIS</button>}
+        <button type="button" className="botao" disabled={locked || !sai} onClick={() => confirmarTroca(false)}>TROCAR · 1 PA</button>
+        {trocaGratis && <button type="button" className="botao botao--outline" style={{ "--botao-cor": "#f3d59a" } as React.CSSProperties} disabled={locked || !sai} onClick={() => confirmarTroca(true)}>TROCA GRÁTIS</button>}
       </div>
       {trocaGratis && <span className="ar-rotulo">TROCA GRÁTIS: 1 POR CENA</span>}
     </div>}
@@ -257,13 +257,13 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
 
     <footer className="ar-rodape">
       {trocando ? <>
-        <button type="button" className="ar-rodape-forte" onClick={fechar}>{designando ? "PRONTO" : "CANCELAR"}</button>
+        <button type="button" className="botao botao--ghost botao--m" onClick={fechar}>{designando ? "PRONTO" : "CANCELAR"}</button>
         <span>{designando ? `${limite - focos.length} ${limite - focos.length === 1 ? "VAGA" : "VAGAS"}` : sai ? "CLIQUE EM OUTRO FOCO PARA MUDAR QUEM SAI" : "CLIQUE EM QUEM SAI"}</span>
       </> : <>
-        {todos ? <span>TODOS A 10 M SÃO FOCOS</span> : <button type="button" disabled={locked || !foraDaRede.length || !n} onClick={() => { setOrientar(null); setSai(focos.length < limite ? null : alvo?.id ?? null); setFase("entra"); }}>{focos.length < limite ? "ADICIONAR FOCO" : "TROCAR FOCO"}</button>}
-        {subclassId === "terapeuta" && <button type="button" onClick={() => setPainel("pacientes")}>PACIENTES</button>}
-        {subclassId === "coordenador" && <button type="button" onClick={() => setPainel("briefing")}>BRIEFING</button>}
-        <button type="button" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
+        {todos ? <span>TODOS A 10 M SÃO FOCOS</span> : <button type="button" className="botao botao--ghost botao--neutro botao--m" disabled={locked || !foraDaRede.length || !n} onClick={() => { setOrientar(null); setSai(focos.length < limite ? null : alvo?.id ?? null); setFase("entra"); }}>{focos.length < limite ? "ADICIONAR FOCO" : "TROCAR FOCO"}</button>}
+        {subclassId === "terapeuta" && <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("pacientes")}>PACIENTES</button>}
+        {subclassId === "coordenador" && <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("briefing")}>BRIEFING</button>}
+        <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
       </>}
     </footer>
 
@@ -282,9 +282,9 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
         </div>
         <span className="ar-pips" role="img" aria-label={`${t.successes} de 3 sucessos`}>{[0, 1, 2].map(i => <i key={i} data-cheio={i < t.successes} />)}</span>
         {t.successes >= 3 ? <span className="ar-paciente-fim"><b>+1 INTEGRIDADE</b>CICLO CONCLUÍDO</span>
-          : <button type="button" className="ar-registrar" disabled={locked || !t.patient} title={t.patient ? "Registrar um sucesso terapêutico" : "Escolha o paciente primeiro"} onClick={() => salvarTratamentos(tratamentos.map(x => x.id === t.id ? { ...x, successes: x.successes + 1 } : x))}>+ SUCESSO</button>}
+          : <button type="button" className="botao botao--outline botao--m" disabled={locked || !t.patient} title={t.patient ? "Registrar um sucesso terapêutico" : "Escolha o paciente primeiro"} onClick={() => salvarTratamentos(tratamentos.map(x => x.id === t.id ? { ...x, successes: x.successes + 1 } : x))}>+ SUCESSO</button>}
       </div>)}
-      <button type="button" className="ar-novo" disabled={locked} onClick={() => salvarTratamentos([...tratamentos, { id: crypto.randomUUID(), patient: "", origin: "", successes: 0 }])}>+ NOVO TRATAMENTO</button>
+      <button type="button" className="botao botao--outline botao--m ar-novo" disabled={locked} onClick={() => salvarTratamentos([...tratamentos, { id: crypto.randomUUID(), patient: "", origin: "", successes: 0 }])}>+ NOVO TRATAMENTO</button>
     </Painel>}
 
     {painel === "briefing" && <Painel titulo="BRIEFING OPERACIONAL" fechar={fecharPainel} intro={`Antes da cena, pelo menos 5 minutos. Até ${focusLimit({ ranking: rank, subclasse_id: subclassId })} participantes, o seu limite de Focos. Cada um escolhe uma perícia do papel que vai cumprir no plano.`}>{sair => <>
@@ -294,7 +294,7 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
         <Seletor opcoes={OPCOES_PERICIA} titulo={`Perícia de ${a.nome} no briefing`} desabilitado={locked} valor={state.selections[`briefing-${a.id}`] ?? ""} onEscolher={valor => send?.({ type: "select", key: `briefing-${a.id}`, value: valor })} />
       </div>)}
       <p className="ar-texto ar-texto-esq">Na cena, cada participante pode rerrolar uma vez com +1 uma falha na perícia escolhida, se o teste fizer parte do plano.</p>
-      <div className="ar-painel-fim"><span>UM NOVO BRIEFING SUBSTITUI O ANTERIOR</span><button type="button" onClick={sair}>FECHAR O PLANO</button></div>
+      <div className="ar-painel-fim"><span>UM NOVO BRIEFING SUBSTITUI O ANTERIOR</span><button type="button" className="botao" onClick={sair}>FECHAR O PLANO</button></div>
     </>}</Painel>}
     </div>
     </div>

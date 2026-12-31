@@ -169,7 +169,7 @@ export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCo
           {dados.conceito?.trim() && <p className="hi-conceito">{dados.conceito}</p>}
           <div className="hi-dados-origem"><span><small>REGIÃO</small> {regiao ? REGIOES_V12[regiao].nome : "—"}</span><span><small>IDIOMAS</small> {t?.idiomas?.map(idioma).join(" · ") || "—"}</span></div>
         </div>
-        {podeEditar && <button className="hx-catalogo hi-editar" onClick={editarDossie}><Pencil size={14} /> Editar dossiê</button>}
+        {podeEditar && <button className="botao botao--neutro botao--m hi-editar" onClick={editarDossie}><Pencil size={14} /> Editar dossiê</button>}
       </header>
       {api.gravacao?.estado === "error" && <p role="alert" className="hi-erro">Não foi possível salvar: {api.gravacao.erro}</p>}
 
@@ -179,7 +179,7 @@ export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCo
             <span className="hx-tag">Ranking</span>
             <span className="hi-rank-trilha">{ranks.map((r, n) => <i key={r} data-estado={n < rankAtual ? "feito" : n === rankAtual ? "atual" : undefined} style={{ "--i": n } as CSSProperties}>{r}</i>)}</span>
           </div>}
-          {!api.somenteLeitura && (onCompletar ? <button className="hx-catalogo hi-acao" onClick={onCompletar}>Escolher na Forja</button> : p?.ranking && onEvoluir ? <AvancoChip ranking={p.ranking} onEscolher={onEvoluir} /> : null)}
+          {!api.somenteLeitura && (onCompletar ? <button className="botao botao--neutro botao--p" onClick={onCompletar}>Escolher na Forja</button> : p?.ranking && onEvoluir ? <AvancoChip ranking={p.ranking} onEscolher={onEvoluir} /> : null)}
         </CabSecao>
         <div className="hi-grade3">
           <Cartao ordem={0} cor="#00d4ff" icone={<IconeClasse size={19} strokeWidth={1.7} />} nome={classe?.nome ?? nome(p?.classe_id)} sub="Classe" apagado={!classe} onClick={() => abrir("classe")} />
@@ -204,7 +204,7 @@ export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCo
       </div>
 
       <section className="hi-secao hi-rpi" data-situacao={dados.situacao_rpi}>
-        <CabSecao titulo="Registro imperial">{podeEditar && ativo && <button className="hi-link" onClick={editarDossie}><Pencil size={12} /> Editar registro</button>}</CabSecao>
+        <CabSecao titulo="Registro imperial">{podeEditar && ativo && <button className="botao botao--ghost botao--neutro botao--p" onClick={editarDossie}><Pencil size={12} /> Editar registro</button>}</CabSecao>
         {rpisDisponiveis.length > 0 && !api.somenteLeitura && api.alterarRpi && (
           <div className="hi-rpi-seletor">
             <Select label="RPI ativo" value={carteira.ativoId ?? ""}
@@ -231,11 +231,11 @@ export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCo
       </section>
 
       <section className="hi-secao hi-arquivo">
-        <CabSecao titulo="Anotações do personagem">{podeEditar && comNotas.length > 0 && <button className="hi-link" onClick={editarDossie}><Pencil size={12} /> Editar anotações</button>}</CabSecao>
+        <CabSecao titulo="Anotações do personagem">{podeEditar && comNotas.length > 0 && <button className="botao botao--ghost botao--neutro botao--p" onClick={editarDossie}><Pencil size={12} /> Editar anotações</button>}</CabSecao>
         {comNotas.map(grupo => { const Icone = ICONES_NOTAS[grupo.titulo] ?? BookOpenText; return <section key={grupo.titulo} className="hi-nota-grupo"><h4><Icone size={15} strokeWidth={1.7} aria-hidden="true" />{grupo.titulo}</h4>
           <div className="hi-nota-campos">{grupo.campos.map(([rotulo, valor]) => <Nota key={rotulo} rotulo={rotulo} valor={valor} />)}</div>
         </section>; })}
-        {comNotas.length === 0 ? <div className="hi-arquivo-vazio"><p className="hi-vazio">Nenhuma anotação registrada.</p>{podeEditar && <button className="hx-catalogo hi-acao" onClick={editarDossie}><Pencil size={13} /> Escrever anotações</button>}</div>
+        {comNotas.length === 0 ? <div className="hi-arquivo-vazio"><p className="hi-vazio">Nenhuma anotação registrada.</p>{podeEditar && <button className="botao botao--neutro botao--p" onClick={editarDossie}><Pencil size={13} /> Escrever anotações</button>}</div>
           : semNotas.length > 0 && <p className="hi-vazio hi-sem-notas"><span className="hx-tag">Sem anotações</span>{semNotas.join(" · ")}</p>}
       </section>
     </div>
@@ -261,7 +261,7 @@ export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCo
                 : <input aria-label={rotulo} maxLength={500} value={valor} placeholder={placeholder} onChange={e => atualizar(e.target.value)} />}
             </label>;
           })}</fieldset>)}
-        </div><footer><span>Alterações aplicadas ao salvar</span><button type="button" onClick={fechar}>Cancelar</button><button type="submit" className="hi-salvar"><Save size={15} /> Salvar dossiê</button></footer>
+        </div><footer><span>Alterações aplicadas ao salvar</span><button type="button" className="botao botao--outline botao--neutro" onClick={fechar}>Cancelar</button><button type="submit" className="botao botao--neutro"><Save size={15} /> Salvar dossiê</button></footer>
       </form> : <div className="hi-detalhe"><EmblemaDetalhe cor={tracoAtivo?.cor ?? (detalhe === "subclasse" ? "#c578d9" : detalhe === "trajetoria" ? "#ff951c" : "#00d4ff")} arte={tracoAtivo ? undefined : detalhe === "classe" && classe ? `/forja/classes/${classe.slug}.webp` : detalhe === "subclasse" && sub ? `/forja/subclasses/${sub.slug}.webp` : undefined}>
         {tracoAtivo ? (tracoAtivo.tipo === "Qualidade" ? <CirclePlus size={58} strokeWidth={1} /> : <TriangleAlert size={58} strokeWidth={1} />) : detalhe === "trajetoria" ? <Route size={58} strokeWidth={1} /> : detalhe === "subclasse" ? <Split size={58} strokeWidth={1} /> : <ShieldCheck size={58} strokeWidth={1} />}
       </EmblemaDetalhe><h2>{tracoAtivo ? nomeTraco(tracoAtivo) : (detalhe === "trajetoria" ? nomeAntecedente : selecionado?.nome) ?? "Escolha não registrada"}</h2><TextoComRegras texto={(tracoAtivo ? descricaoTraco(tracoAtivo) : detalhe === "trajetoria" ? antecedenteAutoral?.descricao : selecionado?.descricao) ?? "As escolhas de classe, subclasse e antecedente são feitas na Forja de criação e na evolução do personagem."} glossario={[]}/>

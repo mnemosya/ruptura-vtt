@@ -207,7 +207,7 @@ export function BarraAnotar(p: PropsPainelAnotacoes & { onModo: (modo: "desenhar
     <Visibilidade privada={p.privada} onPrivada={p.onPrivada} disabled={travada || !p.podeMudarPrivacidade} />
     <div className="jf-grupo"><span className="jf-rot">Cor personalizada</span><HexColorPicker color={p.corRascunho} onChange={p.onCorRascunho} />
       <div className="rv-barra-contextual__cor-custom"><HexColorInput color={p.corRascunho} onChange={p.onCorRascunho} prefixed aria-label="Cor hexadecimal" />
-        <button type="button" className="jf-prim" disabled={travada || !corAnotacaoValida(p.corRascunho)} onClick={p.onAplicarCorRascunho}>Aplicar</button></div>
+        <button type="button" className="botao botao--solid botao--p" disabled={travada || !corAnotacaoValida(p.corRascunho)} onClick={p.onAplicarCorRascunho}>Aplicar</button></div>
     </div>
     {p.erro && <p role="alert" className="rv-barra-contextual__erro">{p.erro}</p>}
   </>}>
@@ -234,7 +234,7 @@ export function BarraMedir(p: PropsPainelMedir) {
       <button type="button" className="jf-tile" aria-pressed={p.modo.visibilidade === "privada"} onClick={() => p.onModo({ ...p.modo, visibilidade: "privada" })}><EyeOff size={15} /> Só você</button>
       <button type="button" className="jf-tile" aria-pressed={p.modo.visibilidade === "mesa"} onClick={() => p.onModo({ ...p.modo, visibilidade: "mesa" })}><Eye size={15} /> Pra mesa</button>
     </div></div>
-    {p.permanentesNaCena > 0 && <div className="rv-barra-contextual__limpar"><span>{p.permanentesNaCena} {p.permanentesNaCena === 1 ? "medição" : "medições"} na cena</span><button type="button" className="jf-quieto is-perigo" disabled={p.limpando || p.permanentesQuePodeLimpar === 0} onClick={p.onLimpar}><Eraser size={14} /> Limpar {p.permanentesQuePodeLimpar === p.permanentesNaCena ? "medições" : `as minhas (${p.permanentesQuePodeLimpar})`}</button></div>}
+    {p.permanentesNaCena > 0 && <div className="rv-barra-contextual__limpar"><span>{p.permanentesNaCena} {p.permanentesNaCena === 1 ? "medição" : "medições"} na cena</span><button type="button" className="botao botao--neutro botao--ghost botao--p" disabled={p.limpando || p.permanentesQuePodeLimpar === 0} onClick={p.onLimpar}><Eraser size={14} /> Limpar {p.permanentesQuePodeLimpar === p.permanentesNaCena ? "medições" : `as minhas (${p.permanentesQuePodeLimpar})`}</button></div>}
     {p.resumo && <div className="rv-barra-contextual__trechos"><span className="jf-rot">Trechos</span>{p.resumo.trechos.map((metros, i) => <span key={i}>{i + 1}. {formatarMetros(metros)}</span>)}{p.resumo.custo > p.resumo.metros && custaMais(p.resumo.metros, p.resumo.custo) && <strong>Terreno difícil · +{formatarMetros(p.resumo.custo - p.resumo.metros)} de custo</strong>}{p.resumo.atravessaBloqueio && <strong>O percurso atravessa terreno bloqueado</strong>}</div>}
     <p className="jf-desc">Arraste para medir · Q dobra · Backspace desfaz · Enter conclui</p>
   </>}>
@@ -255,7 +255,7 @@ export function BarraMarcar(p: PropsPainelMarcar) {
     <div className="jf-grupo"><span className="jf-rot">Rótulo</span><input className="jf-campo" value={p.texto} maxLength={80} placeholder="Rótulo (opcional)" aria-label="Rótulo" onChange={e => p.onTexto(e.target.value)} /></div>
     <div className="jf-grupo"><span className="jf-rot">Duração</span><div className="jf-tiles rv-barra-contextual__duracoes" role="group" aria-label="Duração da marcação">{DURACOES_MARCA.map(d => <button key={d.valor} type="button" className="jf-tile" aria-pressed={p.duracao === d.valor} disabled={d.valor === "rodada" && !p.emCombate} onClick={() => p.onDuracao(d.valor)}>{d.rotulo}</button>)}</div></div>
     <Visibilidade privada={p.privada} onPrivada={p.onPrivada} />
-    {p.naCena > 0 && <div className="rv-barra-contextual__limpar"><span>{p.naCena} {p.naCena === 1 ? "marcação" : "marcações"} na cena</span><button type="button" className="jf-quieto is-perigo" disabled={p.limpando || p.quePodeLimpar === 0} onClick={p.onLimpar}><Eraser size={14} /> Limpar {p.quePodeLimpar === p.naCena ? "marcações" : `as minhas (${p.quePodeLimpar})`}</button></div>}
+    {p.naCena > 0 && <div className="rv-barra-contextual__limpar"><span>{p.naCena} {p.naCena === 1 ? "marcação" : "marcações"} na cena</span><button type="button" className="botao botao--neutro botao--ghost botao--p" disabled={p.limpando || p.quePodeLimpar === 0} onClick={p.onLimpar}><Eraser size={14} /> Limpar {p.quePodeLimpar === p.naCena ? "marcações" : `as minhas (${p.quePodeLimpar})`}</button></div>}
     <p className="jf-desc">Clique no mapa para marcar; clique na marca para apagar.</p>
   </>}>
     <div className="rv-barra-contextual__opcoes" role="group" aria-label="Sinal da marcação">{SINAIS_MARCA.map(s => <BotaoSinal key={s.valor} sinal={s} ativo={p.sinal === s.valor} onEscolher={() => p.onSinal(s.valor)} />)}</div>

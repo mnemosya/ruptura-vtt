@@ -98,7 +98,7 @@ export function CamadaDoNarrador({ mesa, dados, aberta, recolhida, setRecolhida,
       </>}
       {tarefa?.t === "ligar" && daTarefa && (
         <FaixaDaTarefa icone={ICONE_DO_TIPO[daTarefa.t]} nome={daTarefa.n} dica={n ? `${n} ${n === 1 ? "ligado" : "ligados"}` : "Clique no que ele controla"} rotulo="Pronto" onFim={() => setTarefa(null)}
-          extra={daTarefa.t === "sis" && <Botao className="bt" onClick={() => setTarefa({ t: "camera", trama: tarefa.trama, el: tarefa.el })}><Cctv size={15} strokeWidth={1.9} aria-hidden />Câmera</Botao>} />
+          extra={daTarefa.t === "sis" && <Botao className="botao botao--neutro botao--m" onClick={() => setTarefa({ t: "camera", trama: tarefa.trama, el: tarefa.el })}><Cctv size={15} strokeWidth={1.9} aria-hidden />Câmera</Botao>} />
       )}
       {cameras.filter((c) => c !== apontando).map((c) => (
         <CameraDoNarrador key={c.id} p={c.p} dir={c.dir} segmentos={mesa.segmentos} naTela={mesa.naTela} paraHex={mesa.paraHex} mexe={tarefa?.t === "ligar"} onMudar={(m) => mudaCamera(c.id, m)} onTirar={() => mudaCamera(c.id, null)} />
@@ -129,8 +129,8 @@ export function CamadaDoNarrador({ mesa, dados, aberta, recolhida, setRecolhida,
             <header className="rv-modal-cab"><h2>Remover Trama</h2><button type="button" className="rv-modal-fechar" aria-label="Fechar" onClick={() => setRemovendo(null)}>×</button></header>
             <div className="rv-modal-corpo"><p>Remover <strong>{remover.nome}</strong> da cena? Esta ação não pode ser desfeita.</p></div>
             <footer className="rv-modal-rodape">
-              <button type="button" className="rv-btn rv-btn--ghost" onClick={() => setRemovendo(null)}>Cancelar</button>
-              <button type="button" className="rv-btn rv-btn--perigo" onClick={() => { setRemovendo(null); dados.remover(remover.id); }}>Remover</button>
+              <button type="button" className="botao botao--neutro botao--ghost botao--m" onClick={() => setRemovendo(null)}>Cancelar</button>
+              <button type="button" className="botao botao--vermelho botao--outline botao--m" onClick={() => { setRemovendo(null); dados.remover(remover.id); }}>Remover</button>
             </footer>
           </CamadaModal>
         </div>

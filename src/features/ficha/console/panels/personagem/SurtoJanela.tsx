@@ -53,7 +53,7 @@ export function SurtoJanela({ usada, limite, dado, marcas, onEscolher, onFechar 
       sub={[<span key="l" className="pf-tag hx-amb">Ação livre</span>, <span key="s" className="pf-tag hx-dim">Sobrecarga <b className="hx-amb">{usada}</b>/{limite}</span>]}
       onFechar={onFechar}
       rodape={(
-        <button type="button" className="pf-rolar" disabled={!disponivel || enviando} data-testid="surto-liberar"
+        <button type="button" className="botao botao--solid" disabled={!disponivel || enviando} data-testid="surto-liberar"
           onClick={() => { if (enviando || !disponivel) return; setEnviando(true); onEscolher(surto.nome, pontos); }}>
           Liberar <small>{curto(surto.nome)}</small>
         </button>

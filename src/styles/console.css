@@ -237,14 +237,6 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
 .rc-descanso [data-estado="zera"] { border: 1px dashed var(--rc-desc-cor); }
 .rc-descanso__nota { display: flex; justify-content: space-between; margin: 0; padding-top: 12px; border-top: 1px solid #142836; font-size: 11px; color: #6f8799; }
 .rc-descanso__nota span:last-child { color: #e6f6fb; }
-.rc-descanso__cta {
-  padding: 13px; border: 0; cursor: pointer; background: #00d4ff; color: #03121a;
-  font: 800 13px/1 var(--font-oxanium), sans-serif; letter-spacing: .18em; text-transform: uppercase;
-  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
-  transition: background .14s;
-}
-.rc-descanso__cta:hover { background: #cfeff4; }
-.rc-descanso__cta:focus-visible { outline: 2px solid #cfeff4; outline-offset: 2px; }
 .rc-modo-chip:hover { background: var(--rc-btn-bg-hover); border-color: var(--rc-btn-border-hover); color: var(--rc-text-forte); }
 .rc-modo-chip:not([data-evolucao="true"]):active { background: var(--rc-btn-bg-active); border-color: var(--rc-btn-border-active); }
 .rc-modo-chip:focus-visible { outline: 2px solid var(--rc-btn-border-hover); outline-offset: 2px; }
@@ -925,71 +917,11 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
 /* ── Chanfros dos cards principais ────────────────────────────────
    O recorte e os dois fios diagonais pertencem à mesma regra
    compartilhada usada antes da tentativa de remoção. */
-:is(
-  button.rc-modo-chip,
-  .rc-nric-card,
-  .rc-npr-card,
-  .rc-ncol-card,
-  .rc-nres-card,
-  .rc-skills-card,
-  .rc-ncond-card,
-  .rc-inv-card,
-  .rc-inv-aba,
-  .rc-inv-destaque,
-  .rc-inv-btn,
-  .rc-pin,
-  .rc-aux,
-  .rc-picker
-) {
-  --rc-card-chanfro: 9px;
-  --rc-card-fio: rgba(0, 212, 255, 0.14);
-  position: relative;
-  border-radius: 0 0 0 0;
-  clip-path: polygon(
-    0 0,
-    calc(100% - var(--rc-card-chanfro)) 0,
-    100% var(--rc-card-chanfro),
-    100% 100%,
-    var(--rc-card-chanfro) 100%,
-    0 calc(100% - var(--rc-card-chanfro))
-  );
-}
 /* Botões baixos (28px): chanfro proporcional à altura. */
 button.rc-modo-chip { --rc-card-chanfro: 6px; }
 /* Ajustar ligado: o fio do chanfro acompanha a borda âmbar (senão o canto fica ciano). */
 button.rc-modo-chip[data-evolucao="true"] { --rc-card-fio: color-mix(in srgb, var(--rc-am) 55%, transparent); }
 button.rc-modo-chip[data-evolucao="true"]:hover { --rc-card-fio: var(--rc-am); }
-:is(
-  button.rc-modo-chip,
-  .rc-nric-card,
-  .rc-npr-card,
-  .rc-ncol-card,
-  .rc-nres-card,
-  .rc-skills-card,
-  .rc-ncond-card,
-  .rc-inv-card,
-  .rc-inv-aba,
-  .rc-inv-destaque,
-  .rc-inv-btn,
-  .rc-pin,
-  .rc-aux,
-  .rc-picker
-)::after {
-  content: "";
-  position: absolute; inset: -1px;
-  pointer-events: none;
-  background:
-    linear-gradient(45deg,
-      transparent calc(50% - 1px),
-      var(--rc-card-fio) calc(50% - 1px) 50%,
-      transparent 50%
-    ) top right / var(--rc-card-chanfro) var(--rc-card-chanfro) no-repeat,
-    linear-gradient(45deg,
-      transparent 50%,
-      var(--rc-card-fio) 50% calc(50% + 1px),
-      transparent calc(50% + 1px)
-    ) bottom left / var(--rc-card-chanfro) var(--rc-card-chanfro) no-repeat;
-}
 
 /* ── Card Nome/Ranking/Atributos/Integridade v2 (spec Figma) ────── */
 .rc-nric-card {
@@ -2884,7 +2816,6 @@ span.rc-ncond-abrir { cursor: default; }
 .rc-mag .rc-inv-det-titulo h3 { white-space: normal; overflow-wrap: anywhere; }
 .rc-mag .rc-inv-det-desc { white-space: pre-wrap; }
 .rc-mag .rc-mag-rodape { position: sticky; inset: auto 0 0; flex: none; margin-top: auto; }
-.rc-mag-conjurar { width: 100%; text-transform: uppercase; letter-spacing: 2px; }
 .rc-mag-opcoes { color: var(--rc-text); font: 13px var(--font-corpo), sans-serif; letter-spacing: var(--corpo-espaco); }
 .rc-mag-opcoes summary { cursor: pointer; padding: 5px 0; }
 .rc-mag-opcoes-corpo { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
@@ -3304,33 +3235,10 @@ span.rc-ncond-abrir { cursor: default; }
 }
 .rc-inv-confirma p strong { font-weight: 700; color: var(--rc-text); }
 .rc-inv-confirma-acoes { display: flex; gap: 8px; }
-.rc-inv-confirma-acoes .rc-inv-btn { height: 34px; padding: 8px 12px; letter-spacing: 1.2px; }
 
 .rc-inv-det-acoes { display: flex; align-items: center; gap: 8px; }
-.rc-inv-btn {
-  --rc-card-fio: var(--rc-line);
-  flex: 1 0 0; min-width: 0; height: 44px; padding: 13px 17px; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  border: 1px solid var(--rc-line); border-radius: 0;
-  background-color: transparent;
-  background-image: linear-gradient(90deg, rgba(0, 212, 255, .13), rgba(0, 212, 255, .035) 72%, transparent);
-  background-repeat: no-repeat; background-size: 0% 100%;
-  color: rgba(214, 234, 245, 0.88);
-  font-family: var(--font-mono), monospace; font-size: 11px; font-weight: 700;
-  letter-spacing: 2.42px; text-transform: uppercase; white-space: nowrap;
-  transition: background-size .28s cubic-bezier(.4, 0, .2, 1), background-color .28s cubic-bezier(.4, 0, .2, 1), border-color .14s, color .14s;
-}
-.rc-inv-btn:hover:not(:disabled) { --rc-card-fio: rgba(0, 212, 255, 0.45); background-size: 72% 100%; border-color: rgba(0, 212, 255, 0.45); color: var(--rc-cy); }
-.rc-inv-btn:focus-visible { outline: 1px solid var(--rc-cy); outline-offset: 1px; }
-.rc-inv-btn:active:not(:disabled),
-.rc-inv-btn[aria-expanded="true"] { background-color: rgba(0, 212, 255, .14); background-size: 100% 100%; }
-.rc-inv-btn:disabled { opacity: .4; cursor: not-allowed; }
 /* A primária é a larga do desenho (230 de 365): ela não divide espaço
    igual com as outras, ela domina a linha. */
-.rc-inv-btn--primaria { --rc-card-fio: rgba(0, 212, 255, 0.45); flex: 0 1 230px; border-color: rgba(0, 212, 255, 0.45); background-color: rgba(0, 212, 255, 0.10); }
-.rc-inv-btn--mover { flex: 0 0 96px; padding-inline: 12px; }
-.rc-inv-btn--perigo { --rc-card-fio: rgba(255, 95, 116, .5); border-color: rgba(255, 95, 116, .5); color: var(--rc-danger); background-image: linear-gradient(90deg, rgba(255, 95, 116, .16), rgba(255, 95, 116, .04) 72%, transparent); }
-.rc-inv-btn--perigo:hover:not(:disabled) { --rc-card-fio: var(--rc-danger); border-color: var(--rc-danger); background-color: rgba(255, 95, 116, .08); color: var(--rc-danger); }
 /* ── Termo de regra dentro de um texto ───────────────────────────── */
 /* Estilo DO TEXTO, não caixa por cima dele: peso, cor e um pontilhado
    discreto. Assim acompanha a quebra de linha, o tamanho da fonte e a
@@ -3395,7 +3303,7 @@ span.rc-ncond-abrir { cursor: default; }
 .rc-termo-dica[data-tipo="propriedade"] .rc-termo-dica-txt { font-size: 13px; line-height: 1.45; color: #b9c9dc; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rc-inv-card, .rc-inv-aba, .rc-inv-btn, .rc-inv-medidor-un, .rc-inv-passo { transition: none; }
+  .rc-inv-card, .rc-inv-aba, .rc-inv-medidor-un, .rc-inv-passo { transition: none; }
 }
 
 /* ── Carteira na aba Inventário (INV-03) ───────────────────────────
@@ -4646,17 +4554,10 @@ span.rc-ncond-abrir { cursor: default; }
 .rc-eq-quick .rc-eq-readout-ctrls button + button { border-top-color: color-mix(in srgb, var(--rc-am) 22%, transparent); }
 .rc-eq-quick .rc-eq-readout-ctrls button:hover:not(:disabled) { color: var(--rc-am); background: color-mix(in srgb, var(--rc-am) 8%, transparent); }
 
-/* ── Janela da arma ────────────────────────────────────────────────
-   Mora DENTRO da janela auxiliar do Console (`.rc-aux`, a mesma de
-   Condições e de Rolar defesa) — nenhuma moldura nova: o que muda é o
-   miolo, que passa a ter duas vistas (ficha e troca) em vez de uma
-   lista de propriedades.
-
-   Markup em `AuxModals.tsx` (`AttackModal`). */
-/* FAIXA DE CABEÇALHO — substitui o `<h2>` da janela auxiliar. À
-   esquerda a inscrição `WEAPON://` com o nome da arma, à direita as
-   duas ferramentas (trocar e fechar) como células segmentadas, cada
-   uma separada por um fio, como nas réguas do Console. */
+/* ── Faixa da Recarga ──────────────────────────────────────────────
+   Substitui o `<h2>` da janela auxiliar (`JanelaRecarga.tsx`): à
+   esquerda a inscrição `RELOAD://` com o nome da arma, à direita o
+   fechar, separado por um fio. */
 .rc-arma-cab {
   position: relative;
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: stretch;
@@ -4677,7 +4578,7 @@ span.rc-ncond-abrir { cursor: default; }
   color: #4f8894;
 }
 .rc-arma-cab-id b { font-weight: 700; color: var(--rc-text); letter-spacing: 0.08em; }
-.rc-arma-swap, .rc-arma-fechar {
+.rc-arma-fechar {
   display: flex; align-items: center; justify-content: center;
   border: 0; border-left: 1px solid var(--rc-fio-sutil);
   background: transparent; color: var(--rc-dim);
@@ -4685,149 +4586,9 @@ span.rc-ncond-abrir { cursor: default; }
   cursor: pointer;
   transition: color 0.14s, background 0.14s;
 }
-.rc-arma-swap {
-  padding: 0 12px;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-}
 .rc-arma-fechar { width: 36px; font-size: 15px; line-height: 1; }
-.rc-arma-swap:hover, .rc-arma-fechar:hover { color: var(--rc-cy); background: rgba(0, 212, 255, 0.06); }
-.rc-arma-swap:focus-visible, .rc-arma-fechar:focus-visible { outline: 1px solid var(--rc-cy); outline-offset: -2px; }
-.rc-arma-swap[data-ativo] { color: var(--rc-cy); background: rgba(0, 212, 255, 0.07); }
-
-.rc-arma-ident {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 14px 16px; border-bottom: 1px solid var(--rc-fio-sutil);
-}
-.rc-arma-nome { font-family: var(--font-corpo), sans-serif; font-size: 22px; font-weight: 600; line-height: 1; color: var(--rc-text); letter-spacing: var(--corpo-espaco); }
-.rc-arma-sub {
-  margin-top: 6px;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase;
-  color: #58798b;
-}
-.rc-arma-tag {
-  flex: none; display: inline-flex; align-items: center; height: 23px; padding: 0 8px;
-  border: 1px solid rgba(0, 212, 255, 0.22); background: rgba(0, 212, 255, 0.035);
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.055em; text-transform: uppercase;
-  color: #759daf;
-}
-
-/* TRILHO DE DADOS — perícia, dano e tipo, a mesma anatomia de rótulo
-   em mono + valor na fonte de corpo dos readouts do Console. */
-.rc-arma-trilho {
-  display: grid; grid-template-columns: 0.9fr 1.1fr 1fr;
-  border-bottom: 1px solid var(--rc-fio-sutil);
-}
-.rc-arma-celula {
-  min-width: 0; min-height: 54px;
-  display: flex; flex-direction: column; justify-content: center; gap: 6px;
-  padding: 0 16px;
-  border-right: 1px solid var(--rc-fio-sutil);
-}
-.rc-arma-celula:last-child { border-right: 0; }
-.rc-arma-rotulo {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase;
-  color: #56798b;
-}
-.rc-arma-valor { font-family: var(--font-corpo), sans-serif; font-size: 16px; font-weight: 600; line-height: 1; color: #c3d0d6; letter-spacing: var(--corpo-espaco); }
-
-/* Corpo a corpo ou arremesso: as duas opções à vista, como no cartão de ataque do combate. */
-.rc-arma-modos { display: flex; padding: 12px 16px; border-bottom: 1px solid var(--rc-fio-sutil); }
-.rc-arma-modos button {
-  position: relative; flex: 1 1 0; height: 32px; border: 1px solid #1a3a4b; background: none; color: #7f95b3; cursor: pointer;
-  font: 700 10px/1 var(--font-oxanium), sans-serif; letter-spacing: .12em; text-transform: uppercase;
-  transition: background 120ms, color 120ms, border-color 120ms;
-}
-.rc-arma-modos button + button { margin-left: -1px; }
-.rc-arma-modos button:hover { z-index: 1; border-color: #00d4ff; background: #0f2735; color: #eaf6ff; }
-.rc-arma-modos button[aria-pressed="true"] { z-index: 1; border-color: #00d4ff; background: #05212b; color: #eaf6ff; }
-.rc-arma-modos button:focus-visible { z-index: 2; outline: 1px solid var(--rc-cy); outline-offset: 1px; }
-
-.rc-arma-acoes { display: grid; grid-template-columns: 1fr 1fr; }
-.rc-arma-acao {
-  position: relative; min-height: 62px;
-  display: flex; flex-direction: column; justify-content: center; gap: 5px;
-  padding: 0 16px; border: 0; border-right: 1px solid var(--rc-fio-sutil);
-  background: rgba(4, 18, 26, 0.22);
-  text-align: left; color: #9daeb7;
-  transition: color 0.14s, background 0.14s;
-}
-.rc-arma-acao:last-child { border-right: 0; }
-.rc-arma-acao-titulo { font-family: var(--font-corpo), sans-serif; font-size: 15px; font-weight: 600; line-height: 1; color: inherit; letter-spacing: var(--corpo-espaco); }
-.rc-arma-acao-meta {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.055em; text-transform: uppercase;
-  color: #587b8d;
-}
-button.rc-arma-acao { cursor: pointer; }
-button.rc-arma-acao:hover:not(:disabled) { color: var(--rc-text); background: rgba(0, 212, 255, 0.045); }
-button.rc-arma-acao:active:not(:disabled) { background: rgba(0, 212, 255, 0.1); }
-button.rc-arma-acao:focus-visible { outline: 1px solid var(--rc-cy); outline-offset: -2px; }
-button.rc-arma-acao:disabled { opacity: 0.45; cursor: not-allowed; }
-/* O fio do lado esquerdo marca a ação principal — o mesmo gesto do
-   fio de hover das linhas, aqui fixo porque a ação também é. */
-.rc-arma-acao--primaria::before {
-  content: ""; position: absolute; left: 0; top: 12px; bottom: 12px;
-  width: 2px; background: var(--rc-cy); opacity: 0.55;
-}
-/* O dano é leitura, não botão: fundo mais fundo e sem cursor. */
-.rc-arma-acao--dado { background: rgba(4, 18, 26, 0.4); color: var(--rc-dim); }
-
-/* ── Vista de troca ────────────────────────────────────────────── */
-.rc-arma-lista { display: grid; }
-.rc-arma-opcao {
-  min-height: 52px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch;
-  border-bottom: 1px solid var(--rc-fio-sutil);
-  background: rgba(5, 20, 29, 0.15);
-  transition: background 0.14s;
-}
-.rc-arma-opcao:hover { background: rgba(0, 212, 255, 0.03); }
-.rc-arma-opcao[data-atual] { background: rgba(0, 212, 255, 0.025); }
-.rc-arma-opcao-info { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 16px; }
-.rc-arma-opcao-nome {
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  font-family: var(--font-corpo), sans-serif; font-size: 15px; font-weight: 500; color: #b9c8cf;
-  letter-spacing: var(--corpo-espaco);
-}
-.rc-arma-opcao-meta {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.055em; text-transform: uppercase; color: #58798b;
-}
-.rc-arma-opcao[data-atual] .rc-arma-opcao-nome { color: var(--rc-text); }
-.rc-arma-opcao[data-atual] .rc-arma-opcao-meta { color: var(--rc-cy); }
-.rc-arma-equipar {
-  min-width: 78px; padding: 0 12px;
-  border: 0; border-left: 1px solid var(--rc-fio-sutil);
-  background: rgba(4, 18, 26, 0.28); color: #638394;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
-  cursor: pointer; transition: color 0.14s, background 0.14s;
-}
-.rc-arma-equipar:hover:not(:disabled) { color: var(--rc-cy); background: rgba(0, 212, 255, 0.06); }
-.rc-arma-equipar:focus-visible { outline: 1px solid var(--rc-cy); outline-offset: -2px; }
-.rc-arma-equipar:disabled { color: #456575; cursor: default; }
-
-.rc-arma-remover {
-  display: flex; justify-content: flex-end;
-  padding: 10px 16px;
-  border-top: 1px solid var(--rc-fio-sutil);
-  background: var(--rc-surface-3);
-}
-.rc-arma-desequipar {
-  height: 26px; padding: 0 10px;
-  border: 1px solid color-mix(in srgb, var(--rc-danger) 24%, transparent); border-radius: var(--rc-r-sm);
-  background: transparent; color: #966473;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.055em; text-transform: uppercase;
-  cursor: pointer; transition: color 0.14s, border-color 0.14s, background 0.14s;
-}
-.rc-arma-desequipar:hover {
-  color: var(--rc-danger);
-  border-color: color-mix(in srgb, var(--rc-danger) 50%, transparent);
-  background: color-mix(in srgb, var(--rc-danger) 6%, transparent);
-}
+.rc-arma-fechar:hover { color: var(--rc-cy); background: rgba(0, 212, 255, 0.06); }
+.rc-arma-fechar:focus-visible { outline: 1px solid var(--rc-cy); outline-offset: -2px; }
 
 /* ── Chanfro dos botões de modais e janelas da ficha ──────────────
    A regra global do VTT (`vtt-chassi.css`) só alcança o que mora
@@ -5082,7 +4843,7 @@ span.rc-acao-carga, span.rc-nsob-pip { cursor: default; }
 .rc-rec-pa { justify-self: end; padding: 2px 6px; border: 1px solid #1d4152; font: 700 11px var(--font-mono), monospace; color: #9fb2c8; white-space: nowrap; }
 .rc-rec-pa[data-caro] { border-color: #4a3317; color: #ff8a1f; }
 .rc-rec-nota { margin: 0; font-size: 12px; color: #6a7f99; }
-.rc-rec-acoes { align-items: center; justify-content: space-between; padding: 0 20px 18px; }
+.rc-rec-acoes { gap: 10px; padding: 0 20px 18px; }
 .rc-rec-aviso {
   position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 700;
   display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; max-width: min(520px, calc(100vw - 32px));
@@ -5091,9 +4852,6 @@ span.rc-acao-carga, span.rc-nsob-pip { cursor: default; }
 }
 .rc-rec-aviso[data-ok] { border-left-color: #22d3aa; color: #22d3aa; }
 .rc-rec-aviso-txt { font: 500 12px var(--font-mono), monospace; letter-spacing: .8px; color: #d0dce2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rc-rec-desfazer { flex: none; height: 26px; padding: 0 10px; border: 1px solid #1d4152; background: transparent; color: #00d4ff; cursor: pointer;
-  font: 700 11px var(--font-mono), monospace; letter-spacing: 1.4px; text-transform: uppercase; }
-.rc-rec-desfazer:hover { border-color: #00d4ff; background: rgba(0, 212, 255, .1); }
 @keyframes rc-rec-aviso-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .rc-rec-aviso { animation: none; } }
 
@@ -5149,14 +4907,8 @@ button.rc-banc-valor:hover { background: #0f202b; }
 @keyframes rc-banc-pulso { 40% { transform: scale(1.14); color: #00d4ff; } }
 .rc-banc-valor input { box-sizing: border-box; width: 100%; padding: 0; border: 0; outline: none; background: transparent; text-align: center; color: #00d4ff; font: 700 15px var(--font-mono), monospace; }
 .rc-banc-valor[data-erro] input { color: #ff5f74; }
-.rc-banc-rodape { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
-.rc-banc-esvaziar { padding: 0; border: 0; background: transparent; cursor: pointer; font: 700 11px var(--font-mono), monospace; letter-spacing: 1.4px; text-transform: uppercase; color: #4f6285; transition: color .18s; }
-.rc-banc-esvaziar:hover:not(:disabled) { color: #ff8a1f; }
-.rc-banc-esvaziar:disabled { opacity: .4; cursor: default; }
-.rc-banc-guardar { height: 34px; padding: 0 18px; border: 0; background: #00d4ff; color: #06121c; cursor: pointer; font: 700 11px var(--font-mono), monospace; letter-spacing: 1.6px; text-transform: uppercase; transition: background .18s var(--rc-banc-out), box-shadow .22s var(--rc-banc-out), transform .12s var(--rc-banc-out); }
-.rc-banc-guardar:hover:not(:disabled) { background: #45e0ff; box-shadow: 0 0 14px rgba(0, 212, 255, .45); }
-.rc-banc-guardar:active:not(:disabled) { transform: scale(.97); }
-.rc-banc-guardar:disabled { background: #16303f; color: #4f6285; cursor: default; }
+.rc-banc-rodape { display: flex; gap: 10px; margin-top: 16px; }
+:is(.rc-banc-rodape, .rc-rec-acoes) > .botao:last-child { flex: 1; min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   .rc-aux:has(.rc-banc), .rc-aux:has(.rc-banc) * { animation: none !important; transition-property: opacity, color, background-color, border-color, outline-color, text-decoration-color, box-shadow, fill, stroke !important; }
 }
@@ -5373,8 +5125,7 @@ body.rc-livro-por-cima .fj-shell { z-index: 700; }
   .rc-window-wrap[data-compacta] .ih-aba-rot { font-size: 14px; }
   .rc-window-wrap[data-compacta] .ih-ferramentas { gap: 8px; }
   .rc-window-wrap[data-compacta] .ih-busca { height: 44px; }
-  .rc-window-wrap[data-compacta] .ih-selecao-botao,
-  .rc-window-wrap[data-compacta] .ih-mercado { min-height: 44px; }
+  .rc-window-wrap[data-compacta] .ih-selecao-botao { min-height: 44px; }
   .rc-window-wrap[data-compacta] .ih-lista-area { margin-top: 12px; }
   .rc-window-wrap[data-compacta] .ih-lista { padding-left: 0; }
   .rc-window-wrap[data-compacta] .ih-lin--cab { display: none; }

@@ -271,13 +271,13 @@ export function PainelAreas({ config, semGrade, onConfig, estado, onConcluirPont
       {emPontos && (
         <div className="rv-area-compacta__acoes" role="group" aria-label="Desenho por pontos">
           <span>{estado.pontos.length} ponto{estado.pontos.length === 1 ? "" : "s"}</span>
-          <button type="button" data-testid="area-desfazer-ponto" onClick={onDesfazerPonto}>
+          <button type="button" className="botao botao--neutro botao--p" data-testid="area-desfazer-ponto" onClick={onDesfazerPonto}>
             <Undo2 size={14} /> Desfazer
           </button>
-          <button type="button" data-testid="area-cancelar" onClick={onDescartar}>
+          <button type="button" className="botao botao--neutro botao--outline botao--p" data-testid="area-cancelar" onClick={onDescartar}>
             <X size={14} /> Cancelar
           </button>
-          <button type="button" className="rv-area-compacta__concluir"
+          <button type="button" className="botao botao--solid botao--p rv-area-compacta__concluir"
             data-testid="area-concluir" disabled={!!motivoNaoConclui}
             title={motivoNaoConclui ?? undefined} onClick={onConcluirPontos}>
             <Check size={14} /> Concluir

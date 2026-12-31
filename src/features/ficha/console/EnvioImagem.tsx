@@ -80,7 +80,7 @@ function peso(bytes: number) {
 
 export function EnvioImagem({
   titulo, contexto, forma, atual, arquivoInicial, rotuloUsar = "USAR IMAGEM",
-  aviso, erro, enviando = false, cor, centralizarNoConsole = false, previaToken, onUsar, onRemover, fechar,
+  aviso, erro, enviando = false, cor, centralizarNoConsole = false, semPack = false, previaToken, onUsar, onRemover, fechar,
 }: {
   /** "IMAGEM DO COMPANHEIRO", "AVATAR DA FICHA"… */
   titulo: string;
@@ -101,6 +101,8 @@ export function EnvioImagem({
   /** Cor de destaque; o padrão é o ciano do VTT. */
   cor?: string;
   centralizarNoConsole?: boolean;
+  /** Mesas e Conta ainda usam os botões antigos. */
+  semPack?: boolean;
   /** A imagem vira token no mapa: a prévia mostra o token na grade, com o anel nesta cor. */
   previaToken?: string;
   /** Faz o envio. `recorte` é o quadrado escolhido (null na forma livre). Devolve se deu certo. */
@@ -169,7 +171,7 @@ export function EnvioImagem({
   const canto = <><i className="ev-canto" data-c="1" /><i className="ev-canto" data-c="2" /><i className="ev-canto" data-c="3" /><i className="ev-canto" data-c="4" /></>;
 
   if (!montado) return null;
-  const estilo = { ...(cor ? { "--ev": cor, "--rv-cy": cor } : {}), ...(centralizarNoConsole && centro ? { "--ev-x": `${centro.x}px`, "--ev-y": `${centro.y}px` } : {}) } as React.CSSProperties;
+  const estilo = { ...(cor ? { "--ev": cor, "--rv-cy": cor, "--botao-cor": cor } : {}), ...(centralizarNoConsole && centro ? { "--ev-x": `${centro.x}px`, "--ev-y": `${centro.y}px` } : {}) } as React.CSSProperties;
 
   return createPortal(<div className="rc-cursor-scope ev-modal" data-saindo={saindo} onAnimationEnd={e => { if (saindo && e.target === e.currentTarget) fechar(); }}>
     <div className="pn-jan-fundo" aria-hidden="true" onClick={sair} />
@@ -188,7 +190,7 @@ export function EnvioImagem({
           <span className="ev-rotulo">PRÉVIA</span>
           <p>A imagem vai inteira, sem recorte.</p>
           <dl className="ev-dados"><div><dt>DIMENSÕES</dt><dd>{fonte.w} × {fonte.h}</dd></div><div><dt>ARQUIVO</dt><dd>{peso(arquivo?.size ?? 0)}</dd></div></dl>
-          <button type="button" className="ev-fj ev-fj-fantasma ev-trocar" onClick={() => entrada.current?.click()}>Escolher outra</button>
+          <button type="button" className={!semPack ? "botao botao--outline botao--neutro botao--m ev-trocar" : "ev-fj ev-fj-fantasma ev-trocar"} onClick={() => entrada.current?.click()}>Escolher outra</button>
         </div>
       </div> : <div className="ev-enquadra" data-forma={forma}>
         <div className="ev-janela-moldura">
@@ -217,7 +219,7 @@ export function EnvioImagem({
           {!capa && <><span className="ev-rotulo">{previaToken ? "COMO VAI FICAR NO MAPA" : "COMO VAI FICAR"}</span>
           {previaToken ? <TokenNaGrade fonte={fonte.url} largura={largura} altura={altura} pos={pos} cor={previaToken} />
             : <div className="ev-previa"><span style={{ width: larguraPrevia, height: PREVIA, clipPath: recortePrevia }}><img src={fonte.url} alt="" style={{ width: largura * k, height: altura * k, transform: `translate(${(pos.x - recuo) * k}px, ${pos.y * k}px)` }} /></span></div>}</>}
-          <button type="button" className="ev-fj ev-fj-fantasma ev-trocar" onClick={() => entrada.current?.click()}>Escolher outra</button>
+          <button type="button" className={!semPack ? "botao botao--outline botao--neutro botao--m ev-trocar" : "ev-fj ev-fj-fantasma ev-trocar"} onClick={() => entrada.current?.click()}>Escolher outra</button>
         </div>
       </div>}
 
@@ -225,9 +227,9 @@ export function EnvioImagem({
       {enviando && <div className="ev-transmite" role="status"><span>TRANSMITINDO</span><i /></div>}
       </div>
       <div className="pn-dialogo-acoes ev-acoes">
-        {atual && onRemover && !fonte && <button type="button" className="ev-fj ev-fj-fantasma ev-remover" disabled={enviando} onClick={() => void remover()}>Remover imagem</button>}
-        <button type="button" className="ev-fj ev-fj-fantasma" onClick={sair}>Cancelar</button>
-        <button type="button" className="ev-fj ev-fj-primario" disabled={!fonte || enviando} aria-busy={enviando || undefined} onClick={() => void usar()}>{enviando ? "Enviando…" : rotuloUsar}</button>
+        {atual && onRemover && !fonte && <button type="button" className={!semPack ? "botao botao--ghost botao--vermelho ev-remover" : "ev-fj ev-fj-fantasma ev-remover"} disabled={enviando} onClick={() => void remover()}>Remover imagem</button>}
+        <button type="button" className={!semPack ? "botao botao--outline botao--neutro" : "ev-fj ev-fj-fantasma"} onClick={sair}>Cancelar</button>
+        <button type="button" className={!semPack ? "botao botao--neutro" : "ev-fj ev-fj-primario"} disabled={!fonte || enviando} aria-busy={enviando || undefined} onClick={() => void usar()}>{enviando ? "Enviando…" : rotuloUsar}</button>
       </div>
     </div>
   </div>, document.body);

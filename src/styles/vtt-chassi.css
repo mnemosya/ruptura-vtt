@@ -211,10 +211,11 @@
   .rv-cena-btn-icone,
   .rv-cena-palco,
   .rc-picker-fechar,
-  .rc-arma-swap,
   .rc-arma-fechar,
   /* Combate: canto reto em tudo; o que é chanfrado tem corte próprio (combate.css). */
   .cbt *,
+  /* Pack de botões: canto reto (botoes.css). */
+  .botao,
   /* O campo INTERNO da busca: a moldura é da caixa em volta
      (`.rv-pn-busca`). Chanfrado, o corte do canto inferior esquerdo
      recortava o pé do cursor de digitação, que parecia "subir". */
@@ -261,13 +262,10 @@
 
 .pn-cartao-expandir { --rv-notch: 5px; } /* 21px */
 .pn-chipbtn { --rv-notch: 6px; }         /* 26px */
-.rv-cena-chip { --rv-notch: 8px; }       /* 33px */
-.rv-gaveta .rv-btn { --rv-notch: 7px; }  /* 28–29px — Nova cena, Arquivo, Reagrupar */
+.rv-cena-chip { --rv-notch: 8px; }  /* 28–29px — Nova cena, Arquivo, Reagrupar */
 .rv-pasta-degrau { --rv-notch: 7px; }    /* 27px — trilha de pastas */
 .rv-pasta-nome { --rv-notch: 4px; }      /* 15px — nome da pasta na árvore */
-.rv-cena-busca-casca { --rv-notch: 7px; } /* ~30px — busca da gaveta de cenas */
-.rv-pn-filtros-acoes .pn-btn,             /* 29px — + Personagem, Pasta */
-.rv-pn-rodape .pn-btn { --rv-notch: 7px; } /* 29px — Abrir Personagens… */
+.rv-cena-busca-casca { --rv-notch: 7px; } /* 29px — Abrir Personagens… */
 .rv-pn-input { --rv-notch: 6px; }            /* ~22px — campos compactos do painel */
 .pn-dialogo .rv-pn-input { --rv-notch: 7px; } /* ~30px — campo dos diálogos (Nome…) */
 /* Toda superfície de rolagem (ferramenta Rolar Dados, rolagem da ficha,
@@ -299,9 +297,7 @@
 .rv-colocar-imagem__fechar,
 .rv-biblioteca__fechar,
 .rv-gav-fechar,
-.rv-cena-btn-icone,
 .rc-picker-fechar,
-.rc-arma-swap,
 .rc-arma-fechar {
   border-radius: var(--rv-r-peca, 4px) !important;
   corner-shape: round !important;

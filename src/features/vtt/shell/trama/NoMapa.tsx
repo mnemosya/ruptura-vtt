@@ -78,7 +78,7 @@ export function FaixaDaTarefa({ icone, nome, dica, extra, rotulo, onFim }: { ico
   return (
     <div className="tar" role="status" data-testid="trama-tarefa">
       <IconeHex icone={icone} /><span><b>{nome}</b><small>{dica}</small></span>
-      {extra}<Botao className="prim" onClick={onFim}>{rotulo}</Botao>
+      {extra}<Botao className={rotulo === "Pronto" ? "botao botao--solid botao--m" : "botao botao--neutro botao--outline botao--m"} onClick={onFim}>{rotulo}</Botao>
     </div>
   );
 }

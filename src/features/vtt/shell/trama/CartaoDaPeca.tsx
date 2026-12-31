@@ -22,7 +22,7 @@ export function CartaoDaPeca({ dados: c, ponto, folga, aEsquerda, junto, parado,
       {virus ? (
         <form className="fvi" onSubmit={(e) => { e.preventDefault(); if (texto.trim() && !parado) onEscolher(virus, texto.trim()); }}>
           <input type="text" className="cxt" value={texto} maxLength={120} data-foco="" aria-label="Gatilho do vírus" placeholder="O que dispara o vírus" onChange={(e) => setTexto(e.target.value)} />
-          <button type="submit" className="u prim" disabled={parado || virus.falta || !texto.trim()}>{virus.titulo}{virus.custo && <Custo custo={virus.custo} falta={virus.falta} />}</button>
+          <button type="submit" className="botao botao--largo" disabled={parado || virus.falta || !texto.trim()}>{virus.titulo}{virus.custo && <Custo custo={virus.custo} falta={virus.falta} />}</button>
         </form>
       ) : <>
         {c.info && <p className="cnx">{c.info}</p>}

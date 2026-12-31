@@ -1,0 +1,138 @@
+/*
+ * Pack de botões do Ruptura. Canto reto, e o solid com chanfro no canto de cima à direita; no hover, borda e fundo mudam de leve.
+ *
+ *   .botao             soft: o padrão, confirma a ação de uma janela; texto branco
+ *   .botao--tonal      soft com o texto na cor do botão; no neutro, igual ao soft
+ *   .botao--solid      momento decisivo (Ruptura), um por tela
+ *   .botao--outline    dentro da aba e no Cancelar
+ *   .botao--ghost      ação discreta
+ *
+ *   --laranja, --vermelho, --neutro; padrão: ciano.
+ *   Outra cor: `--botao-cor` no próprio elemento.
+ *   Na ficha, o comum é neutro; cor só quando ela diz algo (perigo, compra, Ruptura,
+ *   classe, Vertente, arma, conjurar).
+ *   --m (36px), --p (30px), --icone; padrão: 42px. --largo ocupa a linha toda.
+ *   --chanfro liga o corte nos outros tipos; --reto tira o do solid.
+ *   --sobre: solto por cima do mapa, com fundo opaco.
+ *   `aria-busy="true"` troca o texto pelo giro.
+ *
+ * O seletor dobrado vence as heranças do tipo `.rc-window-wrap button`.
+ * Cada estado só troca `--borda`, `--fundo` e, no neutro, a cor do texto.
+ */
+/* Sem peso: a margem é de quem posiciona o botão. */
+:where(.botao) { margin: 0; }
+/* Registradas como cor para a troca de borda e fundo continuar suave dentro dos gradientes. */
+@property --botao-b { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --botao-f { syntax: "<color>"; inherits: false; initial-value: transparent; }
+.botao.botao {
+  --borda: color-mix(in srgb, var(--botao-cor, #00d4ff) 55%, transparent);
+  --fundo: color-mix(in srgb, var(--botao-cor, #00d4ff) 16%, transparent);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  box-sizing: border-box; height: 42px; min-height: 0; padding: var(--desce) 16px 0;
+  /* Maiúsculas não usam o espaço das pernas do "g": o texto desce 1px (metade de `--desce`) e o ícone fica.
+     Para mudar só os lados, use `padding-inline`. */
+  --desce: 2px;
+  border: 1px solid transparent; border-radius: 0; corner-shape: round;
+  /* Chanfro: borda e fundo são desenhados juntos, em camadas, para a borda acompanhar o corte.
+     De cima para baixo: diagonal, quatro lados, fundo e base opaca (`--botao-base`, para botão solto sobre imagem). */
+  --chanfro-t: 10px; --chanfro: 0px; --chanfro-folga: 0px; --chanfro-d: calc(var(--chanfro) * .7071);
+  --botao-b: var(--borda); --botao-f: var(--fundo);
+  background:
+    linear-gradient(225deg, transparent var(--chanfro-d), var(--botao-b) 0 calc(var(--chanfro-d) + var(--chanfro-folga)), transparent 0),
+    linear-gradient(var(--botao-b) 0 0) 0 0 / calc(100% - var(--chanfro) - var(--chanfro-folga)) 1px,
+    linear-gradient(var(--botao-b) 0 0) 100% 100% / 1px calc(100% - var(--chanfro) - 1px),
+    linear-gradient(var(--botao-b) 0 0) 0 100% / calc(100% - 1px) 1px,
+    linear-gradient(var(--botao-b) 0 0) 0 1px / 1px calc(100% - 2px),
+    linear-gradient(225deg, transparent var(--chanfro-d), var(--botao-f) 0),
+    linear-gradient(225deg, transparent var(--chanfro-d), var(--botao-base, transparent) 0);
+  background-repeat: no-repeat; background-origin: border-box;
+  color: #f4f8fa;
+  font: 700 12px/1 var(--font-oxanium, "Oxanium"), sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap;
+  cursor: pointer;
+  transition: color .15s ease-out, --botao-b .15s ease-out, --botao-f .15s ease-out, scale .16s cubic-bezier(.23, 1, .32, 1);
+}
+.botao small { font: 600 10px/1 var(--font-mono), monospace; letter-spacing: .06em; opacity: .8; }
+.botao.botao > svg { width: 16px; height: 16px; margin-top: calc(-1 * var(--desce)); flex: none; }
+
+.botao--laranja { --botao-cor: #ff8a1f; }
+.botao--vermelho { --botao-cor: #ff5f74; }
+.botao--neutro { --botao-cor: #cfeff4; }
+.botao--neutro:is(.botao--outline, .botao--ghost) { --botao-cor: #7f95b3; }
+
+.botao.botao--tonal { color: var(--botao-cor, #00d4ff); }
+
+/* Neutro: texto azulado e, ao acender, petróleo com texto gelo. O soft já nasce aceso; o solid é o gelo cheio, com estados próprios porque escurecê-lo daria cinza. */
+.botao.botao--neutro { --borda: #00d4ff40; --fundo: #00d4ff12; color: #cfeff4; }
+.botao.botao--solid { --borda: transparent; --fundo: var(--botao-cor, #00d4ff); color: #06121c; }
+/* O solid nasce chanfrado; os outros, de canto reto. `--chanfro` liga o corte em qualquer um e `--reto` desliga no solid. */
+.botao:is(.botao--solid, .botao--chanfro) { --chanfro: var(--chanfro-t); --chanfro-folga: 1px; }
+.botao.botao.botao--reto { --chanfro: 0px; --chanfro-folga: 0px; }
+.botao.botao--outline { --fundo: transparent; color: var(--botao-cor, #00d4ff); }
+.botao.botao--ghost { --borda: transparent; --fundo: transparent; color: var(--botao-cor, #00d4ff); }
+.botao.botao--outline.botao--neutro { --borda: #00d4ff22; }
+
+/* Aberto ou marcado fica como no hover. */
+.botao.botao:is([aria-expanded="true"], [aria-pressed="true"], [data-on]):not(:disabled) { --borda: var(--botao-cor, #00d4ff); --fundo: color-mix(in srgb, var(--botao-cor, #00d4ff) 26%, transparent); }
+.botao.botao--neutro:is([aria-expanded="true"], [aria-pressed="true"], [data-on]):not(:disabled) { --borda: #00d4ff80; --fundo: #00d4ff21; }
+.botao.botao--outline:is([aria-expanded="true"], [aria-pressed="true"], [data-on]):not(:disabled) { --fundo: color-mix(in srgb, var(--botao-cor, #00d4ff) 12%, transparent); }
+.botao.botao--neutro:is(.botao--outline, .botao--ghost):is([aria-expanded="true"], [aria-pressed="true"], [data-on]):not(:disabled) { --borda: #00d4ff59; --fundo: #00d4ff0d; color: #cfeff4; }
+/* O solid não tem borda: em qualquer cor, o fundo vira gelo. O neutro já é gelo, então escurece. */
+@media (hover: hover) {
+  .botao.botao:hover:not(:disabled) { --borda: var(--botao-cor, #00d4ff); --fundo: color-mix(in srgb, var(--botao-cor, #00d4ff) 26%, transparent); }
+  .botao.botao--neutro:hover:not(:disabled) { --borda: #00d4ff80; --fundo: #00d4ff21; }
+  .botao.botao--solid:hover:not(:disabled) { --borda: transparent; --fundo: #cfeff4; }
+  .botao.botao--solid.botao--neutro:hover:not(:disabled) { --fundo: #a5dbe6; }
+  .botao.botao--outline:hover:not(:disabled) { --fundo: color-mix(in srgb, var(--botao-cor, #00d4ff) 12%, transparent); }
+  .botao.botao--ghost:hover:not(:disabled) { --borda: color-mix(in srgb, var(--botao-cor, #00d4ff) 30%, transparent); --fundo: color-mix(in srgb, var(--botao-cor, #00d4ff) 8%, transparent); }
+  .botao.botao--neutro:is(.botao--outline, .botao--ghost):hover:not(:disabled) { --borda: #00d4ff59; --fundo: #00d4ff0d; color: #cfeff4; }
+  .botao.botao--ghost.botao--neutro:hover:not(:disabled) { --borda: #00d4ff2e; }
+}
+.botao.botao:active:not(:disabled) { --fundo: color-mix(in srgb, var(--botao-cor, #00d4ff) 34%, transparent); scale: .97; transition-duration: 0s, 0s, 0s, .08s; }
+.botao.botao--neutro:active:not(:disabled) { --fundo: #00d4ff33; }
+.botao.botao--solid:active:not(:disabled) { --borda: transparent; --fundo: #a5dbe6; }
+.botao.botao--solid.botao--neutro:active:not(:disabled) { --fundo: #86c6d3; }
+.botao.botao--outline:active:not(:disabled) { --fundo: color-mix(in srgb, var(--botao-cor, #00d4ff) 20%, transparent); }
+.botao.botao--ghost:active:not(:disabled) { --fundo: color-mix(in srgb, var(--botao-cor, #00d4ff) 16%, transparent); }
+.botao.botao--neutro:is(.botao--outline, .botao--ghost):active:not(:disabled) { --fundo: #00d4ff1f; }
+/* Foco na cor do botão; o vão de 2px o separa do solid. Triplo: vence `.hs button:focus-visible`. */
+.botao.botao.botao:focus-visible { outline: 2px solid var(--botao-cor, #00d4ff); outline-offset: 2px; }
+
+/* Desligado por cor, nunca por `opacity`: apagaria o balão junto. */
+.botao.botao:disabled {
+  --borda: color-mix(in srgb, var(--botao-cor, #00d4ff) 22%, transparent);
+  --fundo: color-mix(in srgb, var(--botao-cor, #00d4ff) 6%, transparent);
+  opacity: 1; cursor: not-allowed;
+  color: color-mix(in srgb, #f4f8fa 42%, #06121c);
+}
+.botao.botao--tonal:disabled { color: color-mix(in srgb, var(--botao-cor, #00d4ff) 48%, #06121c); }
+.botao.botao--neutro:disabled { --borda: #00d4ff1a; --fundo: #00d4ff08; }
+.botao.botao--solid:disabled { --borda: transparent; --fundo: color-mix(in srgb, var(--botao-cor, #00d4ff) 20%, transparent); color: color-mix(in srgb, var(--botao-cor, #00d4ff) 58%, #06121c); }
+.botao.botao--solid.botao--neutro:disabled { --fundo: #00d4ff1f; color: #4f8795; }
+.botao.botao--outline:disabled { --fundo: transparent; color: color-mix(in srgb, var(--botao-cor, #00d4ff) 48%, #06121c); }
+.botao.botao--ghost:disabled { --borda: transparent; --fundo: transparent; color: color-mix(in srgb, var(--botao-cor, #00d4ff) 48%, #06121c); }
+.botao.botao--outline.botao--neutro:disabled { --borda: #00d4ff14; }
+
+.botao.botao[aria-busy="true"] { pointer-events: none; }
+.botao.botao[aria-busy="true"] > * { visibility: hidden; }
+.botao.botao[aria-busy="true"] { -webkit-text-fill-color: transparent; }
+.botao.botao[aria-busy="true"]::after { content: ""; position: absolute; inset: 0; width: 14px; height: 14px; margin: auto; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: botao-giro .8s linear infinite; }
+@keyframes botao-giro { to { rotate: 360deg; } }
+
+.botao.botao--m { --desce: 0px; --chanfro-t: 9px; height: 36px; padding: 0 14px; gap: 8px; font-size: 11px; }
+.botao.botao--m > svg { width: 15px; height: 15px; }
+.botao.botao--p { --desce: 0px; --chanfro-t: 8px; height: 30px; padding: 0 10px; gap: 7px; font-size: 10px; letter-spacing: .08em; }
+.botao.botao--p > svg { width: 13px; height: 13px; }
+.botao.botao--sobre { --botao-base: #0a1d2a; }
+.botao.botao--largo { display: flex; width: 100%; }
+.botao.botao--icone { --desce: 0px; width: 42px; padding: 0; }
+.botao.botao--icone > svg { width: 19px; height: 19px; }
+.botao.botao--icone.botao--m { width: 36px; }
+.botao.botao--icone.botao--m > svg { width: 17px; height: 17px; }
+.botao.botao--icone.botao--p { width: 30px; }
+.botao.botao--icone.botao--p > svg { width: 15px; height: 15px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .botao.botao { transition: none; }
+  .botao.botao:active:not(:disabled) { scale: none; }
+  .botao.botao[aria-busy="true"]::after { animation: none; }
+}

@@ -1134,7 +1134,7 @@ function ChatTabImpl({
       {canalDegradado && (
         <p className="rv-pn-estado rv-pn-estado--indisponivel" role="status">
           <span className="rv-pn-estado-texto">Sincronização interrompida — eventos novos podem demorar.</span>
-          <button type="button" className="rv-pn-retry" onClick={() => reloadLogs()}>
+          <button type="button" className="botao botao--neutro botao--ghost botao--p rv-pn-retry" onClick={() => reloadLogs()}>
             Atualizar
           </button>
         </p>
@@ -1147,7 +1147,7 @@ function ChatTabImpl({
       {erroMenu && (
         <p className="rv-pn-estado rv-pn-estado--indisponivel" role="alert">
           <span className="rv-pn-estado-texto">{erroMenu}</span>
-          <button type="button" className="rv-pn-retry" onClick={() => setErroMenu(null)}>Fechar</button>
+          <button type="button" className="botao botao--neutro botao--ghost botao--p rv-pn-retry" onClick={() => setErroMenu(null)}>Fechar</button>
         </p>
       )}
       {fixados.length > 0 && (
@@ -1190,7 +1190,7 @@ function ChatTabImpl({
         ) : (
           <>
           {inicioVisivel > 0 && (
-            <button type="button" className="rv-pn-chat-carregar" onClick={carregarAnteriores}
+            <button type="button" className="botao botao--neutro botao--p rv-pn-chat-carregar" onClick={carregarAnteriores}
               data-testid="painel-chat-carregar-anteriores">
               Carregar mensagens anteriores ({inicioVisivel})
             </button>
@@ -1228,7 +1228,7 @@ function ChatTabImpl({
           bloquearia o cartão que estivesse embaixo. */}
       <div className="rv-pn-chat-sobreposto">
         {temNovas ? (
-          <button type="button" className="rv-pn-chat-novas" onClick={irParaOFim} data-testid="painel-chat-novas">
+          <button type="button" className="botao botao--tonal botao--m botao--sobre rv-pn-chat-novas" onClick={irParaOFim} data-testid="painel-chat-novas">
             <ChevronDown size={12} aria-hidden="true" /> Novas mensagens
           </button>
         ) : rolagem.longe && (
@@ -1237,7 +1237,7 @@ function ChatTabImpl({
              mensagens" quando chegou algo, "ir para o fim" quando só se
              subiu muito —, que é a única diferença real entre os casos. */
           <button
-            type="button" className="rv-pn-chat-novas"
+            type="button" className="botao botao--tonal botao--m botao--sobre rv-pn-chat-novas"
             onClick={irParaOFim} data-testid="painel-chat-voltar-fim"
           >
             <ChevronsDown size={15} aria-hidden="true" /> Ir para o fim

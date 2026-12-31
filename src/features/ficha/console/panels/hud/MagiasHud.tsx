@@ -25,7 +25,7 @@ import { BarraCatalogoHud } from "./BarraCatalogoHud";
 import { EstadoVazioHud } from "./EstadoVazioHud";
 import { daVertente as escolhasDaVertente, faltam, FaixaMagias, Selo, VazioPendente, type EscolhasHud } from "./EscolhaMagias";
 import { Glifo, VERT, VERTENTES_HUD, type VertDef } from "./vertentesHud";
-import { LinhaConfirmarHud, LinhaMenuHud, MenuHud } from "./MenuContextoHud";
+import { EscolhaMenuHud, LinhaConfirmarHud, LinhaMenuHud, MenuHud } from "./MenuContextoHud";
 import "./hud-base.css";
 import { useFichaCompacta } from "@/features/ficha/console/useFichaCompacta";
 
@@ -229,9 +229,9 @@ function LinhaRolagem({ rotulo, valor, cor, onRolar }: { rotulo: string; valor: 
       <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span className="hx-display" style={{ fontSize: 14, fontWeight: 900, color: cor }}>{valor}</span>
         {onRolar && (
-          <button type="button" className="hx-btn-rolar" aria-label={`Rolar ${rotulo}`} onClick={onRolar} style={{ ["--k" as string]: cor, display: "flex", alignItems: "center", gap: 5, padding: "3px 8px" }}>
+          <button type="button" className="botao botao--outline botao--p" aria-label={`Rolar ${rotulo}`} onClick={onRolar} style={{ ["--botao-cor" as string]: cor }}>
             <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" /><circle cx="9" cy="9" r="1" fill="currentColor" /><circle cx="15" cy="15" r="1" fill="currentColor" /><circle cx="15" cy="9" r="1" fill="currentColor" /><circle cx="9" cy="15" r="1" fill="currentColor" /></svg>
-            <Tag style={{ fontSize: 10 }}>rolar</Tag>
+            Rolar
           </button>
         )}
       </span>
@@ -324,8 +324,8 @@ export function Leitura({ m, mana, onRolarDano, onRolarCura, escolhido, onEscolh
     </span>
   );
   return (
-    // `--k`: o negrito do texto (`.rc-negrito`) sai na cor da vertente.
-    <div style={{ ["--k" as string]: c }}>
+    // `--rv-vertente-cor`: negrito, fórmulas e links do texto de regra saem na cor da vertente.
+    <div style={{ ["--k" as string]: c, ["--rv-vertente-cor" as string]: c }}>
       <div style={{ display: "flex", alignItems: "stretch", borderLeft: `2px solid ${mc}`, background: CASCO }}>
         <div style={{ flex: 1, padding: "10px 16px 10px 12px" }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
@@ -360,8 +360,7 @@ export function Leitura({ m, mana, onRolarDano, onRolarCura, escolhido, onEscolh
       </div>
       {m.descricao && <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.6, color: "var(--hx-texto)", opacity: .8 }}>{m.descricao}</div>}
       {(m.efeito || m.efeitoDepois || m.escolha?.tipo === "nivel") && (
-        /* --rv-vertente-cor: o texto da regra (fórmulas, links do livro) pinta na cor da vertente */
-        <div style={{ marginTop: 12, paddingLeft: 12, borderLeft: `2px solid ${c}`, fontSize: 14, lineHeight: 1.6, color: "var(--hx-texto)", ["--rv-vertente-cor" as string]: c }}>
+        <div style={{ marginTop: 12, paddingLeft: 12, borderLeft: `2px solid ${c}`, fontSize: 14, lineHeight: 1.6, color: "var(--hx-texto)" }}>
           {m.efeito}
           {m.escolha?.tipo === "nivel" && <TabelaDeNiveis e={m.escolha} cor={c} escolhido={escolhido} onEscolher={onEscolher} />}
           {m.efeitoDepois && <div style={{ marginTop: 12 }}>{m.efeitoDepois}</div>}
@@ -418,12 +417,12 @@ function MenuDaMagia({ m, x, y, props, onFechar, onVer, onAviso }: {
       {!leitura && !m.bloqueada && (grupos.length > 0 || opcoes.length > 0) && (
         <div className="hx-menu-escolhas">
           {opcao && (
-            <Escolha nome={niveis ? "Nível" : "Custo"} itens={opcoes.map(o => ({
+            <EscolhaMenuHud nome={niveis ? "Nível" : "Custo"} itens={opcoes.map(o => ({
               id: String(o.chave), nome: niveis ? String(o.chave) : o.rotulo, mana: niveis ? o.mana : undefined, on: o === opcao, escolher: () => setNivelOuCusto(o.chave),
             }))} />
           )}
           {grupos.map(grupo => (
-            <Escolha key={grupo.id} nome={grupo.rotulo} itens={grupo.opcoes.map(o => ({
+            <EscolhaMenuHud key={grupo.id} nome={grupo.rotulo} itens={grupo.opcoes.map(o => ({
               id: o.id, nome: o.nome, dica: o.resumo, on: selecionadas[grupo.id] === o.id, escolher: () => setEscolhas(atuais => ({ ...atuais, [grupo.id]: o.id })),
             }))} />
           ))}
@@ -442,17 +441,6 @@ function MenuDaMagia({ m, x, y, props, onFechar, onVer, onAviso }: {
         {!leitura && props.onEsquecer && <LinhaConfirmarHud icone={<Trash2 aria-hidden="true" />} nome="Esquecer magia" confirmar="Clique de novo para esquecer" onConfirmar={fazer(() => props.onEsquecer!(m.slug))} />}
       </div>
     </MenuHud>
-  );
-}
-
-/** As opções à vista, com a escolhida marcada: as mesmas do cartão de conjurar da mesa. */
-function Escolha({ nome, itens }: { nome: string; itens: { id: string; nome: string; mana?: number; dica?: string; on: boolean; escolher: () => void }[] }) {
-  return (
-    <div className="mgc"><span className="mh sgh">{nome}</span>
-      <div className={itens.length > 5 ? "seg ln" : "seg"} role="group" aria-label={nome}>
-        {itens.map((i) => <button key={i.id} type="button" className={i.mana === undefined ? "u" : "u cmn"} title={i.dica} aria-pressed={i.on} onClick={i.escolher}>{i.nome}{i.mana !== undefined && <small>{i.mana} Mana</small>}</button>)}
-      </div>
-    </div>
   );
 }
 
@@ -708,8 +696,8 @@ export function MagiasHud(props: PropsMagiasHud) {
                           : "Sem Surtos disponíveis até o próximo descanso longo."}
                       </p>
                       {props.onSurtoDeEnergia && (
-                        <button type="button" className="hx-btn-surto" onClick={props.onSurtoDeEnergia}
-                          style={{ marginTop: 10, width: "100%", padding: "10px 0", fontFamily: "var(--hx-display)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".2em" }}>
+                        <button type="button" className="botao botao--laranja botao--largo" onClick={props.onSurtoDeEnergia}
+                          style={{ marginTop: 10 }}>
                           surto de energia
                         </button>
                       )}
@@ -725,8 +713,7 @@ export function MagiasHud(props: PropsMagiasHud) {
                         })}
                       </span>
                     )}
-                    <button type="button" disabled={!conjuravel(magiaComCusto!)} className="hx-btn-conjurar"
-                      style={{ flex: 1, padding: "12px 0", fontFamily: "var(--hx-display)", fontSize: 14, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".3em" }}
+                    <button type="button" disabled={!conjuravel(magiaComCusto!)} className="botao botao--solid" style={{ flex: 1, minWidth: 0 }}
                       onClick={() => { props.onConjurar(magiaAberta.slug, opcao ? opcao.mana : undefined, nomesEscolhidos.length ? opcoesEscolhidas : undefined); setAberta(null); }}>
                       {["conjurar", ...nomesEscolhidos, ...(opcao ? [`${opcao.mana} mana`] : [])].join(" · ")}
                     </button>

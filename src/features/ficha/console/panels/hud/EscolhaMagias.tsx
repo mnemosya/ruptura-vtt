@@ -62,7 +62,7 @@ export function VazioPendente({ escolhas, vertente, onEscolher }: { escolhas: Es
     <span className="mp-vagas">{es.flatMap((e) => Array.from({ length: e.total }, (_, i) => <Vaga key={e.chave + i} v={vertente} cheia={i < e.slugs.length} />))}</span>
     <h3 className="hx-vazio-titulo">{n} {plural(n)} para aprender</h3>
     <p className="hx-vazio-descricao"><span style={{ color: v.c }}>{v.nome}</span> · {tetoDe(es)}</p>
-    <button type="button" className="mp-pri" onClick={() => onEscolher(es[0].chave)}>Escolher magias</button>
+    <button type="button" className="botao botao--solid mp-pri" onClick={() => onEscolher(es[0].chave)}>Escolher magias</button>
   </div>;
 }
 
@@ -77,7 +77,7 @@ export function FaixaMagias({ escolhas, conhecidas, onEscolher }: EscolhasHud & 
       <span className="hx-display mp-num">{total}</span>
       <span className="mp-txt"><strong className="hx-display">{plural(total)} para aprender</strong>
         {uma ? <small className="hx-mono">{uma.v.nome} · {tetoDe(uma.es)}</small> : <small className="hx-mono mp-rank-sub">{rotuloRanking(rk)}<Conhecidas ids={conhecidas} /></small>}</span>
-      <button type="button" className="mp-pri mp-pri--p" onClick={() => onEscolher((uma?.es ?? rk)[0].chave)}>Escolher</button>
+      <button type="button" className="botao botao--solid botao--m" onClick={() => onEscolher((uma?.es ?? rk)[0].chave)}>Escolher</button>
     </div></div>;
   }
   return <div className="hx-ch mp-faixa mp-faixa--varias" style={cor(CIANO)}><div className="hx-ch mp-faixa-in mp-faixa-col">
@@ -110,7 +110,7 @@ export function BandejaMagias({ escolha: e, conhecidas, magias, proxima, onDesfa
       {e.tipo === "ranking" && <Conhecidas ids={conhecidas} nomes />}
     </div>
     {n >= e.total && (proxima
-      ? <button type="button" className="mp-pri mp-pri--p mp-fim" onClick={() => onProxima(proxima.chave)}>Próxima escolha</button>
-      : <button type="button" className="mp-pri mp-pri--p mp-fim" onClick={onFechar}>Ver grimório</button>)}
+      ? <button type="button" className="botao botao--m mp-fim" onClick={() => onProxima(proxima.chave)}>Próxima escolha</button>
+      : <button type="button" className="botao botao--m mp-fim" onClick={onFechar}>Ver grimório</button>)}
   </div>;
 }

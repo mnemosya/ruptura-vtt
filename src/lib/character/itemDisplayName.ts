@@ -30,3 +30,9 @@ export function itemDisplayName(instance: Pick<InventoryItemInstance, "itemSlug"
   // Mesmo modelo com outro tipo entre parênteses: "AS-762 Redshift (Rifle de assalto)".
   return nome === antigo?.toLocaleLowerCase("pt-BR") || (nome === semTipo(model.nome) && (/\)\s*$/.test(model.nome) || !/\)\s*$/.test(instance.itemNome))) ? model.nome : instance.itemNome;
 }
+
+/** Armas de nome próprio do Arsenal 1.5, que não têm código de família. */
+const NOME_PROPRIO = "Víbora|Espectro|Frenesi|Brasa|Voragem|Fulminante|Vigília|Sombra|Ruína";
+const COM_ARMA_BASE = new RegExp(`(^|\\s)([A-Z]{2}-\\d+ [^()]*?|${NOME_PROPRIO})\\s*\\([^()]+\\)\\s*$`);
+/** Arma de família ou de nome próprio na tela, sem a arma base: "FL-5 Guillotine (Lâmina Pesada)" → "FL-5 Guillotine". O ícone continua usando o nome inteiro. */
+export const semArmaBase = (nome: string): string => nome.replace(COM_ARMA_BASE, "$1$2");

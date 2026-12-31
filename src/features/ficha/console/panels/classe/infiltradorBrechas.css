@@ -27,12 +27,6 @@
 .in-marcador[aria-pressed=true] small{color:var(--ca-claro)}
 .in-escolha{min-height:48px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
 .in-escolha>span{margin-right:8px;font:700 10px/1 var(--ar-mono);letter-spacing:.14em;color:var(--ca-claro)}
-.in-uso{min-height:42px;padding:0 14px;border:1px solid var(--ca-borda);background:transparent;font:700 10.5px/1 var(--ar-mono) !important;letter-spacing:.12em;color:#eef4f7 !important;transition:background .14s,border-color .14s}
-.in-uso:not(:disabled):hover{border-color:var(--ca-borda);background:color-mix(in srgb,var(--ca-halo) 45%,transparent)}
-.in-uso:disabled{opacity:.45}
-.in-link{min-height:40px;padding:0 4px;border:0;background:transparent;font:600 11px/1 var(--ar-oxa) !important;letter-spacing:.12em;color:var(--ca-claro) !important}
-.in-link[data-tom=neutro]{min-height:42px;color:#8fa6b4 !important}
-.in-link:not(:disabled):hover{color:#fff !important}
 
 /* Receber Brecha: Procurar Brecha e os gatilhos do livro. */
 .in-receber{display:flex;flex-direction:column;align-items:center;gap:16px}
@@ -82,11 +76,6 @@
 .in-pergunta>span:last-child{font-size:14.5px;line-height:1.4;color:#eef4f7}
 
 /* Rodapé: Perder à esquerda, Brechas da cena no centro, Habilidades à direita. */
-.in-raiz .ar-rodape button{min-height:44px;display:flex;align-items:center}
-.in-raiz .ar-rodape button:first-child,.in-raiz .ar-rodape button:last-child{flex:1 1 0}
-.in-raiz .ar-rodape button:nth-child(2){gap:10px;padding:0 4px}
-.in-raiz .ar-rodape button:last-child{justify-content:flex-end}
-.in-raiz .ar-rodape button:disabled{opacity:1;color:#4f6676}
 .in-contador{min-width:22px;height:22px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:0 6px;background:var(--ca-fundo);border:1px solid var(--ca-borda);font:700 11px/1 var(--ar-mono);color:var(--ca-claro)}
 
 @container rc-eq (max-width:640px){

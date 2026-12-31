@@ -112,7 +112,7 @@ export function TrilhoJogadores(p: PropsTrilhoJogadores) {
           um controle que nunca faz nada. */}
       {p.separados > 0 && (
         <button
-          type="button" className="rv-btn" data-tipo="reagrupar"
+          type="button" className="botao botao--tonal botao--p" data-tipo="reagrupar"
           data-testid="cenas-reagrupar"
           disabled={p.reagrupando}
           aria-busy={p.reagrupando || undefined}
@@ -155,8 +155,8 @@ function EscolherCena(p: NonNullable<PropsTrilhoJogadores["escolhaDeCena"]>) {
         </select>
       </label>
       <div>
-        <button type="button" className="rv-btn rv-btn--ghost" onClick={p.onCancelar}>Cancelar</button>
-        <button type="submit" className="rv-btn rv-btn--pri">Mover</button>
+        <button type="button" className="botao botao--neutro botao--ghost botao--p" onClick={p.onCancelar}>Cancelar</button>
+        <button type="submit" className="botao botao--laranja botao--tonal botao--p">Mover</button>
       </div>
     </form>
   );

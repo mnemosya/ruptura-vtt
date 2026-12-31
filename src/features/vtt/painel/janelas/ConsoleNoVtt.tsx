@@ -283,9 +283,12 @@ export function ConsoleNoVtt({
   // significado de "fechar" é redefinido.
   const ficha = pronto ? (
     <ConsoleCloseProvider onClose={onFechar} onAbrirEmAba={abrirEmAba} ancorado pedidoAbertura={pedidoDaFicha} destinoDock={destinoDock} aoSubstituirCarregamento={comCasca ? tirarCasca : undefined} atalhoInicial={abertura.podeEditar ? escolhida?.atalho : null}>
+      {/* A janela sai por portal; o que fica aqui é só a margem da página
+          `/ficha`, que somava 112px à altura da mesa e a fazia rolar. */}
       <div
         data-testid="painel-console"
         data-character-id={characterId}
+        style={{ height: 0, overflow: "hidden" }}
       >
         <CharacterSheetClient
           key={characterId}

@@ -278,13 +278,6 @@
 .ih-passo button { width: 32px; height: 100%; color: var(--ih-cy) !important; }
 .ih-passo button:disabled { color: color-mix(in srgb, var(--ih-dim) 30%, transparent) !important; }
 .ih-passo span { width: 32px; text-align: center; font-family: var(--ih-display); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ih-usar {
-  flex: 1; height: 40px; background: var(--k) !important; color: var(--ih-fundo) !important;
-  font-family: var(--ih-display) !important; font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: .2em;
-  transition: filter .15s;
-}
-.ih-usar:hover:not(:disabled) { filter: brightness(1.1); }
-.ih-usar:disabled { background: color-mix(in srgb, var(--ih-cy) 10%, transparent) !important; color: color-mix(in srgb, var(--ih-dim) 60%, transparent) !important; }
 .ih-quad {
   position: relative; display: grid !important; place-items: center; width: 40px; height: 40px; overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--ih-cy) 30%, transparent) !important; transition: all .15s;
@@ -296,8 +289,6 @@
 .ih-descartar svg { position: relative; }
 .ih-descartar-confirmacao { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; padding: 8px; border: 1px solid color-mix(in srgb, var(--ih-perigo) 30%, transparent); background: color-mix(in srgb, var(--ih-perigo) 7%, transparent); }
 .ih-descartar-confirmacao > span { flex: 1; color: var(--ih-perigo); }
-.ih-descartar-confirmacao button { padding: 6px 8px; font-size: 12px; }
-.ih-descartar-confirmacao .ih-descartar-confirmar { color: var(--ih-perigo); }
 
 .ih-rodape { flex: none; margin-top: 14px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--ih-cy) 10%, transparent); }
 
@@ -305,31 +296,13 @@
   .ih-boot, .ih-lin { animation: none; }
 }
 
-/* botão Mercado — âmbar, ao lado da busca */
-.ih-mercado {
-  display: flex !important; align-items: center; gap: 10px; height: 38px; padding: 0 14px !important;
-  border: 1px solid color-mix(in srgb, var(--ih-amb) 40%, transparent) !important; color: var(--ih-amb) !important; transition: all .15s;
-}
-.ih-mercado:hover { border-color: var(--ih-amb) !important; background: var(--ih-amb) !important; color: var(--ih-fundo) !important; }
-.ih-mercado-rot { font-family: var(--ih-display); font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .2em; }
-.ih-mercado-tecla { font-family: var(--ih-mono); font-size: 10px; opacity: .6; }
+/* Da altura da busca, ao lado. */
+.ih-ferramentas > .botao.botao.botao { height: 38px; }
 
 /* ── Rodapé do modal de item: quantidade · ação principal · ⋯ ─────── */
 .ih-modal-acoes { position: relative; display: flex; align-items: center; gap: 8px; }
-.ih-modal-acoes-qtd { display: flex; align-items: center; }
-.ih-modal-acoes-qtd > button { width: 26px; height: 28px; padding: 0; border: 1px solid #17394a; background: transparent; color: #9fb2c8; cursor: pointer; font: 700 14px var(--font-mono), monospace; transition: color .18s, border-color .18s, background .18s; }
-.ih-modal-acoes-qtd > button:hover:not(:disabled) { color: #00d4ff; border-color: #00d4ff; background: rgba(0, 212, 255, .08); }
-.ih-modal-acoes-qtd > button:disabled { color: #2a3b58; border-color: #16303f; cursor: not-allowed; }
-.ih-modal-acoes-qtd small { margin-left: 8px; font: 500 10px var(--font-mono), monospace; letter-spacing: 1.4px; text-transform: uppercase; color: #4f6285; }
-.ih-modal-acoes-valor { box-sizing: border-box; min-width: 40px; height: 28px; padding: 0 6px; display: grid; place-items: center; border: 0; border-top: 1px solid #17394a; border-bottom: 1px solid #17394a; background: transparent; color: #e6f6ff; cursor: text; font: 700 14px var(--font-mono), monospace; }
-button.ih-modal-acoes-valor:hover { background: rgba(0, 212, 255, .06); }
-.ih-modal-acoes-valor[data-invalido="true"] { border-color: #ff5f74; }
-.ih-modal-acoes-input { box-sizing: border-box; width: 40px; padding: 0; border: 0; outline: none; background: transparent; text-align: center; color: #00d4ff; font: 700 14px var(--font-mono), monospace; }
-.ih-modal-acoes-usar { height: 34px; padding: 0 18px; border: 0; background: #00d4ff; color: #06121c; cursor: pointer; font: 700 11px var(--font-mono), monospace; letter-spacing: 2px; text-transform: uppercase; transition: background .2s; }
-.ih-modal-acoes-usar:hover { background: #45e0ff; }
 .ih-modal-acoes-passivo { font: 600 11px var(--font-mono), monospace; letter-spacing: 1.6px; text-transform: uppercase; color: #3a5068; }
-.ih-modal-acoes-mais { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid #17394a; background: transparent; color: #9fb2c8; cursor: pointer; transition: color .2s, border-color .2s; }
-.ih-modal-acoes-mais:hover, .ih-modal-acoes-mais[data-on] { color: #00d4ff; border-color: #00d4ff; }
+/* Menu aberto: o mesmo visual do mouse em cima. */
 .ih-modal-acoes-menu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 5; width: max-content; min-width: 284px; max-width: 340px; }
 
 /* Editar preço, dentro do menu do item (botão direito e "⋯"). O menu vive
@@ -346,12 +319,6 @@ button.ih-modal-acoes-valor:hover { background: rgba(0, 212, 255, .06); }
 .ih-preco-btn[data-principal] { background: #00d4ff; border-color: #00d4ff; color: #06121c; }
 .ih-preco-btn[data-principal]:hover, .ih-preco-btn[data-principal]:focus-visible { background: #45e0ff; color: #06121c; }
 .ih-preco-btn:disabled { opacity: .4; cursor: default; }
-/* Retos como o "Usar": a regra global do chassi dá raio/chanfro a botões de
-   ícone — aqui não. E o valor só tem fio em cima e embaixo; os lados são
-   os fios do − e do +, senão a borda dobrava. */
-.ih-modal-acoes-mais.ih-modal-acoes-mais, .ih-modal-acoes-qtd > button.ih-modal-acoes-qtd-b { border-radius: 0 !important; corner-shape: round !important; clip-path: none !important; }
-.ih-modal-acoes-qtd .ih-modal-acoes-valor.ih-modal-acoes-valor { border-left: 0 !important; border-right: 0 !important; border-radius: 0 !important; corner-shape: round !important; clip-path: none !important; box-shadow: none !important; }
-.ih-modal-acoes-qtd > button { border-radius: 0 !important; corner-shape: round !important; clip-path: none !important; }
 
 /* Seleção múltipla: barra local flutuante, com os tokens do console. */
 .ih-lista-area { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 22px; }
@@ -379,12 +346,8 @@ button.ih-modal-acoes-valor:hover { background: rgba(0, 212, 255, .06); }
 .ih-lote-separador { width: 1px; height: 22px; background: color-mix(in srgb, var(--ih-cy) 18%, transparent); }
 .ih-lote button { display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer; }
 .ih-lote button:disabled { opacity: .35; cursor: default; }
-.ih-lote .ih-lote-mover { padding: 9px 12px; background: var(--ih-cy); color: var(--ih-fundo); font: 700 12px var(--ih-display); text-transform: uppercase; letter-spacing: .7px; }
-.ih-lote-mover:hover:not(:disabled) { background: color-mix(in srgb, var(--ih-cy) 80%, var(--ih-ice)); }
 .ih-lote-mover > svg:last-child { transition: rotate .16s; }
 .ih-lote-mover > svg:last-child[data-aberto] { rotate: 180deg; }
-.ih-lote .ih-lote-fechar { justify-content: center; width: 30px; height: 32px; padding: 0; color: var(--ih-dim); background: transparent; }
-.ih-lote-fechar:hover { color: var(--ih-ice); background: color-mix(in srgb, var(--ih-cy) 8%, transparent); }
 .ih-lote-destinos { position: relative; }
 .ih-lote-menu { position: absolute; bottom: calc(100% + 14px); right: 0; width: 220px; }
 .ih-lin-icone[data-selecao] { border-color: transparent; color: var(--ih-cy); }
@@ -394,16 +357,13 @@ button.ih-modal-acoes-valor:hover { background: rgba(0, 212, 255, .06); }
 .ih[data-selecao] .ih-lin[data-sel]::before { background: var(--ih-cy); height: 100%; top: 0; }
 .ih-selecao-botao:focus-visible, .ih-lote button:focus-visible { outline: 2px solid var(--ih-cy); outline-offset: 2px; }
 @keyframes ih-lote-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
-@media (max-width: 480px) { .ih-lote { gap: 8px; padding: 8px; } .ih-lote-contagem { font-size: 9px; letter-spacing: 0; gap: 5px; } .ih-lote .ih-lote-mover { padding: 9px 8px; gap: 5px; font-size: 11px; } .ih-lote-separador { display: none; } .ih-selecao-botao { padding: 0; } }
+@media (max-width: 480px) { .ih-lote { gap: 8px; padding: 8px; } .ih-lote-contagem { font-size: 9px; letter-spacing: 0; gap: 5px; } .ih-lote-separador { display: none; } .ih-selecao-botao { padding: 0; } }
 @media (prefers-reduced-motion: reduce) { .ih-lote { animation: none; } .ih-lote-mover > svg:last-child { transition: none; } }
-
-.ih-lote .ih-lote-todos { padding: 0 10px; background: transparent; color: var(--ih-dim); font: 700 12px var(--ih-display); text-transform: uppercase; letter-spacing: .7px; }
-.ih-lote-todos:hover:not(:disabled), .ih-lote-todos[aria-pressed="true"] { color: var(--ih-cy); background: color-mix(in srgb, var(--ih-cy) 6%, transparent); }
-@media (max-width: 480px) { .ih-lote { flex-wrap: wrap; justify-content: center; } .ih-lote .ih-lote-todos { padding: 9px 6px; } }
+@media (max-width: 480px) { .ih-lote { flex-wrap: wrap; justify-content: center; } }
 
 /* O chassi global não deve dar geometria diferente às ações da barra. */
 .ih .ih-lote { gap: 10px; padding: 8px 10px 8px 14px; }
-.ih .ih-lote > button,
+.ih .ih-lote > button:not(.botao),
 .ih .ih-lote .ih-lote-mover {
   height: 36px; min-height: 36px; box-sizing: border-box;
   display: inline-flex; align-items: center; justify-content: center;
@@ -411,15 +371,7 @@ button.ih-modal-acoes-valor:hover { background: rgba(0, 212, 255, .06); }
   clip-path: none !important; box-shadow: none !important;
   line-height: 1; gap: 8px; flex-shrink: 0;
 }
-.ih .ih-lote > .ih-lote-todos { border: 1px solid color-mix(in srgb, var(--ih-cy) 22%, transparent); padding: 0 10px; }
-.ih .ih-lote > .ih-lote-todos:hover:not(:disabled),
-.ih .ih-lote > .ih-lote-todos[aria-pressed="true"] { border-color: color-mix(in srgb, var(--ih-cy) 65%, transparent); color: var(--ih-cy); }
-.ih .ih-lote .ih-lote-mover { padding: 0 12px; }
-.ih .ih-lote > .ih-lote-fechar { width: 36px; padding: 0; }
-.ih .ih-lote .ih-lote-descartar { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--ih-perigo) 40%, transparent); color: var(--ih-perigo); background: transparent; font: 700 12px var(--ih-display); text-transform: uppercase; }
-.ih .ih-lote .ih-lote-descartar:hover:not(:disabled) { background: color-mix(in srgb, var(--ih-perigo) 10%, transparent); }
-.ih-lote-confirmacao { display: flex; align-items: center; gap: 8px; color: var(--ih-perigo); font: 12px var(--ih-mono); }
-.ih-lote-confirmacao > button { min-height: 36px; padding: 0 8px; }
+.ih-lote-confirmacao { display: flex; align-items: center; gap: 8px; color: var(--ih-ice); font-size: 14px; }
 .ih:has(.ih-lote-confirmacao) .ih-lote { flex-wrap: wrap; justify-content: center; }
 .ih .ih-lote button > svg { display: block; flex-shrink: 0; margin: 0; translate: none; }
 .ih .ih-lote-contagem { min-height: 36px; }

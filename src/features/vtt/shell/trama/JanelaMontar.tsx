@@ -384,7 +384,7 @@ export function JanelaMontar(p: PropsJanelaMontar) {
   // ── rodapé ────────────────────────────────────────────────────────
   const mudaEl = (fn: (e: ElementoTrama) => void) => { const id = sel; if (id) editarMalha((m) => { if (!m.els[id]) return false; fn(m.els[id]); }); };
   const botao = (Icone: LucideIcon, rotulo: string, onClick: (e: React.MouseEvent<HTMLButtonElement>) => void, o: { n?: number; ligado?: boolean; soIcone?: boolean } = {}) => (
-    <Botao key={rotulo} className="bt" aria-pressed={o.ligado === undefined ? undefined : o.ligado} aria-label={rotulo} title={o.soIcone ? rotulo : undefined} onClick={onClick}>
+    <Botao key={rotulo} className="botao botao--neutro botao--m" aria-pressed={o.ligado === undefined ? undefined : o.ligado} aria-label={rotulo} title={o.soIcone ? rotulo : undefined} onClick={onClick}>
       <Icone size={15} strokeWidth={1.9} aria-hidden />{!o.soIcone && rotulo}{!!o.n && <b>{o.n}</b>}
     </Botao>
   );
@@ -429,7 +429,7 @@ export function JanelaMontar(p: PropsJanelaMontar) {
     if (tela.fio || tela.corte) return (
       <div className="fxa">
         <small style={{ margin: 0, lineHeight: 1.7, whiteSpace: "normal" }}>{tela.corte ? "Clique na trilha onde o próximo nível começa." : tela.fio?.novo ? "Desenhe o caminho e clique onde a trilha se liga." : "Desenhe o caminho e clique onde a trilha termina."}</small>
-        <span className="vao" /><Botao className="bt" onClick={largar}>{tela.fio?.novo ? "Deixar solta" : "Cancelar"}</Botao>
+        <span className="vao" /><Botao className="botao botao--neutro botao--outline botao--m" onClick={largar}>{tela.fio?.novo ? "Deixar solta" : "Cancelar"}</Botao>
       </div>
     );
     if (el) return rodapeDaPeca();
@@ -443,7 +443,7 @@ export function JanelaMontar(p: PropsJanelaMontar) {
         <span className="val" style={{ marginLeft: 6 }}><b>{s.rastro}</b><span>Rastro</span></span>
         {c > 0 && <span className="val" style={{ marginLeft: 6 }}><Segmentos className="ci p" total={RODADAS_DE_UM_MINUTO} cheios={c} /><span>Controle</span></span>}
         <span className="vao" />{automatico}
-        <Botao className="bt pg" aria-label="Encerrar Sessão" onClick={() => mudarEstado((e) => { if (e.sessoes[token]) desconectar(e.sessoes[token]); })}><Unplug size={15} strokeWidth={1.9} aria-hidden />Encerrar</Botao>
+        <Botao className="botao botao--vermelho botao--outline botao--m" aria-label="Encerrar Sessão" onClick={() => mudarEstado((e) => { if (e.sessoes[token]) desconectar(e.sessoes[token]); })}><Unplug size={15} strokeWidth={1.9} aria-hidden />Encerrar</Botao>
       </div>
     );
   };
@@ -455,9 +455,9 @@ export function JanelaMontar(p: PropsJanelaMontar) {
         <div {...cab} style={{ height: 58, padding: "0 14px 0 12px", gap: 6 }}>
           {!recolhida && <Mini rotulo="Todas as Tramas" icone={ChevronLeft} tamanho={17} onClick={p.onVoltar} />}
           <CampoNome key={trama.id} valor={trama.nome} rotulo="Nome da Trama" style={{ flex: 1 }} onGravar={(v) => onMudar(() => ({ nome: v }))} />
-          {!recolhida && <Botao className="bt" aria-pressed={!!tela.corte} onClick={() => { onSelecionar(null); por({ ...PARADA, corte: tela.corte ? null : { c: null } }); }}><Plus size={13} strokeWidth={2.8} aria-hidden />Nível</Botao>}
+          {!recolhida && <Botao className="botao botao--neutro botao--m" aria-pressed={!!tela.corte} onClick={() => { onSelecionar(null); por({ ...PARADA, corte: tela.corte ? null : { c: null } }); }}><Plus size={13} strokeWidth={2.8} aria-hidden />Nível</Botao>}
           {!recolhida && !comDeteccao && (
-            <Botao className="bt" aria-haspopup="menu" aria-expanded={!!tela.classe} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); por({ classe: tela.classe ? null : { x: Math.min(r.left, window.innerWidth - 312), y: r.bottom + 8 } }); }}>
+            <Botao className="botao botao--neutro botao--m" aria-haspopup="menu" aria-expanded={!!tela.classe} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); por({ classe: tela.classe ? null : { x: Math.min(r.left, window.innerWidth - 312), y: r.bottom + 8 } }); }}>
               {classe.nome}<b>CD {classe.cd}</b><ChevronDown size={12} strokeWidth={2.6} aria-hidden />
             </Botao>
           )}
@@ -504,7 +504,7 @@ export function JanelaMontar(p: PropsJanelaMontar) {
               {PECAS.map(([t, n]) => { const Icone = ICONE_DO_TIPO[t]; return <Botao key={t} className="tile" role="menuitem" data-tipo={t} onClick={() => criar(t)}><Icone size={21} strokeWidth={1.6} aria-hidden />{n}</Botao>; })}
               <Botao className="tile" role="menuitem" onClick={soTrilha}><Route size={21} strokeWidth={1.6} aria-hidden />{tela.menu.rota ? "Só a trilha" : "Trilha"}</Botao>
             </div>
-            {tela.menu.apaga && <div style={{ display: "flex", gap: 6, padding: "0 12px 12px" }}><Botao className="bt pg" style={{ flex: 1, justifyContent: "center" }} role="menuitem" onClick={() => apagarTrilha(tela.menu!.c)}><Trash2 size={15} strokeWidth={1.9} aria-hidden />Apagar trilha</Botao></div>}
+            {tela.menu.apaga && <div style={{ display: "flex", gap: 6, padding: "0 12px 12px" }}><Botao className="botao botao--vermelho botao--outline botao--m botao--largo" role="menuitem" onClick={() => apagarTrilha(tela.menu!.c)}><Trash2 size={15} strokeWidth={1.9} aria-hidden />Apagar trilha</Botao></div>}
           </div></div>
         </div>
       )}

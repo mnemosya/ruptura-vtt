@@ -818,6 +818,7 @@ function CreateCampaignModal({
         </div>
         {envioCapa && (
           <EnvioImagem
+            semPack
             titulo="CAPA DA CAMPANHA"
             contexto={nome.trim() ? `CAMPANHA · ${nome.trim().toUpperCase()}` : "NOVA CAMPANHA"}
             canal="UPLOAD://CAPA"

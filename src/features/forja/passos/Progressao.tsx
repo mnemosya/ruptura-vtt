@@ -14,7 +14,7 @@ import {
   type RankingV12,
 } from "@/lib/rulesetV12";
 import { VERTENTES_ACERVO } from "../acervo/vertentes";
-import { Mono, Panel } from "../ui";
+import { Feito, Mono, Panel } from "../ui";
 import { Cabecalho } from "./Trajetoria";
 import { SemClasse } from "./Pericias";
 
@@ -214,7 +214,7 @@ export function ProgressaoLateral({ etapas, nota = "Ao selar, o personagem nasce
         {etapas.map((e) => (
           <li key={e.para} className="fj-prog-lado__linha">
             <span className="fj-prog-lado__rank">{e.para}</span>
-            <span className={e.faltas.length ? "fj-prog-lado__falta" : "fj-prog-lado__ok"}>{e.faltas.length ? e.faltas.join(" · ") : "✓ Pronto"}</span>
+            <span className={e.faltas.length ? "fj-prog-lado__falta" : "fj-prog-lado__ok"}>{e.faltas.length ? e.faltas.join(" · ") : <><Feito />Pronto</>}</span>
           </li>
         ))}
       </ul>

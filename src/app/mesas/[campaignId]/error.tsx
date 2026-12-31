@@ -55,11 +55,11 @@ export default function VttError({ error, reset }: { error: Error & { digest?: s
               : "Mapa, cenas e tokens continuam salvos."}
           </p>
           <div className="rv-erro-mesa__acoes">
-            <Link href="/mesas" className="rv-erro-mesa__sec">
+            <Link href="/mesas" className="botao botao--neutro botao--ghost">
               <ArrowLeft size={14} strokeWidth={2} aria-hidden />
               Minhas campanhas
             </Link>
-            <button type="button" className="rv-erro-mesa__prim" onClick={tentar}>
+            <button type="button" className="botao botao--solid" onClick={tentar}>
               <RotateCw size={14} strokeWidth={2.2} aria-hidden />
               {deChunk ? "Recarregar" : "Tentar de novo"}
             </button>

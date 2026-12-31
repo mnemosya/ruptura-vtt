@@ -333,14 +333,14 @@ export function CartaoCena(p: PropsCartaoCena) {
         {modo === "duplicando" && (
           <span className="rv-cena-linha-acao" data-testid="cena-duplicar-opcoes">
             <button
-              type="button" className="rv-btn rv-btn--pri" data-testid="cena-duplicar-completa"
+              type="button" className="botao botao--laranja botao--tonal botao--p" data-testid="cena-duplicar-completa"
               onClick={() => { setModo("normal"); p.onDuplicar("completa"); }}
             >Tudo reusável</button>
             <button
-              type="button" className="rv-btn" data-testid="cena-duplicar-mapa"
+              type="button" className="botao botao--neutro botao--p" data-testid="cena-duplicar-mapa"
               onClick={() => { setModo("normal"); p.onDuplicar("mapa"); }}
             >Só mapa</button>
-            <button type="button" className="rv-btn rv-btn--ghost" onClick={() => setModo("normal")}>Cancelar</button>
+            <button type="button" className="botao botao--neutro botao--ghost botao--p" onClick={() => setModo("normal")}>Cancelar</button>
           </span>
         )}
 
@@ -359,13 +359,13 @@ export function CartaoCena(p: PropsCartaoCena) {
           <span className="rv-cena-linha-acao" data-testid="cena-excluir-confirma">
             <span className="rv-pasta-aviso">Excluir “{p.cena.nome}” e todo o conteúdo dela?</span>
             <button
-              type="button" className="rv-btn rv-btn--perigo"
+              type="button" className="botao botao--vermelho botao--outline botao--p"
               data-testid="cena-excluir-confirmar"
               onClick={() => { setModo("normal"); p.onExcluir(); }}
             >Excluir</button>
             <button
               ref={cancelarRef}
-              type="button" className="rv-btn rv-btn--ghost"
+              type="button" className="botao botao--neutro botao--ghost botao--p"
               onClick={() => setModo("normal")}
             >Cancelar</button>
           </span>
@@ -393,12 +393,12 @@ export function CartaoCena(p: PropsCartaoCena) {
                   </label>
                 ))}
                 <button
-                  type="button" className="rv-btn rv-btn--pri" data-testid="cena-jogadores-confirmar"
+                  type="button" className="botao botao--laranja botao--tonal botao--p" data-testid="cena-jogadores-confirmar"
                   onClick={() => { setModo("normal"); p.onMoverJogadores([...selecionados]); }}
                 >Mandar para cá</button>
               </>
             )}
-            <button type="button" className="rv-btn rv-btn--ghost" onClick={() => setModo("normal")}>Cancelar</button>
+            <button type="button" className="botao botao--neutro botao--ghost botao--p" onClick={() => setModo("normal")}>Cancelar</button>
           </span>
         )}
 

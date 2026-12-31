@@ -380,8 +380,8 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
               </div>
             )}
             <div className="rp-acoes">
-              <button type="button" className="rp-btn-sec" onClick={() => setPasso("visao")}>Voltar</button>
-              <button type="button" className="rp-btn" disabled={marcaIndisponivel || (marca.pedeMagia && (!marcaMagia || historico.some((entrada) => entrada.marcaId === "manejo_intuitivo" && entrada.marcaMagia === marcaMagia)))} onClick={() => setPasso("traco")} data-testid="ruptura-escolher-marca">Escolher</button>
+              <button type="button" className="botao botao--outline botao--neutro" onClick={() => setPasso("visao")}>Voltar</button>
+              <button type="button" className="botao botao--solid botao--laranja rp-principal" disabled={marcaIndisponivel || (marca.pedeMagia && (!marcaMagia || historico.some((entrada) => entrada.marcaId === "manejo_intuitivo" && entrada.marcaMagia === marcaMagia)))} onClick={() => setPasso("traco")} data-testid="ruptura-escolher-marca">Escolher</button>
             </div>
           </div>
         </section>
@@ -439,8 +439,8 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
         </div>
         {erro && <p className="rp-erro" role="alert">{erro}</p>}
         <div className="rp-acoes rp-acoes-rodape">
-          <button type="button" className="rp-btn-sec" onClick={() => setPasso("marca")}>Voltar</button>
-          <button type="button" className="rp-btn" data-rola="" disabled={!traco || leitura} onClick={concluir} data-testid="ruptura-concluir">Concluir Ruptura {romano(previa.numero)}</button>
+          <button type="button" className="botao botao--outline botao--neutro" onClick={() => setPasso("marca")}>Voltar</button>
+          <button type="button" className="botao botao--solid botao--laranja rp-principal" data-rola="" disabled={!traco || leitura} onClick={concluir} data-testid="ruptura-concluir">Concluir Ruptura {romano(previa.numero)}</button>
         </div>
       </div></Moldura>
     );
@@ -490,7 +490,7 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
               {previa.cobrada && previa.ultimaVontade ? (
                 <p className="rp-nota" data-alerta>Integridade 0: Última Vontade.</p>
               ) : <>
-                <button type="button" className="rp-btn rp-btn-grande" onClick={abrirResolucao} disabled={leitura} data-testid="ruptura-resolver">
+                <button type="button" className="botao botao--solid botao--laranja" onClick={abrirResolucao} disabled={leitura} data-testid="ruptura-resolver">
                   Resolver Ruptura {romano(previa.numero)}
                 </button>
                 <p className="rp-nota">Resolva esta Ruptura ao final da cena.</p>
@@ -602,8 +602,8 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
           </dl>
           {!leitura && (
             <div className="rp-acoes">
-              <button type="button" className="rp-btn-sec" onClick={() => { api.editarDistorcaoIdentidade(dist.i, ""); fechar(); }}>Remover</button>
-              <button type="button" className="rp-btn" onClick={() => setDist({ modo: "escolher", i: dist.i, sel: "" })}>Trocar</button>
+              <button type="button" className="botao botao--outline botao--neutro" onClick={() => { api.editarDistorcaoIdentidade(dist.i, ""); fechar(); }}>Remover</button>
+              <button type="button" className="botao botao--laranja rp-principal" onClick={() => setDist({ modo: "escolher", i: dist.i, sel: "" })}>Trocar</button>
             </div>
           )}
         </DetalheCard>
@@ -630,8 +630,8 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
           <p className="rp-ficha-texto">{prev ? prev.efeito : "Marque uma distorção para ler o que ela muda no jeito de interpretar."}</p>
         </div>
         <div className="rp-acoes">
-          <button type="button" className="rp-btn-sec" onClick={fechar}>Cancelar</button>
-          <button type="button" className="rp-btn" disabled={!prev || prev.id === atual?.id}
+          <button type="button" className="botao botao--outline botao--neutro" onClick={fechar}>Cancelar</button>
+          <button type="button" className="botao botao--laranja rp-principal" disabled={!prev || prev.id === atual?.id}
             onClick={() => { if (prev) api.editarDistorcaoIdentidade(dist.i, prev.id); fechar(); }}>{atual ? "Trocar" : "Escolher"}</button>
         </div>
       </DetalheCard>

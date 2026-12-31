@@ -294,7 +294,7 @@ export function ParametrosCena(p: PropsParametrosCena) {
                 e derivar o divisor exato. Não é atalho de digitação —
                 68,9655 é um número que ninguém tira de cabeça. */}
             <button
-              type="button" className="rv-btn rv-btn--ghost"
+              type="button" className="botao botao--neutro botao--ghost botao--p"
               data-testid="parametros-ajustar-celula"
               onClick={() => {
                 const exato = Math.round((ajuste.pedido / ajuste.celulas) * 10000) / 10000;
@@ -386,9 +386,9 @@ export function ParametrosCena(p: PropsParametrosCena) {
       </div>
 
       <footer className="rv-gav-folha-pe">
-        <button type="button" className="rv-btn rv-btn--ghost" onClick={p.onFechar}>Cancelar</button>
+        <button type="button" className="botao botao--neutro botao--ghost botao--m" onClick={p.onFechar}>Cancelar</button>
         <button
-          type="button" className="rv-btn rv-btn--pri"
+          type="button" className="botao botao--laranja botao--tonal botao--m"
           data-testid="parametros-salvar"
           disabled={!mudou || !nomeValido || p.ocupada}
           onClick={() => p.onSalvar({ ...v, nome: v.nome.trim() })}

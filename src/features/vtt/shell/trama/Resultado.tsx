@@ -72,9 +72,9 @@ export function Resultado({ espera: p, res, x, onCancelar, onDesfazer }: {
       </>}
       {p && !teste && <span className="nm"><Icone size={18} strokeWidth={1.8} aria-hidden />{p.titulo}</span>}
       {p && <span className="agu"><i />Aguardando o narrador</span>}
-      {p && !teste && <Botao className="bt" onClick={onCancelar} data-testid="trama-cancelar">Cancelar</Botao>}
+      {p && !teste && <Botao className="botao botao--neutro botao--outline botao--m" onClick={onCancelar} data-testid="trama-cancelar">Cancelar</Botao>}
       {efeitos.length > 0 && <span className={`ef${teste ? "" : " so"}`}><Efeitos lista={efeitos} /></span>}
-      {!p && onDesfazer && <Botao className="bt" style={{ marginLeft: 8 }} onClick={onDesfazer}><Undo2 size={15} strokeWidth={2} aria-hidden />Desfazer</Botao>}
+      {!p && onDesfazer && <Botao className="botao botao--neutro botao--m" style={{ marginLeft: 8 }} onClick={onDesfazer}><Undo2 size={15} strokeWidth={2} aria-hidden />Desfazer</Botao>}
     </div>
   );
 }

@@ -52,8 +52,8 @@ export function SessionControl() {
       <p className="rv-session-question">Encerrar a sessão?</p>
       <p className="rv-session-note">O histórico fica salvo. Você poderá iniciar uma nova sessão quando quiser.</p>
       <div className="rv-session-actions">
-        <button type="button" role="menuitem" className="rv-session-button" disabled={busy} onClick={() => setConfirmation(null)}>Voltar</button>
-        <button type="button" role="menuitem" className="rv-session-button rv-session-button--danger" disabled={busy} onClick={() => void change(false, confirmation)}>{busy ? "Encerrando…" : "Encerrar"}</button>
+        <button type="button" role="menuitem" className="botao botao--neutro botao--outline botao--m rv-session-button" disabled={busy} onClick={() => setConfirmation(null)}>Voltar</button>
+        <button type="button" role="menuitem" className="botao botao--vermelho botao--outline botao--m rv-session-button rv-session-button--danger" disabled={busy} onClick={() => void change(false, confirmation)}>{busy ? "Encerrando…" : "Encerrar"}</button>
       </div>
     </div> : <div className="rv-session-line">
       <div role="status">
@@ -65,7 +65,7 @@ export function SessionControl() {
           <time dateTime={session.started_at} title={dataHoraDaMesa(session.started_at)}>Desde {horaDaMesa(session.started_at, { hour: "2-digit", minute: "2-digit" })}</time>
         </div>}
       </div>
-      {isNarrator && !loading && !error && <button type="button" role="menuitem" className={`rv-session-toggle${online ? "" : " rv-session-toggle--start"}`} disabled={busy} onClick={() => online ? setConfirmation(session.id) : void change(true, null)}>
+      {isNarrator && !loading && !error && <button type="button" role="menuitem" className={`botao ${online ? "botao--neutro" : "botao--laranja botao--tonal"} botao--m rv-session-toggle`} disabled={busy} onClick={() => online ? setConfirmation(session.id) : void change(true, null)}>
         {online ? <Square size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
         {busy ? "Iniciando…" : online ? "Encerrar" : "Iniciar sessão"}
       </button>}
@@ -79,6 +79,6 @@ export function SessionControl() {
     </p>}
     {degraded && <p role="status" className="rv-session-note">Sincronização interrompida. Atualize o estado da sessão.</p>}
     {(error || actionError) && <p role="alert" className="rv-session-note">{actionError ?? error}</p>}
-    {(error || actionError || degraded) && <button type="button" role="menuitem" className="rv-session-button" disabled={busy} onClick={() => void reload()}>Atualizar sessão</button>}
+    {(error || actionError || degraded) && <button type="button" role="menuitem" className="botao botao--neutro botao--m rv-session-button" disabled={busy} onClick={() => void reload()}>Atualizar sessão</button>}
   </div>;
 }

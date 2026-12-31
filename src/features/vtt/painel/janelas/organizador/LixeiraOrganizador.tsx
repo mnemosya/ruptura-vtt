@@ -147,8 +147,8 @@ export function LixeiraOrganizador({
             <div className="og-lix-faixa">
               <Clock size={16} aria-hidden="true" />
               <span>Na lixeira · some de vez em {diasRestantes(atual.excluida_em)} dias</span>
-              <button type="button" className="og-btn-cy" onClick={() => void restaurar()} disabled={ocupado} data-testid="organizador-restaurar">Restaurar</button>
-              <button type="button" className="og-btn-perigo" onClick={() => setConfirma(true)} disabled={ocupado}>Excluir de vez</button>
+              <button type="button" className="botao botao--tonal botao--m" onClick={() => void restaurar()} disabled={ocupado} data-testid="organizador-restaurar">Restaurar</button>
+              <button type="button" className="botao botao--vermelho botao--outline botao--m" onClick={() => setConfirma(true)} disabled={ocupado}>Excluir de vez</button>
             </div>
             <div className="og-lix-doc og-rol">
               <div className="og-pg">
@@ -168,8 +168,8 @@ export function LixeiraOrganizador({
               <h4>{nomeDe(atual)}</h4>
               <p>{definitivo(atual)}</p>
               <div>
-                <button type="button" className="og-btn-neutro" onClick={() => setConfirma(false)} autoFocus>Cancelar</button>
-                <button type="button" className="og-btn-excluir" onClick={excluir} disabled={ocupado}>Excluir de vez</button>
+                <button type="button" className="botao botao--neutro botao--outline botao--m" onClick={() => setConfirma(false)} autoFocus>Cancelar</button>
+                <button type="button" className="botao botao--vermelho botao--outline botao--m" onClick={excluir} disabled={ocupado}>Excluir de vez</button>
               </div>
             </div>
           </div>

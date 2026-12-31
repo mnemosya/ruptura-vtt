@@ -374,7 +374,7 @@ export function PainelCamadas({
         <div className="jf-atalhos">
           <button
             type="button"
-            className="jf-quieto rv-camadas-restaurar"
+            className="botao botao--neutro botao--ghost botao--p rv-camadas-restaurar"
             onClick={() => { onRestaurarPadrao(); onReordenar?.(ORDEM_CENA_PADRAO); }}
           >
             <RotateCcw size={13} /> Restaurar padrão

@@ -161,7 +161,7 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
             <option key={t.id} value={t.id}>{t.label}</option>
           ))}
         </select>
-        <button onClick={() => setMostrarNovo((v) => !v)} className="rm-btn rm-btn-primary rv-focusable" aria-expanded={mostrarNovo} data-testid="biblioteca-toggle-novo">
+        <button onClick={() => setMostrarNovo((v) => !v)} className="botao botao--tonal botao--m" aria-expanded={mostrarNovo} data-testid="biblioteca-toggle-novo">
           + Novo conteúdo da campanha
         </button>
       </div>
@@ -182,7 +182,7 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
           <button
             disabled={carregando !== null || !novoNome.trim()}
             onClick={() => rodar("novo", () => criarRascunhoHomebrewNovo(campaignId, novoTipo, novoNome))}
-            className="rm-btn rm-btn-primary rv-focusable"
+            className="botao botao--tonal botao--m"
           >
             Criar rascunho
           </button>
@@ -198,7 +198,7 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
       {rascunhosErro && (
         <div className="rm-note rm-note--danger" role="alert" data-testid="biblioteca-erro-rascunhos" style={{ marginBottom: 16 }}>
           Não foi possível carregar os rascunhos abertos: {rascunhosErro}{" "}
-          <button type="button" onClick={() => void onRecarregar()} className="rm-btn rm-btn-ghost rm-btn-sm rv-focusable" style={{ marginLeft: 6 }}>
+          <button type="button" onClick={() => void onRecarregar()} className="botao botao--neutro botao--ghost botao--p" style={{ marginLeft: 6 }}>
             Tentar de novo
           </button>
         </div>
@@ -216,7 +216,7 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
                 <button
                   disabled={carregando !== null}
                   onClick={() => rodar(`excluir-${d.id}`, () => excluirRascunhoCampanha(d.id))}
-                  className="rm-btn rm-btn-ghost rm-btn-sm rv-focusable"
+                  className="botao botao--neutro botao--ghost botao--p"
                   style={{ marginLeft: 4 }}
                 >
                   excluir
@@ -255,7 +255,7 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
                   <td>
                     <div className="rm-table-acoes">
                       {acoesDaRegra(e, chave).length > 0 && (
-                        <button type="button" className="rm-btn rm-btn-ghost rm-btn-sm rv-focusable"
+                        <button type="button" className="botao botao--neutro botao--ghost botao--p"
                           aria-label={`Mais ações de ${e.nome ?? e.slug}`} aria-haspopup="menu"
                           aria-expanded={menu?.chave === chave} onClick={(event) => {
                             const gatilho = event.currentTarget;

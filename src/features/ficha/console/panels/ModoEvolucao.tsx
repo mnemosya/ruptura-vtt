@@ -410,7 +410,7 @@ export function DescansoChip({
           )}
           <button
             type="button"
-            className="rc-descanso__cta"
+            className="botao botao--neutro"
             onClick={() => { setAberto(false); onDescansar(tipo); }}
             data-testid="console-descanso-aplicar"
           >

@@ -94,8 +94,8 @@ export function JanelaRecarga({
         </div>
       </div>
       <div className="rc-aux-acoes rc-rec-acoes">
-        <button type="button" className="rc-banc-esvaziar" onClick={onFechar}>Cancelar</button>
-        <button type="button" className="rc-banc-guardar" disabled={!sel || carrega <= 0} onClick={() => sel && onRecarregar(sel)} data-testid="console-recarregar-confirmar">
+        <button type="button" className="botao botao--outline botao--neutro" onClick={onFechar}>Cancelar</button>
+        <button type="button" className="botao botao--neutro" disabled={!sel || carrega <= 0} onClick={() => sel && onRecarregar(sel)} data-testid="console-recarregar-confirmar">
           {sel ? `${troca ? "Trocar" : "Carregar"} ${carrega} · ${sel.custoPa} PA` : "Escolha a munição"}
         </button>
       </div>
@@ -114,7 +114,7 @@ export function AvisoRecarga({ aviso, onFechar }: { aviso: { ok: boolean; mensag
       {aviso.ok ? <Check size={15} strokeWidth={2.2} aria-hidden="true" /> : <X size={15} strokeWidth={2.2} aria-hidden="true" />}
       <span className="rc-rec-aviso-txt">{aviso.mensagem}</span>
       {aviso.desfazer && (
-        <button type="button" className="rc-rec-desfazer" onClick={() => { aviso.desfazer?.(); onFechar(); }}>Desfazer</button>
+        <button type="button" className="botao botao--outline botao--neutro botao--p" onClick={() => { aviso.desfazer?.(); onFechar(); }}>Desfazer</button>
       )}
     </div>
   );

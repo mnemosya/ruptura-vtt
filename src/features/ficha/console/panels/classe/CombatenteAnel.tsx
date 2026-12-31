@@ -291,13 +291,13 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
       <span className="ca-centro-numero" style={{ fontSize: 60 }}>{resultadoMod.valor}</span>
       <span style={{ fontSize: 12.5, lineHeight: 1.4, color: "#c3d6df" }}>{resultadoMod.texto}</span>
       <span style={{ display: "flex", gap: 14 }}>
-        {topoPilha === "Modulação de Combate" && <button type="button" className="ca-link" onClick={() => { desfazer(); setResultadoMod(null); }}>DESFAZER</button>}
-        <button type="button" className="ca-link" data-tom="neutro" onClick={() => setResultadoMod(null)}>OK</button>
+        {topoPilha === "Modulação de Combate" && <button type="button" className="botao botao--ghost botao--p" onClick={() => { desfazer(); setResultadoMod(null); }}>DESFAZER</button>}
+        <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setResultadoMod(null)}>OK</button>
       </span>
     </> : <>
       <span className="ca-centro-rotulo">ATÉ {maxMods} · MESMO DADO</span>
       <span style={{ maxWidth: 148, font: "600 15px/1.3 var(--ar-oxa)", color: mods.length ? "#eef4f7" : "#8fa6b4" }}>{mods.length ? MODULACOES.filter(x => mods.includes(x.id)).map(x => x.nome).join(" + ") : "Toque no anel"}</span>
-      <button type="button" className="ca-primario" style={{ width: 148, minHeight: 40, marginTop: 4 }} data-rola="" disabled={locked || !mods.length || !prontos} onClick={modular}>{!prontos ? "SEM DADOS" : mods.length ? `MODULAR · 1 DADO` : "ESCOLHA UMA"}</button>
+      <button type="button" className="botao botao--m" style={{ minWidth: 148, marginTop: 4 }} data-rola="" disabled={locked || !mods.length || !prontos} onClick={modular}>{!prontos ? "SEM DADOS" : mods.length ? `MODULAR · 1 DADO` : "ESCOLHA UMA"}</button>
     </>;
   } else if (modo === "dano") {
     centro = !dano.length ? <>
@@ -307,8 +307,8 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
         <span style={{ minWidth: 74, textAlign: "center", font: "800 26px/1 var(--ar-oxa)", color: "#eef4f7" }}>{arma.qtd}D{arma.faces}</span>
         <button type="button" className="ca-passo" style={{ width: 32, height: 32 }} aria-label="Mais um dado" disabled={locked} onClick={() => enviar({ type: "select", key: "armaDano", value: `${Math.min(4, arma.qtd + 1)}d${arma.faces}` })}>+</button>
       </span>
-      <button type="button" className="ca-link" data-tom="neutro" disabled={locked} onClick={() => { const fs = [4, 6, 8, 10, 12]; enviar({ type: "select", key: "armaDano", value: `${arma.qtd}d${fs[(fs.indexOf(arma.faces) + 1) % fs.length]}` }); }}>TROCAR DADO · D{arma.faces}</button>
-      <button type="button" className="ca-primario" style={{ width: 150, minHeight: 40 }} data-rola="" disabled={locked || rolando} onClick={async () => { const caiu = await rolarNaTela(arma.qtd, arma.faces); if (!caiu) return; guardarPasso("Rolagem"); setDano(caiu.map(v => ({ v }))); setExtras([]); }}>ROLAR</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => { const fs = [4, 6, 8, 10, 12]; enviar({ type: "select", key: "armaDano", value: `${arma.qtd}d${fs[(fs.indexOf(arma.faces) + 1) % fs.length]}` }); }}>TROCAR DADO · D{arma.faces}</button>
+      <button type="button" className="botao botao--m" style={{ minWidth: 150 }} data-rola="" disabled={locked || rolando} onClick={async () => { const caiu = await rolarNaTela(arma.qtd, arma.faces); if (!caiu) return; guardarPasso("Rolagem"); setDano(caiu.map(v => ({ v }))); setExtras([]); }}>ROLAR</button>
     </> : <div style={{ position: "relative", width: 240, height: 220, flex: "none" }}>
       <span style={{ position: "absolute", left: 0, right: 0, top: 4, display: "flex", justifyContent: "center", alignItems: "baseline", gap: 10 }}><span className="ca-centro-rotulo">{arma.qtd}D{arma.faces}</span><span style={{ font: "800 34px/1 var(--ar-oxa)", color: "var(--ca-claro)" }}>{totalDano}</span></span>
       <span style={{ position: "absolute", left: 0, right: 0, top: 40, display: "flex", justifyContent: "center", alignItems: "flex-start", gap: 8 }}>
@@ -324,8 +324,8 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
         {ferramenta === "mao" ? "TOQUE NO DADO PARA ROLAR DE NOVO" : ferramenta === "forcar" ? `TOQUE NO DADO QUE RECEBE O D${faces}` : ferramenta === "explodir" ? "TOQUE NO DADO NO MÁXIMO" : algumMax && !extras.length ? "DADO NO MÁXIMO · PODE EXPLODIR" : "PARA MELHORAR, TOQUE NUMA FERRAMENTA DO ANEL"}
       </span>
       <span style={{ position: "absolute", left: 0, right: 0, top: 164, display: "flex", justifyContent: "center", gap: 18 }}>
-        {historico.length > 0 && <button type="button" className="ca-link" disabled={rolando} onClick={desfazerDano}>DESFAZER</button>}
-        <button type="button" className="ca-link" data-tom="neutro" disabled={rolando} onClick={() => { guardarPasso("Nova rolagem"); setDano([]); setExtras([]); setFerramenta(null); }}>NOVA ROLAGEM</button>
+        {historico.length > 0 && <button type="button" className="botao botao--ghost botao--p" disabled={rolando} onClick={desfazerDano}>DESFAZER</button>}
+        <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={rolando} onClick={() => { guardarPasso("Nova rolagem"); setDano([]); setExtras([]); setFerramenta(null); }}>NOVA ROLAGEM</button>
       </span>
     </div>;
   } else {
@@ -416,7 +416,7 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
       </div>
       <span className="ca-resultado">
         {ultimoImpulso != null && <span>IMPULSO · +{ultimoImpulso} M NO MANOBRAR · −1 PA NA AÇÃO</span>}
-        {(topoPilha === "Impulso Contínuo" || topoPilha === "Impulso Contínuo livre" || topoPilha === "+1 de vantagem") && <button type="button" className="ca-link" onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}
+        {(topoPilha === "Impulso Contínuo" || topoPilha === "Impulso Contínuo livre" || topoPilha === "+1 de vantagem") && <button type="button" className="botao botao--ghost botao--p" onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}
       </span>
     </div>;
   }
@@ -476,9 +476,9 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
     </div>
 
     <footer className="ar-rodape">
-      <button type="button" onClick={() => setPainel("manobras")}>TROCAR MANOBRAS</button>
-      <button type="button" onClick={() => setPainel("gastos")} style={{ display: "flex", alignItems: "center", gap: 10 }}>DADOS GASTOS<span style={{ minWidth: 22, height: 22, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 6px", background: gasto.length ? "var(--ca-fundo)" : "transparent", border: `1px solid ${gasto.length ? "var(--ca-borda)" : "#24394a"}`, font: "700 11px/1 var(--ar-mono)", color: gasto.length ? "var(--ca-claro)" : "#6f8799" }}>{gasto.length}</span></button>
-      <button type="button" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("manobras")}>TROCAR MANOBRAS</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("gastos")} style={{ display: "flex", alignItems: "center", gap: 10 }}>DADOS GASTOS<span style={{ minWidth: 22, height: 22, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 6px", background: gasto.length ? "var(--ca-fundo)" : "transparent", border: `1px solid ${gasto.length ? "var(--ca-borda)" : "#24394a"}`, font: "700 11px/1 var(--ar-mono)", color: gasto.length ? "var(--ca-claro)" : "#6f8799" }}>{gasto.length}</span></button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={() => setPainel(null)}>
@@ -490,7 +490,7 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
         <span className="ca-gasto-dado"><svg width="40" height="42" viewBox="0 0 48 50" fill="#0b161c" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M24 2 46 24 24 46 2 24Z" /></svg><span>{g.valor ?? "—"}</span></span>
         <div><strong>{g.nome.toUpperCase()}</strong>{g.texto && <p>{g.texto}</p>}</div>
       </div>) : <p className="ar-painel-intro" style={{ margin: 0 }}>Os 4 dados estão prontos.</p>}
-      <div className="ca-gastos-fim">{topoPilha && <button type="button" className="ca-link" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}</div>
+      <div className="ca-gastos-fim">{topoPilha && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}</div>
     </Painel>}
 
     {painel === "manobras" && <Painel titulo="TROCAR MANOBRAS" intro={at("D") ? "Ao concluir um descanso longo, troque uma manobra por outra de uma categoria liberada." : "Escolha as Manobras Básicas que você conhece."} fechar={() => setPainel(null)}>
@@ -557,7 +557,7 @@ function FolhaPonto({ alvos, alvo, marcas, locked, podeComprometer, prontos, tro
         {partes.map(([id, nome, x, y, w, h], i) => <button key={i} type="button" className="ca-parte" disabled={locked} aria-pressed={marca?.regiao === id} aria-label={`Marcar ${nome} como Ponto Fraco`} style={{ left: x, top: y, width: w, height: h }} onClick={() => tocar(id)} />)}
       </div>
       <div className="ca-regioes">
-        <div className="ca-regioes-topo"><strong>{alvo.nome}</strong><small>{reg ? (marca?.comp ? reg.comp.toUpperCase() : `PONTO FRACO · ${reg.nome}`) : "MARQUE AO ACERTAR"}</small>{reg && <button type="button" className="ca-link" disabled={locked} onClick={() => marcar(null)}>TIRAR MARCA</button>}</div>
+        <div className="ca-regioes-topo"><strong>{alvo.nome}</strong><small>{reg ? (marca?.comp ? reg.comp.toUpperCase() : `PONTO FRACO · ${reg.nome}`) : "MARQUE AO ACERTAR"}</small>{reg && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={() => marcar(null)}>TIRAR MARCA</button>}</div>
         <p>Toque na região atingida para marcar; toque de novo para tirar. Ao comprometer, ela sofre:</p>
         {REGIOES.map(r => <button key={r.id} type="button" className="ca-regiao" aria-pressed={marca?.regiao === r.id} data-comp={(marca?.regiao === r.id && marca.comp) || undefined} disabled={locked} onClick={() => tocar(r.id)}>
           <strong>{r.nome}</strong><span>{r.efeito.charAt(0).toUpperCase() + r.efeito.slice(1)}.</span>{marca?.regiao === r.id && <em>PONTO FRACO</em>}
@@ -566,7 +566,7 @@ function FolhaPonto({ alvos, alvo, marcas, locked, podeComprometer, prontos, tro
     </div>
     <div className="ca-folha-fim">
       <span>{rodape}</span>
-      <button type="button" className="ca-primario" data-rola="" disabled={!podeComp} onClick={comprometer}>{marca?.comp && reg ? reg.comp.toUpperCase() : `COMPROMETER${reg ? " " + reg.nome : ""} · 1 DADO`}</button>
+      <button type="button" className="botao" data-rola="" disabled={!podeComp} onClick={comprometer}>{marca?.comp && reg ? reg.comp.toUpperCase() : `COMPROMETER${reg ? " " + reg.nome : ""} · 1 DADO`}</button>
     </div>
   </>;
 }

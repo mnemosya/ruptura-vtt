@@ -73,8 +73,8 @@ export function GavetaForja({ aberta, onFechar, rotulo, titulo, children, classN
             <Mono tom="cy">{rotulo}</Mono>
             <h2 id={tituloId} className="fj-gaveta__titulo">{titulo}</h2>
           </div>
-          <button type="button" onClick={onFechar} className="fj-gaveta__fechar" aria-label="Fechar">
-            <X aria-hidden="true" size={20} strokeWidth={2} />
+          <button type="button" onClick={onFechar} className="botao botao--outline botao--neutro botao--icone fj-gaveta__fechar" aria-label="Fechar">
+            <X aria-hidden="true" />
           </button>
         </header>
         <div className="fj-sem-barra fj-gaveta__corpo">{children}</div>

@@ -112,8 +112,8 @@ export function CatalogoMagiasHud({ magias, aprendidas, niveis, mana, somenteLei
           </div>
           <div className="cm-rodape">
             {somenteLeitura ? <p className="cm-estado">Somente leitura</p> : desfazivel
-              ? <button type="button" className="cm-aprender mp-desfazer" onClick={e => { if (e.detail < 2) onDesfazer!(alvo.slug); }}>Desfazer</button>
-              : <button type="button" className="cm-aprender" disabled={aprendida || semRequisito(alvo)} onClick={() => aprenderMagia(alvo.slug)}>{aprendida ? "Aprendida" : semRequisito(alvo) ? `Exige ${alvo.preRequisito}` : "Aprender magia"}</button>}
+              ? <button type="button" className="botao botao--outline botao--neutro botao--largo cm-aprender" onClick={e => { if (e.detail < 2) onDesfazer!(alvo.slug); }}>Desfazer</button>
+              : <button type="button" className="botao botao--solid botao--laranja botao--largo cm-aprender" disabled={aprendida || semRequisito(alvo)} onClick={() => aprenderMagia(alvo.slug)}>{aprendida ? "Aprendida" : semRequisito(alvo) ? `Exige ${alvo.preRequisito}` : "Aprender magia"}</button>}
             {alvo.bloqueada && !aprendida && <p className="cm-aviso">Nível da vertente insuficiente para conjurar esta magia.</p>}
           </div>
         </> : <p className="cm-vazio">Selecione uma magia para ver seus detalhes.</p>}

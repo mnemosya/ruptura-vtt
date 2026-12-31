@@ -32,15 +32,15 @@ export function JanelaControle({ controle: c, ordens, rodada, parado, monitor, m
         {unidade ? ORDENS_DE_UNIDADE.map((o) => (
           <div key={o.id} className="di">
             <IconeHex icone={Bot} /><span><b>{o.nome}</b></span>
-            <Botao className="or" disabled={parado} onClick={() => onOrdem(o.nome, { k: "unidade", no: c.no, ordem: o.id })}>Ordenar<Custo custo={{ pa: o.pa, ram: 0 }} /></Botao>
+            <Botao className="botao botao--neutro botao--p" disabled={parado} onClick={() => onOrdem(o.nome, { k: "unidade", no: c.no, ordem: o.id })}>Ordenar<Custo custo={{ pa: o.pa, ram: 0 }} /></Botao>
           </div>
         )) : ordens.map((o) => (
           <div key={o.chave} className="di" data-ordem={o.chave}>
             <IconeHex icone={iconeDaLigacao(o.liga, o)} className={o.liga.k === "camera" && o.cor === "vv" ? "vv" : o.cor === "tr" ? "tr" : ""} />
             <span><b>{o.nome}</b><small className={o.cor}>{o.estado}</small></span>
             {mirando && o.ordem.k === "girar" && o.ordem.camera === mirando
-              ? <Botao className="or" onClick={() => onOrdem(o.titulo, o.ordem)}>Cancelar</Botao>
-              : <Botao className="or" disabled={parado} onClick={() => onOrdem(o.titulo, o.ordem)}>{o.rotulo}<Custo custo={{ pa: PA_DA_ORDEM_DE_SISTEMA, ram: 0 }} /></Botao>}
+              ? <Botao className="botao botao--neutro botao--outline botao--p" onClick={() => onOrdem(o.titulo, o.ordem)}>Cancelar</Botao>
+              : <Botao className="botao botao--neutro botao--p" disabled={parado} onClick={() => onOrdem(o.titulo, o.ordem)}>{o.rotulo}<Custo custo={{ pa: PA_DA_ORDEM_DE_SISTEMA, ram: 0 }} /></Botao>}
           </div>
         ))}
         {!unidade && !ordens.length && <div className="rotg" style={{ boxShadow: "none", padding: "18px 20px" }}>Nada ligado no mapa</div>}

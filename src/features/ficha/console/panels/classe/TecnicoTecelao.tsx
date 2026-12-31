@@ -69,8 +69,8 @@ export function useTecelao({ st, rank, j, rotuloU, passoU, acao, marcar, locked 
 
   const abrirTrama = () => { setDocaRasc(pos?.doca ?? null); setPainel("trama"); };
   const acoesInstalada = naTrama && rank("A") && conectado
-    ? <button type="button" className="te-link ca-tem-dica" data-tom={uso("round:migrar") ? undefined : "claro"} disabled={locked} onClick={() => marcar("round:migrar", uso("round:migrar") ? "Migração desmarcada" : `Avatar migrado · ${rotuloU}`, uso("round:migrar") ? -1 : 1)}>{uso("round:migrar") ? "AVATAR MIGRADO NA RODADA" : "MIGRAR AVATAR · 1 PA"}<span className="ca-dica" data-pos="cima" role="tooltip">{DICAS.migrar}</span></button> : null;
-  const acoesGuardada = conectado ? <button type="button" className="te-uso" disabled={locked} onClick={() => { setDocaRasc(null); setPainel("trama"); }}>INSTALAR NA TRAMA · 1 PA</button> : null;
+    ? <button type="button" className="botao botao--ghost botao--p ca-tem-dica" disabled={locked} onClick={() => marcar("round:migrar", uso("round:migrar") ? "Migração desmarcada" : `Avatar migrado · ${rotuloU}`, uso("round:migrar") ? -1 : 1)}>{uso("round:migrar") ? "AVATAR MIGRADO NA RODADA" : "MIGRAR AVATAR · 1 PA"}<span className="ca-dica" data-pos="cima" role="tooltip">{DICAS.migrar}</span></button> : null;
+  const acoesGuardada = conectado ? <button type="button" className="botao botao--outline botao--m" disabled={locked} onClick={() => { setDocaRasc(null); setPainel("trama"); }}>INSTALAR NA TRAMA · 1 PA</button> : null;
 
   const painelView = painel === "trama" ? <Painel baixo titulo={`NA TRAMA · ${rotuloU}`} fechar={() => setPainel(null)}>
     <div className="te-folha">
@@ -80,7 +80,7 @@ export function useTecelao({ st, rank, j, rotuloU, passoU, acao, marcar, locked 
         <span><svg width="38" height="42" viewBox="0 0 58 64" aria-hidden="true"><path d="M29 2 55 17v30L29 62 3 47V17Z" strokeWidth="2.4" /></svg><Svg d={x.d} tam={17} traco={2} /></span>
         <span><strong>{x.nome}</strong><small>{x.curta}</small></span>
       </button>)}</div>
-      <button type="button" className="te-primario" disabled={locked || !docaRasc} onClick={() => { if (!docaRasc) return; const d = DOCAS.find(x => x.id === docaRasc)!; acao({ op: "trama", unidade: j, doca: docaRasc }, naTrama ? `${passoU}Na Trama: ${d.nome}` : `${passoU}Instalada na Trama`, naTrama ? 0 : 1); setPainel(null); }}>{naTrama ? "SALVAR" : "INSTALAR · 1 PA"}</button>
+      <button type="button" className="botao te-primario" disabled={locked || !docaRasc} onClick={() => { if (!docaRasc) return; const d = DOCAS.find(x => x.id === docaRasc)!; acao({ op: "trama", unidade: j, doca: docaRasc }, naTrama ? `${passoU}Na Trama: ${d.nome}` : `${passoU}Instalada na Trama`, naTrama ? 0 : 1); setPainel(null); }}>{naTrama ? "SALVAR" : "INSTALAR · 1 PA"}</button>
     </div>
   </Painel> : painel === "comando" ? <Painel baixo titulo={`COMANDO SUSTENTADO · ${rotuloU}`} fechar={() => setPainel(null)}>
     <div className="te-folha">
@@ -92,8 +92,8 @@ export function useTecelao({ st, rank, j, rotuloU, passoU, acao, marcar, locked 
           <span><strong>{x.nome}</strong><em>{x.custo}</em><small>{x.curta}</small></span>
         </button>; })}</div>
       <div className="te-folha-fim">
-        {cmd && <button type="button" className="te-link" disabled={locked} onClick={() => { acao({ op: "comando", unidade: j, comando: null }, `${passoU}${cmd.nome} encerrado`); setPainel(null); }}>ENCERRAR COMANDO</button>}
-        <button type="button" className="te-primario" disabled={locked || !cmdRasc || cmdRasc === pos?.comando} onClick={() => { if (!cmdRasc) return; acao({ op: "comando", unidade: j, comando: cmdRasc }, `${passoU}Sustentando ${COMANDOS.find(x => x.id === cmdRasc)!.nome}`, 2); setPainel(null); }}>SUSTENTAR</button>
+        {cmd && <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => { acao({ op: "comando", unidade: j, comando: null }, `${passoU}${cmd.nome} encerrado`); setPainel(null); }}>ENCERRAR COMANDO</button>}
+        <button type="button" className="botao te-primario" disabled={locked || !cmdRasc || cmdRasc === pos?.comando} onClick={() => { if (!cmdRasc) return; acao({ op: "comando", unidade: j, comando: cmdRasc }, `${passoU}Sustentando ${COMANDOS.find(x => x.id === cmdRasc)!.nome}`, 2); setPainel(null); }}>SUSTENTAR</button>
       </div>
     </div>
   </Painel> : null;

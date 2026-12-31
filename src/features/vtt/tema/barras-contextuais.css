@@ -107,7 +107,6 @@
 .rv-barra-contextual__cor-custom { display: flex; gap: 6px; }
 .rv-barra-contextual__cor-custom input { min-width: 0; flex: 1; padding: 6px; border: 1px solid #294357; background: #0b2230; color: #eaf6ff; }
 .rv-barra-contextual__limpar { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: #7f95b3; font: 10px var(--rv-body),sans-serif; }
-.rv-barra-contextual__limpar button { display: inline-flex; align-items: center; gap: 4px; }
 .rv-barra-contextual__trechos { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid #294357; background: #071621; color: #a9c7d8; font: 700 11px var(--font-mono),monospace; }
 .rv-barra-contextual__trechos strong { color: #ffb65b; }
 .rv-barra-contextual__resultado { display: flex; align-items: center; gap: 10px; min-width: 170px; padding: 0 10px; color: #7f95b3; font: 700 10px var(--font-mono),monospace; white-space: nowrap; }

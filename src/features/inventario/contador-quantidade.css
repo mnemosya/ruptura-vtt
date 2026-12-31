@@ -1,0 +1,18 @@
+/* Contador de quantidade: − valor +. Uma peça só para a ficha do item e o
+   mercado; o tamanho grande muda só as medidas. */
+.cq { --cq-alt: 28px; --cq-botao: 26px; --cq-valor: 40px; --cq-fonte: 14px; display: flex; align-items: center; }
+.cq--g { --cq-alt: 44px; --cq-botao: 44px; --cq-valor: 60px; --cq-fonte: 18px; }
+
+/* Retos como o "Usar": a regra global do chassi dá raio/chanfro a botões de
+   ícone — aqui não. */
+.cq > :is(button, .cq-valor):not(#_) { border-radius: 0 !important; corner-shape: round !important; clip-path: none !important; box-shadow: none !important; }
+.cq > button { box-sizing: border-box; width: var(--cq-botao); height: var(--cq-alt); padding: 0; border: 1px solid #17394a; background: transparent; color: #9fb2c8; cursor: pointer; font: 700 var(--cq-fonte) var(--font-mono), monospace; transition: color .18s, border-color .18s, background .18s; }
+.cq > button:disabled { color: #2a3b58; border-color: #16303f; cursor: not-allowed; }
+
+/* O valor tem os quatro fios e cobre em 1px os do − e do +, para a borda
+   não dobrar; quem está sob o mouse fica por cima. */
+.cq > .cq-valor.cq-valor { position: relative; z-index: 1; box-sizing: border-box; width: auto; min-width: var(--cq-valor); height: var(--cq-alt); margin: 0 -1px; padding: 0 6px; display: grid; place-items: center; border: 1px solid #17394a; background: transparent; color: #e6f6ff; cursor: text; font: 700 var(--cq-fonte) var(--font-mono), monospace; }
+.cq > .cq-valor.cq-valor[data-invalido="true"] { border-color: #ff5f74; }
+.cq > button:not(:disabled):not(#_):hover { position: relative; z-index: 2; color: #00d4ff; border-color: #00d4ff; background: rgba(0, 212, 255, .08); }
+.cq-input { box-sizing: border-box; width: calc(var(--cq-valor) - 14px); padding: 0; border: 0; outline: none; background: transparent; text-align: center; color: #00d4ff; font: 700 var(--cq-fonte) var(--font-mono), monospace; }
+.cq small { margin-left: 8px; font: 500 10px var(--font-mono), monospace; letter-spacing: 1.4px; text-transform: uppercase; color: #4f6285; }

@@ -138,8 +138,8 @@ export function JanelaBancada({
         )}
       </div>
       <div className="rc-banc-rodape">
-        <button type="button" className="rc-banc-esvaziar" disabled={qtd.every((v) => v === 0)} onClick={() => setQtd(qtd.map(() => 0))}>Esvaziar</button>
-        <button type="button" className="rc-banc-guardar" disabled={igual} data-testid="console-bancada-guardar"
+        <button type="button" className="botao botao--ghost botao--neutro" disabled={qtd.every((v) => v === 0)} onClick={() => setQtd(qtd.map(() => 0))}>Esvaziar</button>
+        <button type="button" className="botao botao--neutro" disabled={igual} data-testid="console-bancada-guardar"
           onClick={() => onGuardar(Object.fromEntries(linhas.map((l, i) => [l.contentSlug, qtd[i]])))}>
           {igual ? "Guardar" : `Guardar · ${delta > 0 ? "+" : ""}${delta}`}
         </button>

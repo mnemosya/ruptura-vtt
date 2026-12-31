@@ -157,7 +157,7 @@ export function JanelaTrazerPersonagem({
         aria-labelledby="rv-tp-titulo"
         data-testid="janela-trazer-personagem"
         onKeyDown={(e) => {
-          if (ehEnter(e) && (e.target as HTMLElement).closest(".rv-tp-aba, .rv-tp-ghost") === null) {
+          if (ehEnter(e) && (e.target as HTMLElement).closest(".rv-tp-aba, .rv-tp-ghost, .rv-tp-cancelar") === null) {
             e.preventDefault();
             void trazer();
           }
@@ -258,9 +258,9 @@ export function JanelaTrazerPersonagem({
             )}
             {erro && <span className="rv-tp-erro" role="alert">{erro}</span>}
             <span className="rv-tp-acoes">
-              <button type="button" className="rv-tp-ghost rv-tp-cancelar" onClick={fechar} disabled={ocupado}>Cancelar</button>
-              <button type="button" className="rv-tp-prim" onClick={() => void trazer()} disabled={!sel || ocupado} data-testid="trazer-personagem-confirmar">
-                Trazer cópia<span className="rv-tp-kbd">↵</span>
+              <button type="button" className="botao botao--neutro botao--outline rv-tp-cancelar" onClick={fechar} disabled={ocupado}>Cancelar</button>
+              <button type="button" className="botao botao--solid" onClick={() => void trazer()} disabled={!sel || ocupado} data-testid="trazer-personagem-confirmar">
+                Trazer cópia
               </button>
             </span>
           </footer>

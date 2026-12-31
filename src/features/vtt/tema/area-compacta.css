@@ -105,25 +105,6 @@
   text-transform: uppercase;
 }
 .rv-area-compacta__acoes > span { margin-right: auto; white-space: nowrap; }
-.rv-area-compacta__acoes button {
-  min-height: 25px;
-  padding: 3px 7px;
-  border: 1px solid transparent;
-  background: #0c1f2b;
-  color: #b8d8e8;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-}
-.rv-area-compacta__acoes button:hover:not(:disabled) { color: #eee6ff; border-color: #41516a; }
-.rv-area-compacta__acoes .rv-area-compacta__concluir {
-  color: #06121c;
-  background: var(--rv-area-acento);
-}
 .rv-area-compacta__erro { color: #ff8a98; border-color: rgba(255, 107, 125, .45); }
 
 .rv-area-compacta__largura {

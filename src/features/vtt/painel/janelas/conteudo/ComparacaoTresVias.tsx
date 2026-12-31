@@ -104,13 +104,13 @@ export function ComparacaoTresViasVista({
       {feito && <p role="status" style={{ color: "var(--rm-success)", fontSize: 12.5 }}>{feito}</p>}
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <button onClick={manter} disabled={carregando !== null} className="rm-btn rm-btn-ghost rv-focusable">
+        <button onClick={manter} disabled={carregando !== null} className="botao botao--neutro botao--ghost botao--m">
           {carregando === "manter" ? "Registrando..." : "Manter override atual"}
         </button>
-        <button onClick={adotar} disabled={carregando !== null || !oficialExiste} className="rm-btn rm-btn-primary rv-focusable">
+        <button onClick={adotar} disabled={carregando !== null || !oficialExiste} className="botao botao--tonal botao--m">
           {carregando === "adotar" ? "Adotando..." : "Adotar oficial atual"}
         </button>
-        <button onClick={reconciliar} disabled={carregando !== null} className="rm-btn rm-btn-ghost rv-focusable">
+        <button onClick={reconciliar} disabled={carregando !== null} className="botao botao--neutro botao--ghost botao--m">
           {carregando === "reconciliar" ? "Criando..." : "Criar rascunho de reconciliação"}
         </button>
       </div>

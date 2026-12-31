@@ -75,7 +75,7 @@ function ArteAmpliada({ src, nome, onFechar }: { src: string; nome: string; onFe
         <img src={src} alt={nome} />
         <figcaption><i />{nome}</figcaption>
       </figure>
-      <button type="button" className="pg-ampliada__fechar" onClick={fechar} aria-label="Fechar" autoFocus><X size={18} /></button>
+      <button type="button" className="botao botao--outline botao--neutro botao--icone pg-ampliada__fechar" onClick={fechar} aria-label="Fechar" autoFocus><X /></button>
     </div>,
     document.body,
   );

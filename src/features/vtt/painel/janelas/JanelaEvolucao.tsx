@@ -63,7 +63,7 @@ export function JanelaEvolucao({ campaignId, characterId, alvo, onFechar }: {
         />
       ) : erro ? (
         <div className={`fj-root ${oxanium.variable} fj-janela__carregando`}>
-          <p role="alert">{erro} <button type="button" onClick={onFechar}>Voltar à ficha</button></p>
+          <p role="alert">{erro} <button type="button" className="botao botao--neutro botao--p" onClick={onFechar}>Voltar à ficha</button></p>
         </div>
       ) : null}
       {!erro && <VeuForja pronto={!!dados} />}

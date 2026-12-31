@@ -70,8 +70,6 @@
 .rv-ambiente__qual { display: inline-flex; align-items: center; gap: 8px; color: #eaf6ff; font: 700 11px var(--font-oxanium), sans-serif; letter-spacing: .1em; text-transform: uppercase; }
 .rv-ambiente__cobrir > i { width: 1px; height: 20px; background: #1a3a4b; }
 .rv-ambiente__cobrir p { margin: 0 8px 0 0; color: #b8d8e8; font: 13px var(--font-corpo), sans-serif; }
-.rv-ambiente .rv-ambiente__cobrir button { display: flex; align-items: center; height: 30px; padding: 0 14px; box-shadow: inset 0 0 0 1px #1a3a4b; color: #b8d8e8; font: 700 10.5px var(--font-oxanium), sans-serif; letter-spacing: .14em; text-transform: uppercase; transition: background 120ms, color 120ms; }
-.rv-ambiente .rv-ambiente__cobrir button:hover { background: #143044; color: #eaf6ff; }
 .rv-sala { fill: transparent; stroke: rgba(143, 176, 194, .35); stroke-width: 1px; vector-effect: non-scaling-stroke; cursor: pointer; outline: none; transition: stroke 140ms, fill 140ms; }
 .rv-sala.cb { fill: rgba(4, 20, 30, .42); stroke: rgba(0, 212, 255, .75); stroke-width: 1.5px; }
 .rv-sala:hover { fill: rgba(0, 212, 255, .10); stroke: #00d4ff; stroke-width: 1.5px; }

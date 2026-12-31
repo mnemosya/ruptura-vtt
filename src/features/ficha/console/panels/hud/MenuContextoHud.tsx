@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type MouseEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { Minus, Plus } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
 import { CabecalhoDoItem, Caixa, Linha } from "@/features/vtt/combate/Cartao";
 import { oxanium } from "@/styles/oxanium";
@@ -28,7 +29,7 @@ export function gatilhoMenuHud<T extends HTMLElement | SVGElement>(abrir: (ancor
 type AcaoMenuHud = { rotulo: string; icone: ReactNode; perigo?: boolean; agir: () => void };
 
 /** Uma linha de menu da ficha: a `Linha` dos cartões da mesa, com custo à direita só quando há. */
-export function LinhaMenuHud({ perigo, ...linha }: Omit<Parameters<typeof Linha>[0], "tipo" | "role" | "fim"> & { perigo?: boolean }) {
+export function LinhaMenuHud({ perigo, ...linha }: Omit<Parameters<typeof Linha>[0], "tipo" | "role"> & { perigo?: boolean }) {
   return <Linha role="menuitem" fim={linha.pa === undefined && linha.mana === undefined ? null : undefined} tipo={perigo ? "pg" : ""} {...linha} />;
 }
 
@@ -36,6 +37,38 @@ export function LinhaMenuHud({ perigo, ...linha }: Omit<Parameters<typeof Linha>
 export function LinhaConfirmarHud({ nome, confirmar, icone, onConfirmar }: { nome: string; confirmar: string; icone: ReactNode; onConfirmar: () => void }) {
   const [confirmando, setConfirmando] = useState(false);
   return <LinhaMenuHud perigo icone={icone} nome={confirmando ? confirmar : nome} onClick={() => { if (confirmando) onConfirmar(); else setConfirmando(true); }} />;
+}
+
+/** As opções à vista, com a escolhida marcada: as mesmas do cartão de conjurar da mesa. */
+export function EscolhaMenuHud({ nome, itens }: { nome: string; itens: { id: string; nome: string; mana?: number; dica?: string; on: boolean; escolher: () => void }[] }) {
+  return (
+    <div className="mgc"><span className="mh sgh">{nome}</span>
+      <div className={itens.length > 5 ? "seg ln" : "seg"} role="group" aria-label={nome}>
+        {itens.map((i) => <button key={i.id} type="button" className={i.mana === undefined ? "u" : "u cmn"} title={i.dica} aria-pressed={i.on} onClick={i.escolher}>{i.nome}{i.mana !== undefined && <small>{i.mana} Mana</small>}</button>)}
+      </div>
+    </div>
+  );
+}
+
+/** Quantidade do menu: – e +, ou digitar por cima. Abre já selecionada; Enter faz `onEnter`. */
+export function QuantidadeMenuHud({ valor, max = 999, onMudar, onEnter }: { valor: number; max?: number; onMudar: (n: number) => void; onEnter: () => void }) {
+  const [vazio, setVazio] = useState(false);
+  const campo = useRef<HTMLInputElement>(null);
+  // Depois do menu, que toma o foco ao abrir.
+  useEffect(() => { campo.current?.select(); }, []);
+  const mudar = (n: number) => { setVazio(false); onMudar(Math.max(1, Math.min(max, n))); };
+  return (
+    <div className="ajm hx-menu-qtd"><span>Quantidade</span>
+      <span className="stp">
+        <button type="button" className="u" aria-label="Diminuir quantidade" disabled={valor <= 1} onClick={() => mudar(valor - 1)}><Minus size={13} strokeWidth={2.2} /></button>
+        <input ref={campo} inputMode="numeric" autoComplete="off" maxLength={3} aria-label="Quantidade" value={vazio ? "" : valor}
+          onChange={(e) => { const t = e.target.value.replace(/\D/g, ""); if (Number(t)) mudar(Number(t)); else setVazio(true); }}
+          onBlur={() => setVazio(false)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!vazio) onEnter(); } }} />
+        <button type="button" className="u" aria-label="Aumentar quantidade" disabled={valor >= max} onClick={() => mudar(valor + 1)}><Plus size={13} strokeWidth={2.2} /></button>
+      </span>
+    </div>
+  );
 }
 
 /** O menu do botão direito na ficha e no bando: a caixa, o cabeçalho e as linhas dos cartões da mesa. */

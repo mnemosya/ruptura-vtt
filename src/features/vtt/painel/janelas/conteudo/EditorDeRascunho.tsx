@@ -223,9 +223,9 @@ export function EditorDeRascunho({
       )}
 
       <div style={{ display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
-        <button onClick={salvar} disabled={salvando} className="rm-btn rm-btn-primary rv-focusable">{salvando ? "Salvando..." : "Salvar rascunho"}</button>
-        <button onClick={cancelar} className="rm-btn rm-btn-ghost rv-focusable">Cancelar</button>
-        <button onClick={excluirEVoltar} disabled={excluindo} className="rm-btn rm-btn-danger rv-focusable" style={{ marginLeft: "auto" }}>
+        <button onClick={salvar} disabled={salvando} className="botao botao--tonal botao--m">{salvando ? "Salvando..." : "Salvar rascunho"}</button>
+        <button onClick={cancelar} className="botao botao--neutro botao--ghost botao--m">Cancelar</button>
+        <button onClick={excluirEVoltar} disabled={excluindo} className="botao botao--vermelho botao--outline botao--m" style={{ marginLeft: "auto" }}>
           {excluindo ? "Excluindo..." : "Excluir rascunho"}
         </button>
       </div>
@@ -243,7 +243,7 @@ export function EditorDeRascunho({
           className="rm-input rv-focusable"
           style={{ width: "100%", marginBottom: 8 }}
         />
-        <button onClick={publicar} disabled={publicando} className="rm-btn rm-btn-primary rv-focusable">
+        <button onClick={publicar} disabled={publicando} className="botao botao--tonal botao--m">
           {publicando ? "Publicando..." : "Publicar na campanha"}
         </button>
       </div>

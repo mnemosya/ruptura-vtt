@@ -182,9 +182,9 @@ export function InfiltradorBrechas({ api, rank, subclassId }: { api: Api; rank: 
           <div className="in-escolha">
             {usando && brechas > 0 ? <>
               <span>USAR EM</span>
-              {usos.map(id => <button key={id} type="button" className="in-uso" disabled={locked || brechas < USOS_BRECHA[id].custo} onClick={() => usar(id)}>{ROTULO_USO[id]}</button>)}
-              <button type="button" className="in-link" data-tom="neutro" onClick={() => setUsando(false)}>CANCELAR</button>
-            </> : topoPilha && <button type="button" className="in-link" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}
+              {usos.map(id => <button key={id} type="button" className="botao botao--outline botao--m" disabled={locked || brechas < USOS_BRECHA[id].custo} onClick={() => usar(id)}>{ROTULO_USO[id]}</button>)}
+              <button type="button" className="botao botao--ghost botao--neutro botao--p" onClick={() => setUsando(false)}>CANCELAR</button>
+            </> : topoPilha && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}
           </div>
         </section>
 
@@ -209,9 +209,9 @@ export function InfiltradorBrechas({ api, rank, subclassId }: { api: Api; rank: 
     </div>
 
     <footer className="ar-rodape">
-      <button type="button" disabled={locked || !brechas} onClick={() => { setUsando(false); enviar({ type: "brecha", op: "perder" }); }}>PERDER BRECHAS</button>
-      <button type="button" onClick={() => setPainel("cena")}>BRECHAS DA CENA<span className="in-contador">{registro.length}</span></button>
-      <button type="button" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" disabled={locked || !brechas} onClick={() => { setUsando(false); enviar({ type: "brecha", op: "perder" }); }}>PERDER BRECHAS</button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("cena")}>BRECHAS DA CENA<span className="in-contador">{registro.length}</span></button>
+      <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("habilidades")}>HABILIDADES ›</button>
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={() => setPainel(null)}>
@@ -230,7 +230,7 @@ export function InfiltradorBrechas({ api, rank, subclassId }: { api: Api; rank: 
             <span><strong>{l.nome}</strong><span>{l.detalhe}</span></span>
             <small>{r.rodada ? `RODADA ${r.rodada}` : "INÍCIO DA CENA"}</small>
           </div>; })}</div>
-        <div className="in-folha-fim">{topoPilha && <button type="button" className="in-link" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}</div>
+        <div className="in-folha-fim">{topoPilha && <button type="button" className="botao botao--ghost botao--p" disabled={locked} onClick={desfazer}>DESFAZER · {topoPilha.toUpperCase()}</button>}</div>
       </div>
     </Painel>}
 

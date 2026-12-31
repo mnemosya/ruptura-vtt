@@ -350,10 +350,10 @@ export function PaginaOrganizador({
             <div>Esta página mudou em outra aba</div>
             <div>O que você escreveu aqui não foi salvo. Copie antes de recarregar.</div>
           </div>
-          <button type="button" className="og-sec" onClick={() => {
+          <button type="button" className="botao botao--neutro botao--m" onClick={() => {
             void navigator.clipboard?.writeText(`${atual.current.titulo}\n\n${atual.current.corpo}`);
           }}>Copiar o que escrevi</button>
-          <button type="button" className="og-pri" onClick={() => void recarregar()}>Recarregar</button>
+          <button type="button" className="botao botao--laranja botao--tonal botao--m" onClick={() => void recarregar()}>Recarregar</button>
         </div>
       )}
 

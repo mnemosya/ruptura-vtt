@@ -28,7 +28,7 @@ export default function CampaignNotFound() {
             Este conteúdo não existe nesta campanha ou foi removido.
           </p>
           <div className="rv-erro-mesa__acoes">
-            <Link href="/mesas" className="rv-erro-mesa__prim">
+            <Link href="/mesas" className="botao botao--solid">
               <ArrowLeft size={14} strokeWidth={2.2} aria-hidden />
               Minhas campanhas
             </Link>

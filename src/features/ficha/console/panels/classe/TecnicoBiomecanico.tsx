@@ -98,8 +98,8 @@ export function useBiomecanico({ api, st, rank, j, acao, locked }: {
           <span><strong>{m.nome}</strong><small>{zonaOn ? m.zona : m.curta}</small></span>
         </button>; })}</div>
       <div className="te-folha-fim bm-fim">
-        {melAtual ? <button type="button" className="te-link" disabled={locked} onClick={() => acao({ op: "escalpo", id: x.id, forcar: null }, passo(`${melAtual.nome} desmarcado`))}>DESMARCAR · {melAtual.nome.toUpperCase()}</button>
-          : <button type="button" className="te-primario" disabled={locked || !melRasc} onClick={() => { if (!melRasc) return; const mel = MELHORIAS.find(m => m.id === melRasc)!; acao({ op: "escalpo", id: x.id, forcar: melRasc, zona: rank("A") && zonaRasc }, passo(`${mel.nome}${zonaRasc && rank("A") ? " · Zona Vermelha" : ""}`)); setMelRasc(null); setZonaRasc(false); }}>FORÇAR LIMITES</button>}
+        {melAtual ? <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => acao({ op: "escalpo", id: x.id, forcar: null }, passo(`${melAtual.nome} desmarcado`))}>DESMARCAR · {melAtual.nome.toUpperCase()}</button>
+          : <button type="button" className="botao te-primario" disabled={locked || !melRasc} onClick={() => { if (!melRasc) return; const mel = MELHORIAS.find(m => m.id === melRasc)!; acao({ op: "escalpo", id: x.id, forcar: melRasc, zona: rank("A") && zonaRasc }, passo(`${mel.nome}${zonaRasc && rank("A") ? " · Zona Vermelha" : ""}`)); setMelRasc(null); setZonaRasc(false); }}>FORÇAR LIMITES</button>}
       </div>
       {rank("C") && <>
         <span className="te-rotulo">MANUTENÇÃO · FUNÇÃO DA UNIDADE</span>
@@ -130,5 +130,5 @@ export function useBiomecanico({ api, st, rank, j, acao, locked }: {
     </div>
   </Painel> : null;
 
-  return { rodape: <button type="button" onClick={() => setPainel("escalpos")}>ESCALPOS</button>, painel: painelView };
+  return { rodape: <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("escalpos")}>ESCALPOS</button>, painel: painelView };
 }

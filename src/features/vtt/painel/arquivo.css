@@ -7,9 +7,6 @@
    (inventario-hud.css, `.ih-mercado`), em âmbar e na largura toda. */
 /* 4px somam aos 8px da margem da busca: 12px, igual às laterais. */
 .arq-organizador { flex: none; display: grid; padding: 4px 12px 0; }
-.arq .arq-organizador > button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; height: 38px; padding: 0 14px; border: 1px solid color-mix(in srgb, #ff8a1f 40%, transparent); color: #ff8a1f; font: 900 13px var(--font-oxanium), sans-serif; letter-spacing: .2em; text-transform: uppercase; transition: all .15s; }
-.arq .arq-organizador > button:hover { border-color: #ff8a1f; background: #ff8a1f; color: #06121c; }
-.arq .arq-organizador > button:focus-visible { outline: 2px solid #ff8a1f; outline-offset: 2px; }
 .arq-lista { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 2px 16px 12px; }
 .arq-lista > .rv-pn-esqueleto { margin-top: 12px; }
 /* A lista não tem respiro no topo; 12px põem o vazio na altura do de Personagens. */

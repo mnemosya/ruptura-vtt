@@ -116,12 +116,12 @@ export function JanelaLivro({ campaignId, onFechar }: { campaignId: string; onFe
 
             <nav className="rv-livro-paginacao">
               {aberto.anterior ? (
-                <button type="button" className="rv-btn rv-btn--ghost" onClick={() => void abrirCapitulo(aberto.anterior!.slug)}>
+                <button type="button" className="botao botao--neutro botao--ghost botao--m" onClick={() => void abrirCapitulo(aberto.anterior!.slug)}>
                   <ChevronLeft size={13} aria-hidden="true" /> {aberto.anterior.nome}
                 </button>
               ) : <span />}
               {aberto.proximo ? (
-                <button type="button" className="rv-btn rv-btn--ghost" onClick={() => void abrirCapitulo(aberto.proximo!.slug)}>
+                <button type="button" className="botao botao--neutro botao--ghost botao--m" onClick={() => void abrirCapitulo(aberto.proximo!.slug)}>
                   {aberto.proximo.nome} <ChevronRight size={13} aria-hidden="true" />
                 </button>
               ) : <span />}

@@ -199,7 +199,7 @@ export function FerramentaLuz({ luz, nomeDoToken, aoConcluirLinha }: { luz: LuzN
       <div className="rv-ambiente__barra" role="group" aria-label="Novo foco" data-testid="luz-novo-foco">
         <div className="rv-ambiente__grupo rv-ambiente__titulo">Novo foco</div>
         <Formatos valor={colocar.modelo.formato} aoMudar={(formato) => setEscolha({ ...colocar, modelo: comoNasce(colocar.modelo, formato), pontos: [] })} />
-        {colocar.pontos.length > 1 && <div className="rv-ambiente__grupo rv-luz__fim"><button type="button" onClick={aoConcluirLinha}>Concluir</button></div>}
+        {colocar.pontos.length > 1 && <div className="rv-ambiente__grupo rv-luz__fim"><button type="button" className="botao botao--neutro botao--p" onClick={aoConcluirLinha}>Concluir</button></div>}
       </div>
     ) : escolha?.tipo === "fora" ? barraDeFora()
       : l.energia && escolha?.tipo === "todas" && salas.length ? barraDasSalas(salas, "Salas")

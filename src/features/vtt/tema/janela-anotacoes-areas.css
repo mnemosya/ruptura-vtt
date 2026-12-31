@@ -62,19 +62,6 @@
 
 /* Ação contextual. O chanfro do principal mora no invólucro: o chassi
    tira o `border-radius` de todo botão dentro de `.rv-fp`. */
-.rv-anot-prim-casca, .rv-area-prim-casca {
-  flex: 1; display: flex;
-  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%);
-}
-.rv-anot-prim-casca .jf-prim, .rv-area-prim-casca .jf-prim { min-height: 44px; }
-.rv-anot-remover {
-  height: 44px; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 14px;
-  border: 0; background: rgba(5, 16, 26, .55); color: #7f95b3; cursor: pointer;
-  font: 700 10.5px var(--rv-display), sans-serif; letter-spacing: .16em; text-transform: uppercase;
-  transition: background 120ms ease-out, color 120ms ease-out;
-}
-.rv-anot-remover.is-largo { flex: 1; }
-.rv-anot-remover:hover:not(:disabled) { background: color-mix(in srgb, #ff5f74 14%, #05101a); color: #ff8a98; }
 .rv-anot-erro, .rv-area-erro-f { margin: 0; font-size: 12px; color: #ff8a98; }
 
 /* ══ ÁREAS ═════════════════════════════════════════════════════════ */
@@ -125,7 +112,6 @@
 
 /* Ações por fase. */
 .rv-area-fase-acoes { display: flex; flex-direction: column; gap: 8px; }
-.rv-area-f .jf-cancelar { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; }
 .rv-area-motivo { margin: 0; text-align: left; color: #f5a200; }
 
 /* Lista da cena: ações aparecem no hover/foco. Os ganchos de teste

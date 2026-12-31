@@ -81,11 +81,6 @@
 .tb .tt.esq { left: 0; transform: none; }
 .tb .tt.dir { left: auto; right: 0; transform: none; }
 
-/* ── botões do VTT (`.rv-btn`) dentro da janela ────────────────────
- * A janela mora dentro de `.rv-mesa`: tokens, chanfro e `.rv-btn` são os
- * da mesa. Aqui só a largura cheia nas grades de ação. */
-.tb .rv-btn.tb-acao { width: 100%; justify-content: center; padding: 9px 10px; }
-.tb .rv-btn svg { flex: none; }
 
 /* ── horário editável no lugar (HoraEditavel) ───────────────────── */
 .tb .hora-ed { display: inline-flex; align-items: baseline; }

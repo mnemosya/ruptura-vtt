@@ -284,7 +284,7 @@ export function PainelMarcar(p: PropsPainelMarcar) {
               {p.naCena} {p.naCena === 1 ? "marcação" : "marcações"} na cena
             </span>
             <button
-              type="button" className="jf-quieto is-perigo"
+              type="button" className="botao botao--neutro botao--ghost botao--p"
               onClick={p.onLimpar}
               disabled={p.limpando || p.quePodeLimpar === 0}
               data-testid="marcar-limpar"

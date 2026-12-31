@@ -1004,7 +1004,7 @@ async function main() {
         `menu="${ctxL}", lixeira ficou=${lixAinda}, confirmação=${confirmaCtx}`);
       await pn.waitForSelector(".og-confirma", { timeout: 10000 });
       const ainda = (await entradas(campaignId)).some((x) => x.titulo === "Karsa");
-      await pn.locator(".og-btn-excluir").click();
+      await pn.locator(".og-confirma .botao--vermelho").click();
       await pn.waitForSelector(".og-confirma", { state: "detached", timeout: 10000 });
       await pn.waitForTimeout(500);
       const depois = (await entradas(campaignId)).some((x) => x.titulo === "Karsa");

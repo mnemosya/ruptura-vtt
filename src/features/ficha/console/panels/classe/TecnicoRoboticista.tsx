@@ -126,7 +126,7 @@ export function useRoboticista({ api, st, rank, max, acao, locked }: {
           <button key={k} type="button" className="te-seg" style={{ width: Math.max(12, Math.min(26, Math.floor(300 / m.pdMax))) }} aria-label={`PD ${k + 1}`} disabled={locked}
             data-cheio={k < I.pd || undefined} data-baixo={k < I.pd && I.pd <= m.pdMax / 3 || undefined} onClick={() => { const n = k + 1 === I.pd ? k : k + 1; acao({ op: "maquina", id: m.id, pd: n }, passo(`PD ${I.pd} → ${n}`)); }}><i /></button>)}</div>
         <b data-tom={I.pd > 0 ? "claro" : "vermelho"}>{I.pd} / {m.pdMax}</b>
-        {I.pd <= 0 && <button type="button" className="te-uso ca-tem-dica rb-reconstruir" disabled={locked} onClick={() => acao({ op: "maquina", id: m.id, pd: m.pdMax }, `${m.nome} reconstruída`)}>RECONSTRUIR · 8 H · Ⱥ {Math.round(m.preco / 4).toLocaleString("pt-BR")}<span className="ca-dica" data-pos="cima-dir" role="tooltip">Com ferramentas apropriadas, 8 horas e materiais de 25% do preço original, a máquina volta com os PD máximos e as características originais. Munição, runas e componentes perdidos são repostos à parte.</span></button>}
+        {I.pd <= 0 && <button type="button" className="botao botao--outline botao--m ca-tem-dica rb-reconstruir" disabled={locked} onClick={() => acao({ op: "maquina", id: m.id, pd: m.pdMax }, `${m.nome} reconstruída`)}>RECONSTRUIR · 8 H · Ⱥ {Math.round(m.preco / 4).toLocaleString("pt-BR")}<span className="ca-dica" data-pos="cima-dir" role="tooltip">Com ferramentas apropriadas, 8 horas e materiais de 25% do preço original, a máquina volta com os PD máximos e as características originais. Munição, runas e componentes perdidos são repostos à parte.</span></button>}
       </div>
       <span className="te-rotulo">PA DA RODADA · LIMITE {m.paMax} PA</span>
       <div className="rb-pa-grande">
@@ -134,7 +134,7 @@ export function useRoboticista({ api, st, rank, max, acao, locked }: {
           <button key={k} type="button" className="rb-pip" aria-label={`PA ${k + 1}`} disabled={locked} data-cor={corPip(I, k)}
             onClick={() => { const n = k + 1 === I.p.n ? k : k + 1; acao({ op: "maquina", id: m.id, pa: n }, passo(`PA ${I.p.n} → ${n}`), seus(I, I.p.n, n)); }}><i /></button>)}</div>
         <span data-ia={I.ia || undefined}>{textoPa(I)}</span>
-        <button type="button" className="te-link" disabled={locked} onClick={() => acao({ op: "novaRodada" }, "Nova rodada")}>NOVA RODADA</button>
+        <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => acao({ op: "novaRodada" }, "Nova rodada")}>NOVA RODADA</button>
       </div>
       <span className="te-rotulo rb-sec">AÇÕES</span>
       <div className="rb-acoes">{m.acoes.map(x => { const n = I.p.feitas.filter(f => f === x.nome).length, cabe = I.pd > 0 && I.p.n + x.pa <= I.lim && !(x.umaVezPorRodada && n);
@@ -145,30 +145,30 @@ export function useRoboticista({ api, st, rank, max, acao, locked }: {
         </button>; })}</div>
       <span className="te-rotulo rb-sec">SISTEMAS</span>
       <p className="rb-sistemas">{m.sistemas.map(t => outros.some(o => st.tecnico?.maqs?.[o.id]?.extra?.de === m.nome && st.tecnico?.maqs?.[o.id]?.extra?.sistema === t) ? `${t} (transferido)` : t).join(" · ")}</p>
-      {I.e?.extra && <div className="rb-extra"><span>+ {I.e.extra.sistema} · de {I.e.extra.de}</span><button type="button" className="te-link" disabled={locked} onClick={() => acao({ op: "maquina", id: m.id, extra: null }, passo("Sistema removido"))}>REMOVER</button></div>}
+      {I.e?.extra && <div className="rb-extra"><span>+ {I.e.extra.sistema} · de {I.e.extra.de}</span><button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => acao({ op: "maquina", id: m.id, extra: null }, passo("Sistema removido"))}>REMOVER</button></div>}
       {rank("C") && !I.e?.extra && outros.length > 0 && <>
-        <button type="button" className="rb-receber ca-tem-dica" onClick={() => { setTransf(!transf); setTransfRasc(null); }}>{transf ? "FECHAR" : "+ RECEBER SISTEMA · 10 MIN"}<span className="ca-dica" data-pos="cima-esq" role="tooltip">Reconfiguração Modular: com 10 minutos, ferramentas e acesso físico às duas máquinas, transfira um Sistema compatível. Ele para na origem e passa a integrar esta máquina, com ações e consumíveis. Cada máquina recebe 1 Sistema adicional.</span></button>
+        <button type="button" className="botao botao--outline botao--m botao--largo ca-tem-dica" onClick={() => { setTransf(!transf); setTransfRasc(null); }}>{transf ? "FECHAR" : "+ RECEBER SISTEMA · 10 MIN"}<span className="ca-dica" data-pos="cima-esq" role="tooltip">Reconfiguração Modular: com 10 minutos, ferramentas e acesso físico às duas máquinas, transfira um Sistema compatível. Ele para na origem e passa a integrar esta máquina, com ações e consumíveis. Cada máquina recebe 1 Sistema adicional.</span></button>
         {transf && <div className="rb-grupos">{outros.map(o => <div key={o.id} className="rb-grupo">
           <div className="rb-grupo-cab"><span><ItemCategoryIcon category={o.categoria} group="Drones e robôs" size={18} color="currentColor" strokeWidth={1.1} /></span><strong>{o.nome}</strong><small>{o.tipo}</small><i /></div>
           <div className="rb-opcoes">{o.sistemas.filter(t => !transferido(o, t)).map(t => { const at = transfRasc?.de === o.nome && transfRasc.sistema === t;
             return <button key={t} type="button" className="rb-opcao" aria-pressed={at} onClick={() => setTransfRasc({ de: o.nome, sistema: t })}><i />{t}</button>; })}</div>
         </div>)}
-          <button type="button" className="te-primario" disabled={locked || !transfRasc} onClick={() => { if (!transfRasc) return; acao({ op: "maquina", id: m.id, extra: transfRasc }, `${m.nome} recebe ${transfRasc.sistema}`); setTransf(false); setTransfRasc(null); }}>RECEBER · 10 MIN</button>
+          <button type="button" className="botao te-primario" disabled={locked || !transfRasc} onClick={() => { if (!transfRasc) return; acao({ op: "maquina", id: m.id, extra: transfRasc }, `${m.nome} recebe ${transfRasc.sistema}`); setTransf(false); setTransfRasc(null); }}>RECEBER · 10 MIN</button>
         </div>}
       </>}
       {rank("A") && <>
         <span className="te-rotulo rb-sec">RECONFIGURAÇÃO DE EMERGÊNCIA · <b data-usado={!!st.uses["round:alternar"] || undefined}>{st.uses["round:alternar"] ? "USADA NA RODADA" : "1 PA · 1× POR RODADA"}</b></span>
         {I.e?.troca ? <div className="rb-troca"><span>Ativo: <b>{I.e.troca[0]}</b> · reserva: {I.e.troca[1]}</span>
-          <button type="button" className="te-link" disabled={locked} onClick={() => acao({ op: "maquina", id: m.id, troca: null }, passo("Alternância desmontada"))}>DESMONTAR</button>
-          <button type="button" className="te-uso" disabled={locked} onClick={() => acao({ op: "maquina", id: m.id, troca: [I.e!.troca![1], I.e!.troca![0]], alternar: true }, passo(`${I.e!.troca![1]} ativo`), 1)}>ALTERNAR · 1 PA</button>
+          <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => acao({ op: "maquina", id: m.id, troca: null }, passo("Alternância desmontada"))}>DESMONTAR</button>
+          <button type="button" className="botao botao--outline botao--m" disabled={locked} onClick={() => acao({ op: "maquina", id: m.id, troca: [I.e!.troca![1], I.e!.troca![0]], alternar: true }, passo(`${I.e!.troca![1]} ativo`), 1)}>ALTERNAR · 1 PA</button>
         </div> : <>
-          <button type="button" className="rb-receber ca-tem-dica" onClick={() => setPrep({ aberto: !prep.aberto, ativo: null, reserva: null })}>{prep.aberto ? "FECHAR" : "+ PREPARAR ALTERNÂNCIA · 10 MIN"}<span className="ca-dica" data-pos="cima-esq" role="tooltip">Com 10 minutos, ferramentas e os dois Sistemas em suportes compatíveis, um fica ativo e o outro em reserva. Só o ativo pode ser usado e conta para a Reconfiguração Modular. Com comunicação, Alternar Sistemas troca qual está ativo.</span></button>
+          <button type="button" className="botao botao--outline botao--m botao--largo ca-tem-dica" onClick={() => setPrep({ aberto: !prep.aberto, ativo: null, reserva: null })}>{prep.aberto ? "FECHAR" : "+ PREPARAR ALTERNÂNCIA · 10 MIN"}<span className="ca-dica" data-pos="cima-esq" role="tooltip">Com 10 minutos, ferramentas e os dois Sistemas em suportes compatíveis, um fica ativo e o outro em reserva. Só o ativo pode ser usado e conta para a Reconfiguração Modular. Com comunicação, Alternar Sistemas troca qual está ativo.</span></button>
           {prep.aberto && <div className="rb-grupos">
             <div className="rb-grupo"><div className="rb-grupo-cab"><span><ItemCategoryIcon category={m.categoria} group="Drones e robôs" size={18} color="currentColor" strokeWidth={1.1} /></span><strong>ATIVO</strong><small>{m.nome.toUpperCase()}</small><i /></div>
               <div className="rb-opcoes">{[...m.sistemas, ...(I.e?.extra ? [I.e.extra.sistema] : [])].map(t => <button key={t} type="button" className="rb-opcao" aria-pressed={prep.ativo === t} onClick={() => setPrep({ ...prep, ativo: t })}><i />{t}</button>)}</div></div>
             {outros.map(o => <div key={o.id} className="rb-grupo"><div className="rb-grupo-cab"><span><ItemCategoryIcon category={o.categoria} group="Drones e robôs" size={18} color="currentColor" strokeWidth={1.1} /></span><strong>RESERVA</strong><small>DE {o.nome.toUpperCase()}</small><i /></div>
               <div className="rb-opcoes">{o.sistemas.map(t => <button key={t} type="button" className="rb-opcao" aria-pressed={prep.reserva === t} onClick={() => setPrep({ ...prep, reserva: t })}><i />{t}</button>)}</div></div>)}
-            <button type="button" className="te-primario" disabled={locked || !prep.ativo || !prep.reserva} onClick={() => { if (prep.ativo && prep.reserva) acao({ op: "maquina", id: m.id, troca: [prep.ativo, prep.reserva] }, passo("Alternância preparada")); setPrep({ aberto: false, ativo: null, reserva: null }); }}>PREPARAR · 10 MIN</button>
+            <button type="button" className="botao te-primario" disabled={locked || !prep.ativo || !prep.reserva} onClick={() => { if (prep.ativo && prep.reserva) acao({ op: "maquina", id: m.id, troca: [prep.ativo, prep.reserva] }, passo("Alternância preparada")); setPrep({ aberto: false, ativo: null, reserva: null }); }}>PREPARAR · 10 MIN</button>
           </div>}
         </>}
       </>}
@@ -183,11 +183,11 @@ export function useRoboticista({ api, st, rank, max, acao, locked }: {
           <span><strong>{nome}</strong><small>{curta}</small></span>
         </button>; })}</div>
       <div className="te-folha-fim">
-        {intr ? <button type="button" className="te-link" disabled={locked} onClick={() => acao({ op: "intrusao", efeito: null }, "Intrusão Mecânica desmarcada", -2)}>DESMARCAR</button>
-          : <button type="button" className="te-primario" disabled={locked || !intrRasc} onClick={() => { if (intrRasc) acao({ op: "intrusao", efeito: intrRasc }, intrRasc === "acionar" ? "Intrusão Mecânica: Acionar" : "Intrusão Mecânica: Interromper", 2); }}>INTERFERIR · 2 PA</button>}
+        {intr ? <button type="button" className="botao botao--ghost botao--neutro botao--p" disabled={locked} onClick={() => acao({ op: "intrusao", efeito: null }, "Intrusão Mecânica desmarcada", -2)}>DESMARCAR</button>
+          : <button type="button" className="botao te-primario" disabled={locked || !intrRasc} onClick={() => { if (intrRasc) acao({ op: "intrusao", efeito: intrRasc }, intrRasc === "acionar" ? "Intrusão Mecânica: Acionar" : "Intrusão Mecânica: Interromper", 2); }}>INTERFERIR · 2 PA</button>}
       </div>
     </div>
   </Painel> : null;
 
-  return { chips, rodape: <button type="button" onClick={() => setPainel("maquinas")}>MÁQUINAS</button>, painel: painelView };
+  return { chips, rodape: <button type="button" className="botao botao--ghost botao--neutro botao--m" onClick={() => setPainel("maquinas")}>MÁQUINAS</button>, painel: painelView };
 }

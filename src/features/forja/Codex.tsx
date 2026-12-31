@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Key, Mono } from "./ui";
+import { Feito, Mono } from "./ui";
 import { oxanium } from "@/styles/oxanium";
 import { eventoDaForjaDisponivel } from "./atalhos";
 import { useCamada } from "@/hooks/camadas";
@@ -212,7 +212,7 @@ export function BotaoCodex({ kicker, titulo, legenda, onOpen, disabled = false }
 export function FaixaEstado({ on, confirmado, pendente, colada }: { on: boolean; confirmado: string; pendente: string; colada?: boolean }) {
   return (
     <div className={`fj-faixa ${on ? "fj-faixa--on" : ""} ${colada ? "fj-faixa--colada" : ""}`}>
-      <span className="fj-faixa__texto">{on ? `✓ ${confirmado}` : pendente}</span>
+      <span className="fj-faixa__texto">{on ? <><Feito />{confirmado}</> : pendente}</span>
       {!on && <span className="fj-faixa__pulso" />}
     </div>
   );
@@ -229,7 +229,7 @@ export function CabecalhoCodex({ icone, kicker, titulo, onClose, children }: { i
       </div>
       <div className="fj-codex-cab__acoes">
         {children}
-        {onClose && <button type="button" onClick={onClose} className="fj-fechar"><Key k="ESC" /> Fechar</button>}
+        {onClose && <button type="button" onClick={onClose} className="botao botao--outline botao--neutro botao--m fj-fechar">Fechar</button>}
       </div>
     </header>
   );
@@ -238,6 +238,6 @@ export function CabecalhoCodex({ icone, kicker, titulo, onClose, children }: { i
 /** Botão de escolha dentro do Códex (Fixar origem, Assumir classe, Sintonizar). */
 export function BotaoEscolha({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className={`fj-ch fj-escolha ${on ? "fj-escolha--on" : ""}`}>{children}</button>
+    <button type="button" onClick={onClick} className={`botao botao--m ${on ? "botao--laranja" : "botao--solid"}`}>{on && <Feito />}{children}</button>
   );
 }

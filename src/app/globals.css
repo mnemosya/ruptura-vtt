@@ -29,6 +29,8 @@
 @import "../styles/dica.css";
 /* A barra de rolagem única do app. */
 @import "../styles/rolagem.css";
+/* O pack de botões. */
+@import "../styles/botoes.css";
 
 :root {
   color-scheme: dark;

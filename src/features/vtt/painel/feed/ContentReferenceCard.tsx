@@ -95,7 +95,7 @@ export function ContentReferenceCard({
 
       {c.resumo && <p className="pn-texto">{c.resumo}</p>}
       {c.livro && (
-        <button type="button" className="rv-pn-voltar" onClick={() => abrirNoLivro(c.livro!)} data-testid="painel-feed-abrir-livro">
+        <button type="button" className="botao botao--ghost botao--p rv-pn-voltar" onClick={() => abrirNoLivro(c.livro!)} data-testid="painel-feed-abrir-livro">
           <BookOpen size={13} /> Abrir no livro
         </button>
       )}

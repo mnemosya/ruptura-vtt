@@ -8,8 +8,7 @@
  * campanha, o único estado que apareceria seria o de erro — que é um
  * estado real, mas não o que se quer revisar.
  *
- * A saída segue o padrão que o projeto já tinha adotado no
- * `CartaoTokenHover` (`dadosFixos`): uma prop opcional de dados
+ * A saída: uma prop opcional de dados
  * prontos, documentada como exclusiva de `/dev`, que curto-circuita a
  * leitura. A mesa real nunca a passa.
  *

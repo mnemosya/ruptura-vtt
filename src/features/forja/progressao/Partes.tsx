@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Star } from "lucide-react";
 import { arteSubclasse, focoSubclasse, posicaoDoFoco } from "../acervo/subclasses";
 import type { TipoPasso } from "./fluxo";
 
@@ -51,7 +51,7 @@ export interface ItemStepper {
   onIr: () => void;
 }
 
-/** O stepper das sub-etapas do Ranking: ✓ feito, número (ou ★ no "Você ganha") no atual e nos pendentes. */
+/** O stepper das sub-etapas do Ranking: ✓ feito, número (ou estrela no "Você ganha") no atual e nos pendentes. */
 export function Stepper({ itens }: { itens: ItemStepper[] }) {
   return (
     <div className="pg-stps">
@@ -63,7 +63,9 @@ export function Stepper({ itens }: { itens: ItemStepper[] }) {
             <b>
               {it.estado === "feito"
                 ? <Check size={9} strokeWidth={3.5} aria-hidden="true" />
-                : <span className="pg-stp__n">{it.tipo === "ganhos" && it.estado === "atual" ? "★" : i + 1}</span>}
+                : it.tipo === "ganhos" && it.estado === "atual"
+                  ? <Star size={9} fill="currentColor" aria-hidden="true" />
+                  : <span className="pg-stp__n">{i + 1}</span>}
             </b>
             {it.rotulo}
           </button>
@@ -87,25 +89,22 @@ export function Cabecalho({ ranking, titulo, stepper, direita }: { ranking: stri
 }
 
 export const HexRanking = ({ r }: { r: string }) => <span className="pg-hex-rank">{r}</span>;
-export const Tecla = ({ k }: { k: string }) => <span className="pg-tecla" aria-hidden="true">{k}</span>;
 
 export interface Acao { rotulo: string; onClick: () => void; desabilitado?: boolean }
 
 /**
- * Rodapé do console, com as teclas da doca da Forja: [Q] volta; avançar em
- * ciano com [E]; o fecho de um Ranking (Concluir / Selar) em âmbar, como o
- * "Selar" da Forja.
+ * Rodapé do console, como a doca da Forja: Q volta e E avança (só no teclado);
+ * avançar em ciano; o fecho de um Ranking (Concluir / Selar) em laranja.
  */
-export function Rodape({ voltar, avancar, fecho, nota, erro }: { voltar?: Acao; avancar?: Acao; fecho?: boolean; nota?: ReactNode; erro?: string | null }) {
+export function Rodape({ voltar, avancar, pronto = true, fecho, nota, erro }: { voltar?: Acao; avancar?: Acao; /** Falta decidir algo na tela: o avançar ainda não é solid. */ pronto?: boolean; fecho?: boolean; nota?: ReactNode; erro?: string | null }) {
   return (
     <footer className="pg-rod">
-      {voltar ? <button type="button" onClick={voltar.onClick} className="pg-voltar"><Tecla k="Q" />{voltar.rotulo}</button> : <span />}
+      {voltar ? <button type="button" onClick={voltar.onClick} className="botao botao--outline botao--neutro pg-voltar">{voltar.rotulo}</button> : <span />}
       <div className="pg-rod__dir">
         {erro ? <span className="pg-erro" role="alert">{erro}</span> : nota ? <span className="pg-nota">{nota}</span> : null}
         {avancar && (
-          <button type="button" onClick={avancar.onClick} disabled={avancar.desabilitado} className="pg-avancar">
-            {fecho ? <span className="pg-selar">{avancar.rotulo}</span> : <span className="pg-proximo">{avancar.rotulo}&nbsp;›</span>}
-            <Tecla k="E" />
+          <button type="button" onClick={avancar.onClick} disabled={avancar.desabilitado} className={`botao ${!pronto ? "botao--neutro" : fecho ? "botao--solid botao--laranja" : "botao--solid"} pg-avancar`}>
+            <span className="pg-avancar__rotulo">{avancar.rotulo}{fecho ? "" : "\u00a0›"}</span>
           </button>
         )}
       </div>

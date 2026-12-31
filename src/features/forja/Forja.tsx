@@ -40,7 +40,7 @@ import { Progressao, ProgressaoLateral } from "./passos/Progressao";
 import { ProgressaoFluxo } from "./progressao/ProgressaoFluxo";
 import { eventoDaForjaDisponivel } from "./atalhos";
 import { avancarRankingV12Action } from "@/features/vtt/acoes/evolucaoV12Actions";
-import { ListOrdered } from "lucide-react";
+import { ListOrdered, X } from "lucide-react";
 import { GavetaForja, ProvedorForjaCompacta, useMedidaForja } from "./compacta";
 
 export interface ForjaProps {
@@ -78,8 +78,18 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
   const [started, setStarted] = useState(false);
   const c = useCriacao({ catalogos, regiaoCampanha: regiaoFixa ?? null, rankingInicial, campaignId, semCampanha, completar });
   const { d, set, passo } = c;
-  const [view, setView] = useState({ regiao: d.regiaoId as string, classe: CLASSES_ACERVO[0].id, vertente: VERTENTES_ACERVO[0].id as string });
-  const onView = (k: keyof typeof view) => (id: string) => setView((v) => ({ ...v, [k]: id }));
+  // O que está à vista em cada passo; antes de navegar, a escolha já feita.
+  const [visto, setVisto] = useState<Partial<Vista>>({});
+  const view: Vista = {
+    regiao: visto.regiao ?? d.regiaoId,
+    antecedente: visto.antecedente ?? (d.antecedenteId || catalogos.antecedentes[0]?.slug || ANTECEDENTE_PERSONALIZADO_ID),
+    classe: visto.classe ?? (d.classeSlug || CLASSES_ACERVO[0].id),
+    vertente: visto.vertente ?? (d.vertente || VERTENTES_ACERVO[0].id),
+  };
+  const onView = (k: keyof Vista) => (id: string) => setVisto((v) => ({ ...v, [k]: id }));
+  // Pronto: o passo está completo e o que está à vista é o escolhido. Só então o avançar é o solid da tela.
+  const escolhido = ({ 1: view.regiao === d.regiaoId, 2: view.antecedente === d.antecedenteId, 4: view.classe === d.classeSlug, 7: view.vertente === d.vertente } as Record<number, boolean>)[passo] ?? true;
+  const pronto = passo === PASSOS.length - 1 || (c.passosCompletos[passo] && escolhido);
   // Sem região guardada na campanha, quem cria informa (vira o idioma da campanha).
   const regiaoCampanha = regiaoFixa ?? ((Object.keys(REGIOES_V12) as RegiaoIdV12[]).find((id) => REGIOES_V12[id].idioma === d.idiomaCampanha) ?? null);
   const setRegiaoCampanha = regiaoFixa ? undefined : (id: RegiaoIdV12) => set({ idiomaCampanha: REGIOES_V12[id].idioma });
@@ -186,19 +196,19 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
             {c.conflito && (
               <div className="fj-aviso" role="alert">
                 <span>Este rascunho foi alterado em outra janela; o salvamento foi pausado para não sobrescrever.</span>
-                <button type="button" onClick={c.recarregar} className="fj-aviso__acao">Carregar a versão salva</button>
+                <button type="button" onClick={c.recarregar} className="botao botao--outline botao--laranja botao--p">Carregar a versão salva</button>
               </div>
             )}
             {c.aviso && (
               <div className="fj-aviso" role="status">
                 <span>{c.aviso}</span>
-                <button type="button" onClick={c.dispensarAviso} aria-label="Dispensar aviso">✕</button>
+                <button type="button" onClick={c.dispensarAviso} className="botao botao--ghost botao--neutro botao--icone botao--p" aria-label="Dispensar aviso"><X aria-hidden="true" /></button>
               </div>
             )}
             {avatar.erro && (
               <div className="fj-aviso" role="alert">
                 <span>{avatar.erro}</span>
-                <button type="button" onClick={avatar.limparErro} aria-label="Dispensar aviso">✕</button>
+                <button type="button" onClick={avatar.limparErro} className="botao botao--ghost botao--neutro botao--icone botao--p" aria-label="Dispensar aviso"><X aria-hidden="true" /></button>
               </div>
             )}
             <div key={passo} className="fj-boot">{lateral({ c, catalogos, classe, view, regiaoCampanha, setRegiaoCampanha, pn, setPn, avatar: avatar.url })}</div>
@@ -207,6 +217,7 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
 
         {!fluxoProgressao && <Doca
           step={passo}
+          pronto={pronto}
           setStep={c.irPara}
           onPassos={() => setPassosAbertos(true)}
           oculto={ocultoPasso}
@@ -325,7 +336,7 @@ type AvatarDaForja = ReturnType<typeof useAvatarDaForja>;
 export function BarraTopo({ group, label, onExit, indice, identidade }: { group: string; label: string; onExit: () => void; indice?: string; identidade?: ReactNode }) {
   return (
     <header className="fj-topo">
-      <button type="button" onClick={onExit} className="fj-topo__sair">
+      <button type="button" onClick={onExit} className="botao botao--ghost botao--neutro botao--m fj-topo__sair">
         <span className="fj-topo__sair-seta" aria-hidden="true">«</span> <span className="fj-topo__sair-texto">Sair da forja</span>
       </button>
       <div className="fj-topo__placa">
@@ -448,8 +459,10 @@ function PlacaIdentidade({ d, avatar, progress, ranking, onRankingChange }: { d:
   );
 }
 
-function Doca({ step, setStep, onPassos, oculto = () => false, pendentes, podeSelar, enviando, erro, rotuloSelar, onSelar }: {
+function Doca({ step, pronto, setStep, onPassos, oculto = () => false, pendentes, podeSelar, enviando, erro, rotuloSelar, onSelar }: {
   step: number;
+  /** O passo está decidido: o avançar passa a solid. */
+  pronto: boolean;
   /** Abre a gaveta com os passos (só aparece na Forja compacta). */
   onPassos: () => void;
   /** Passo que não existe agora (Progressão com rank F): a navegação pula. */
@@ -485,22 +498,20 @@ function Doca({ step, setStep, onPassos, oculto = () => false, pendentes, podeSe
   const motivo = pendentes > 0 ? "Resolva as pendências da Revisão." : !podeSelar ? "O Selar cria o personagem dentro da mesa." : undefined;
   return (
     <footer className="fj-doca">
-      <button type="button" onClick={() => setStep(anterior(step))} className="fj-doca__voltar"><Key k="Q" /> <span className="fj-doca__voltar-seta" aria-hidden="true">‹</span> Voltar</button>
-      <button type="button" onClick={onPassos} className="fj-doca__passos" aria-label="Passos da forja" aria-haspopup="dialog">
-        <ListOrdered aria-hidden="true" size={20} strokeWidth={2} />
+      <button type="button" onClick={() => setStep(anterior(step))} className="botao botao--outline botao--neutro fj-doca__voltar"><span className="fj-doca__voltar-seta" aria-hidden="true">‹</span> Voltar</button>
+      <button type="button" onClick={onPassos} className="botao botao--outline botao--neutro botao--icone fj-doca__passos" aria-label="Passos da forja" aria-haspopup="dialog">
+        <ListOrdered aria-hidden="true" />
       </button>
       {!mostrarSelar ? (
-        <button type="button" onClick={() => setStep(proximo(step))} className="fj-doca__avancar">
-          <span className="fj-ch fj-doca__proximo">{PASSOS[proximo(step)].label} ›</span>
-          <Key k="E" />
+        <button type="button" onClick={() => setStep(proximo(step))} className={`botao ${pronto ? "botao--solid" : "botao--neutro"} fj-doca__avancar`}>
+          <span className="fj-doca__proximo">{PASSOS[proximo(step)].label} ›</span>
         </button>
       ) : (
         <div className="fj-doca__selo">
           {erro ? <span className="fj-doca__erro" role="alert">{erro}</span> : pendentes > 0 ? <Mono tom="am" className="fj-doca__pendencias">{pendentes} pendência{pendentes > 1 ? "s" : ""}</Mono> : null}
-          <button type="button" disabled={!podeSelarAgora} aria-busy={enviando} onClick={onSelar} title={motivo} className="fj-ch fj-doca__selar">
+          <button type="button" disabled={!podeSelarAgora} aria-busy={enviando} onClick={onSelar} title={motivo} className={`botao ${pronto ? "botao--solid " : ""}botao--laranja fj-doca__selar`}>
             {enviando ? "Selando…" : rotuloSelar}
           </button>
-          <Key k="E" />
         </div>
       )}
     </footer>
@@ -571,8 +582,8 @@ function Titulo({ nomeMesa, c, completar, onContinuar, onNovo, onSair, semCampan
           <MarcaRuptura />
         </div>
         <div className="fj-titulo__sub"><span className="fj-titulo__sub-fio" /><span className="fj-titulo__sub-texto">Forja de Refratário</span></div>
-        {c.estado.tipo === "erro" && <p className="fj-titulo__alerta" role="alert">Não foi possível verificar o rascunho salvo: {c.estado.mensagem} <button type="button" onClick={c.recarregar}>Tentar de novo</button></p>}
-        {c.estado.tipo === "incompativel" && <p className="fj-titulo__alerta" role="alert">{c.estado.mensagem} <button type="button" onClick={() => void onNovo()}>Descartar e começar do zero</button></p>}
+        {c.estado.tipo === "erro" && <p className="fj-titulo__alerta" role="alert">Não foi possível verificar o rascunho salvo: {c.estado.mensagem} <button type="button" onClick={c.recarregar} className="botao botao--outline botao--neutro botao--p">Tentar de novo</button></p>}
+        {c.estado.tipo === "incompativel" && <p className="fj-titulo__alerta" role="alert">{c.estado.mensagem} <button type="button" onClick={() => void onNovo()} className="botao botao--outline botao--vermelho botao--p">Descartar e começar do zero</button></p>}
         <div className="fj-titulo__menu">
           {itens.map((it) => (
             <button type="button" key={it.id} ref={it.id === primario?.id ? botaoPrimario : undefined} disabled={it.desabilitado} onClick={it.acao} className={`fj-ch-tab fj-titulo__item ${it.primario ? "fj-titulo__item--primario" : ""}`}>
@@ -590,7 +601,7 @@ function Titulo({ nomeMesa, c, completar, onContinuar, onNovo, onSair, semCampan
 }
 
 /* ================= CENTRO ================= */
-type Vista = { regiao: string; classe: string; vertente: string };
+type Vista = { regiao: string; antecedente: string; classe: string; vertente: string };
 interface Contexto {
   c: Criacao;
   catalogos: CatalogosCriacaoV12;
@@ -613,19 +624,19 @@ function centro({ c, catalogos, classe, view, onView, avatar, nomeAntecedente }:
             onClick={() => avatar.abrir()}
             onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
             onDrop={(e) => { const f = e.dataTransfer.files?.[0]; if (f) { e.preventDefault(); avatar.abrir(f); } }}>
-            <span className="fj-conceito__carregar"><Key k="U" /> {avatar.preparada ? "Trocar avatar" : "Carregar avatar"}</span>
+            <span className="fj-conceito__carregar">{avatar.preparada ? "Trocar avatar" : "Carregar avatar"}</span>
           </button>
         </div>
         {avatar.preparada && (
           <div className="fj-conceito__rodape">
-            <button type="button" onClick={avatar.remover} className="fj-conceito__remover">Remover avatar</button>
+            <button type="button" onClick={avatar.remover} className="botao botao--ghost botao--neutro botao--p">Remover avatar</button>
           </div>
         )}
       </div>
     );
     case 1: return <Carrossel items={REGIOES.map((r) => ({ id: r.id, nome: r.nome, img: r.img, top: `CAPITAL · ${r.capital.toUpperCase()}`, sub: r.tag, color: r.tint }))} value={d.regiaoId} viewId={view.regiao} onView={onView("regiao")} onPick={(id) => set({ regiaoId: id, localOrigem: id === d.regiaoId ? d.localOrigem : "" })} cta="Fixar origem" />;
-    case 2: return <Antecedente d={d} set={set} catalogos={catalogos} />;
-    case 3: return <Tracos d={d} set={set} catalogos={catalogos} />;
+    case 2: return <Antecedente d={d} set={set} catalogos={catalogos} vendo={view.antecedente} onVer={onView("antecedente")} />;
+    case 3: return <Tracos d={d} set={set} catalogos={catalogos} completo={c.passosCompletos[3]} />;
     case 4: return <Carrossel items={CLASSES_ACERVO.filter((x) => catalogos.classes.some((k) => k.slug === x.id)).map((x) => ({ id: x.id, nome: x.nome, img: x.arte, top: `CLASSE · ${x.sigla}`, sub: x.papel, posicaoArte: x.id === "face" ? "67% top" : x.id === "ancora" ? "35% top" : x.id === "combatente" ? "58% top" : undefined, escalaArte: x.id === "ancora" ? 1.14 : undefined }))} value={d.classeSlug} viewId={view.classe} onView={onView("classe")} onPick={c.trocarClasse} cta="Assumir classe" />;
     case 5: return <Atributos d={d} set={set} perfis={perfisAtributosV12(catalogos.classes, d.classeSlug)} avatar={avatar.url} progress={c.sincronia} nomeAntecedente={nomeAntecedente} onNavigate={c.irPara} />;
     case 6: return <Pericias d={d} set={set} catalogos={catalogos} classe={classe} irParaClasse={() => c.irPara(4)} />;

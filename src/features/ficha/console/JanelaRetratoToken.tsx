@@ -214,7 +214,7 @@ export function JanelaRetratoToken({
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <button type="button" className="rt-sec" onClick={() => inputRef.current?.click()} disabled={enviando}><ImageUp size={14} strokeWidth={2} aria-hidden="true" />Escolher outra</button>
+                    <button type="button" className="botao botao--outline botao--neutro botao--p" onClick={() => inputRef.current?.click()} disabled={enviando}><ImageUp size={14} strokeWidth={2} aria-hidden="true" />Escolher outra</button>
                     <span className="rt-dica">Arraste a imagem dentro da moldura</span>
                   </div>
                   {!semEstilo && <>
@@ -259,7 +259,7 @@ export function JanelaRetratoToken({
             )}
             {erro ? <p className="rt-erro" role="alert">{erro}</p> : aviso ? <p className="rt-erro rt-aviso">{aviso}</p> : null}
           </div>
-          <div className="rtm-rodape"><button type="button" className="rtm-rolar" disabled={!url || enviando} onClick={() => void usar()}>{enviando ? "Enviando…" : "Usar retrato"}</button></div>
+          <div className="rtm-rodape"><button type="button" className="botao botao--neutro botao--largo" disabled={!url || enviando} onClick={() => void usar()}>{enviando ? "Enviando…" : "Usar retrato"}</button></div>
         </div></div>
       </div>
     </div>,

@@ -46,7 +46,7 @@ export class ConsoleErrorBoundary extends Component<Props, State> {
         <div className="rc-tab-vazio" role="alert" style={{ minHeight: 200 }}>
           <span>Não foi possível mostrar esta parte do Console.</span>
           <span className="rc-vazio">{this.state.erro.message}</span>
-          <button type="button" className="rc-ghost" onClick={() => this.setState({ erro: null })}>
+          <button type="button" className="botao botao--neutro" onClick={() => this.setState({ erro: null })}>
             Tentar de novo
           </button>
         </div>

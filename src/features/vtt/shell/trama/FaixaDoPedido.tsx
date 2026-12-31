@@ -35,8 +35,8 @@ export function FaixaDoPedido({ trama, pedido: p, rodada, curta, ocupado, onLibe
       )}
       {!curta && (teste && pronto ? <span className="tx"><b className="rs">{f.nome}</b><small title={detalhe}>{detalhe}</small></span> : detalhe && !teste ? <span className="tx"><small title={detalhe} style={{ margin: 0 }}>{detalhe}</small></span> : null)}
       <span className="vao" />
-      <Botao className="bt" disabled={ocupado} onClick={onRecusar} data-testid="trama-recusar">Recusar</Botao>
-      <Botao className="prim" disabled={ocupado || !pronto} onClick={() => onLiberar(defesa ?? undefined)} data-testid="trama-liberar">Liberar</Botao>
+      <Botao className="botao botao--neutro botao--outline botao--m" disabled={ocupado} onClick={onRecusar} data-testid="trama-recusar">Recusar</Botao>
+      <Botao className="botao botao--solid botao--m" disabled={ocupado || !pronto} onClick={() => onLiberar(defesa ?? undefined)} data-testid="trama-liberar">Liberar</Botao>
     </div>
   );
 }
