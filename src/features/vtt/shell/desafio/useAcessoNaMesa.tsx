@@ -6,7 +6,7 @@
  * monta `camada`.
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { lerOperadorDaPortaAction, type OperadorDaPorta } from "../../acoes/desafioActions";
 import { tentativasPorAcao } from "../../dominio/desafioAcesso";
 import type { EstadoPorta } from "../../dominio/paredes";
@@ -16,17 +16,20 @@ import type { useParedesDaCena } from "../useParedesDaCena";
 import { CartaoPortaTrancada, JanelaAcessar } from "./JanelaAcessar";
 import { CartaoContramedida, JanelaNarrador, ListaDeModelos, type GravarDesafio } from "./JanelaNarrador";
 import { useDesafiosDaCena } from "./useDesafiosDaCena";
+import { NOME_DA_PORTA, type PontoDaProva } from "../../combate/prova";
 
 /** Total do marcador criado pela Contramedida: o "breve" do capítulo de Marcadores, igual ao formulário. */
 const SEGMENTOS_DO_ALARME = 4;
 export interface TokenOperador { id: string; sigla: string; q: number; r: number }
 type Tela = { id: string; tela: "cartao" | "janela" | "lista"; ajustando?: boolean; tokenId?: string };
 
-export function useAcessoNaMesa({ campaignId, sceneId, narrador, portas, paredes, operadores, preferido, naTela, assentar, marcadores, usarPorta, onErro }: {
+export function useAcessoNaMesa({ campaignId, sceneId, narrador, portas: soPortas, pontos, paredes, operadores, preferido, naTela, assentar, marcadores, usarPorta, onErro, onArrombar }: {
   campaignId: string; sceneId: string | null;
   /** Tela do narrador; falso também quando ele "vê como" um personagem. */
   narrador: boolean;
   portas: readonly PortaNoMapa[];
+  /** Pontos de Interesse: podem ter desafio como uma porta. */
+  pontos: readonly { id: string; nome: string; q: number; r: number }[];
   paredes: Pick<ReturnType<typeof useParedesDaCena>, "aplicarPorta" | "versaoDesafios" | "reler">;
   /** Tokens que esta pessoa controla. */
   operadores: readonly TokenOperador[];
@@ -38,9 +41,17 @@ export function useAcessoNaMesa({ campaignId, sceneId, narrador, portas, paredes
   marcadores: Pick<ReturnType<typeof useMarcadoresDaCampanha>, "marcadores" | "criar" | "remover">;
   usarPorta: (id: string, estado: EstadoPorta) => Promise<{ ok: boolean; erro?: string }>;
   onErro: (erro: string | null) => void;
+  /** Abre o teste de Arrombar de quem está na porta ou no ponto. */
+  onArrombar: (tokenId: string, alvo: PontoDaProva & { ancora: { x: number; y: number } }) => void;
 }) {
   const banco = useDesafiosDaCena({ campaignId, sceneId, versao: paredes.versaoDesafios, onPorta: paredes.aplicarPorta, onRecusa: paredes.reler });
   const { desafios } = banco;
+  /** O ponto entra como uma porta sem parede: trancada enquanto o desafio dele não foi superado. */
+  const nomeDoPonto = useMemo(() => new Map(pontos.map((p) => [p.id, p.nome])), [pontos]);
+  const portas = useMemo<readonly PortaNoMapa[]>(() => [...soPortas, ...pontos.map((p) => {
+    const d = desafios.get(p.id);
+    return { abertura: { id: p.id, estado: d && !d.superado ? "trancada" : "fechada" }, centro: { q: p.q, r: p.r } } as unknown as PortaNoMapa;
+  })], [soPortas, pontos, desafios]);
   const [aberto, setAberto] = useState<Tela | null>(null);
   const [operador, setOperador] = useState<{ chave: string; dados: OperadorDaPorta } | null>(null);
   const [auxilios, setAuxilios] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -119,6 +130,7 @@ export function useAcessoNaMesa({ campaignId, sceneId, narrador, portas, paredes
 
   const abrirPorta = async (id: string) => {
     fechar();
+    if (nomeDoPonto.has(id)) return;
     const r = await usarPorta(id, "aberta");
     if (!r.ok) onErro(r.erro ?? "A porta não mudou.");
   };
@@ -153,7 +165,7 @@ export function useAcessoNaMesa({ campaignId, sceneId, narrador, portas, paredes
       <JanelaNarrador key={`${id}:${aberto.ajustando ? "a" : "j"}`} desafio={desafio} estado={estado} porta={ponto}
         temMarcador={marcadorVivo(desafio.narrador?.marcadorId)} temDesfazer={banco.temDesfazer(id)} comecaAjustando={aberto.ajustando}
         onGravar={gravar} onMarcador={() => void marcadorDe(porta)()} onDesfazer={() => desfazer(id)} onPronto={() => banco.esquecerDesfazer(id)}
-        onTrocarModelo={() => setAberto({ id, tela: "lista" })} onAbrir={() => void abrirPorta(id)} onFechar={fechar} />
+        onTrocarModelo={() => setAberto({ id, tela: "lista" })} onTirar={() => gravar(null, { desfazivel: true })} onAbrir={() => void abrirPorta(id)} onFechar={fechar} noPonto={nomeDoPonto.get(id)} />
     ) : (
       <ListaDeModelos desafio={desafio} porta={ponto} temDesfazer={banco.temDesfazer(id)}
         onEscolher={(g, doZero) => {
@@ -163,7 +175,7 @@ export function useAcessoNaMesa({ campaignId, sceneId, narrador, portas, paredes
         }}
         onVoltar={() => setAberto({ id, tela: "janela" })}
         onTirar={() => gravar(null, { desfazivel: true })}
-        onDesfazer={() => desfazer(id)} onFechar={fechar} />
+        onDesfazer={() => desfazer(id)} onFechar={fechar} noPonto={nomeDoPonto.get(id)} />
     );
   } else if (aberto && porta && desafio && aberto.tokenId) {
     const id = aberto.id, tokenId = aberto.tokenId, ponto = naTela(porta.centro);
@@ -171,7 +183,8 @@ export function useAcessoNaMesa({ campaignId, sceneId, narrador, portas, paredes
     camada = aberto.tela === "cartao" && ponto ? (
       <CartaoPortaTrancada desafio={desafio} porta={ponto} operador={dados} auxilios={aux}
         onAuxilios={(n) => setAuxilios((m) => new Map(m).set(id, n))}
-        onAcessar={() => setAberto({ id, tela: "janela", tokenId })} onFechar={fechar} />
+        onAcessar={() => setAberto({ id, tela: "janela", tokenId })} onFechar={fechar} noPonto={nomeDoPonto.get(id)}
+        onArrombar={nomeDoPonto.has(id) ? undefined : () => { fechar(); onArrombar(tokenId, { id, nome: NOME_DA_PORTA, faz: "arrombar", ancora: ponto }); }} />
     ) : (
       <JanelaAcessar key={`${id}:${tokenId}`} desafio={desafio} trancada={porta.abertura.estado === "trancada"} porta={ponto}
         token={{ id: tokenId, sigla: operadores.find((t) => t.id === tokenId)?.sigla ?? "" }}
@@ -184,7 +197,7 @@ export function useAcessoNaMesa({ campaignId, sceneId, narrador, portas, paredes
           return r.ok;
         }}
         onEncerrar={async () => dizerErro(await banco.encerrar(id, tokenId))}
-        onAbrir={() => void abrirPorta(id)} onFechar={fechar} />
+        onAbrir={() => void abrirPorta(id)} onFechar={fechar} noPonto={nomeDoPonto.get(id)} />
     );
   }
 

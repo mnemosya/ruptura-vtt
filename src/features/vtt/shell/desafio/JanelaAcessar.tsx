@@ -3,8 +3,9 @@
 /** O que o jogador vê na porta com desafio: o cartão "Porta trancada" e a janela "Acessar". */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CircleStop, CircleUserRound, DoorOpen, Lock, LockOpen, Minus, MouseRight, Plus, Toolbox, UsersRound, X, type LucideIcon } from "lucide-react";
+import { Check, CircleStop, CircleUserRound, DoorOpen, Hammer, Lock, LockOpen, Minus, MouseRight, Plus, Toolbox, UsersRound, X, type LucideIcon } from "lucide-react";
 import { ACCESS_ACTION_PA } from "@/lib/rulesetV12/accessChallenge";
+import { PA_DE_ARROMBAR } from "../../combate/prova";
 import {
   AUXILIOS_MAX, type DesafioAcesso, geometriaDoCaminho, type LeituraFeita, requisitos, tentativasPorAcao, valoresDescartados, valoresSabidos,
 } from "../../dominio/desafioAcesso";
@@ -16,7 +17,9 @@ import { Botao, Hexagono, IconeHex, JanelaDesafio, Leituras, Meta } from "./peca
 const icone = (Icone: LucideIcon) => <Icone size={18} strokeWidth={1.7} aria-hidden="true" />;
 const ordinal = (i: number) => `${i + 1}ª posição`;
 
-export function CartaoPortaTrancada({ desafio: d, porta, operador, auxilios, onAuxilios, onAcessar, onFechar }: {
+export function CartaoPortaTrancada({ desafio: d, porta, operador, auxilios, onAuxilios, onAcessar, onArrombar, onFechar, noPonto }: {
+  /** Abre o teste de Arrombar (2 PA). */ onArrombar?: () => void;
+  /** Nome do Ponto de Interesse, quando o desafio não é de uma porta. */ noPonto?: string;
   desafio: DesafioAcesso; porta: { x: number; y: number };
   /** `null` enquanto a ficha não chegou. */
   operador: OperadorDaPorta | null;
@@ -26,7 +29,7 @@ export function CartaoPortaTrancada({ desafio: d, porta, operador, auxilios, onA
   const req = requisitos(d.mecanica);
   const max = operador ? tentativasPorAcao(operador.nivel, auxilios) : null;
   return (
-    <CartaoNoPalco ancora={porta} folga={37} junto={d.id} titulo="Porta trancada" refazer={`${!!operador}${d.tolerancia}`} onFechar={() => onFechar()} testId="acesso-cartao">
+    <CartaoNoPalco ancora={porta} folga={37} junto={d.id} titulo={noPonto ?? "Porta trancada"} refazer={`${!!operador}${d.tolerancia}${!!onArrombar}`} onFechar={() => onFechar()} testId="acesso-cartao">
       <div className="da cc">
         <Meta desafio={d} travada />
         {d.tolerancia === 0 && d.contramedida && <div className="cm"><b>Contramedida</b>{d.contramedida}</div>}
@@ -46,12 +49,14 @@ export function CartaoPortaTrancada({ desafio: d, porta, operador, auxilios, onA
           </span>
         </div>
         <Linha icone={icone(LockOpen)} nome="Acessar" pa={ACCESS_ACTION_PA} desligada={d.presa || !operador} data-testid="acesso-acessar" onClick={onAcessar} />
+        {onArrombar && <Linha icone={icone(Hammer)} nome="Arrombar" pa={PA_DE_ARROMBAR} desligada={!operador} data-testid="acesso-arrombar" onClick={onArrombar} />}
       </div>
     </CartaoNoPalco>
   );
 }
 
-export function JanelaAcessar({ desafio: d, trancada, porta, token, tentativas, riscos, onRiscos, onTentar, onEncerrar, onAbrir, onFechar }: {
+export function JanelaAcessar({ desafio: d, trancada, porta, token, tentativas, riscos, onRiscos, onTentar, onEncerrar, onAbrir, onFechar, noPonto }: {
+  /** Nome do Ponto de Interesse, quando o desafio não é de uma porta. */ noPonto?: string;
   desafio: DesafioAcesso; trancada: boolean; porta: { x: number; y: number } | null;
   token: { id: string; sigla: string };
   /** Tentativas de uma ação nova: perícia e Auxílios. */
@@ -154,15 +159,15 @@ export function JanelaAcessar({ desafio: d, trancada, porta, token, tentativas, 
           <IconeHex className="fim" icone={livre ? LockOpen : Lock} tamanho={17} traco={2} />
         </div>
         <NomesDosDados dados={d.dados} colunas={g.colunas} />
-        {livre ? <div className="leg ve"><b>{d.superado ? "Proteção superada" : "Porta destrancada"}</b></div>
+        {livre ? <div className="leg ve"><b>{d.superado || noPonto ? "Proteção superada" : "Porta destrancada"}</b></div>
           : fim ? <div className="leg am">Fim da ação{fim.antes > fim.depois && <> · Tolerância <b>{fim.antes} → {fim.depois}</b></>}</div>
             : mexeu && repetida ? <div className="leg">Combinação já tentada</div>
               : <div className="leg">Tentativa <b>{acao ? acao.feitas + 1 : 1} de {acao ? acao.max : tentativas}</b></div>}
       </div>
       {zerou && d.contramedida && <div className="cm"><b>Contramedida</b>{d.contramedida}</div>}
       <div className="acao">
-        {livre ? <Botao className="prim" onClick={onAbrir} data-testid="acesso-abrir"><DoorOpen size={18} strokeWidth={2.2} aria-hidden />Abrir a porta</Botao>
-          : <Botao className="prim" onClick={() => void tentar()} disabled={trava} data-testid="acesso-tentar">Tentar{!acao && <em>{ACCESS_ACTION_PA} PA</em>}<span className="jf-kbd">Enter</span></Botao>}
+        {livre ? <Botao className="botao botao--largo" onClick={onAbrir} data-testid="acesso-abrir">{noPonto ? "Fechar" : <><DoorOpen size={18} strokeWidth={2.2} aria-hidden />Abrir a porta</>}</Botao>
+          : <Botao className="botao botao--largo" onClick={() => void tentar()} disabled={trava} data-testid="acesso-tentar">Tentar{!acao && <em>{ACCESS_ACTION_PA} PA</em>}</Botao>}
       </div>
       {d.leituras.length > 0 && (
         <Leituras desafio={d} rotulo="Leituras" altura={zerou ? 126 : 180} sobre={setSobre} novas={aoAbrir} igual={conf ? (i, v) => sel[i] === v : undefined} />
@@ -170,7 +175,7 @@ export function JanelaAcessar({ desafio: d, trancada, porta, token, tentativas, 
       {!livre && (acao || conf) && (
         <div className="rod">
           {acao && (
-            <Botao className="jf-quieto" onClick={() => void encerrar()} disabled={ocupado} style={{ color: "#8fb0c2" }} data-testid="acesso-encerrar">
+            <Botao className="botao botao--neutro botao--ghost botao--p" onClick={() => void encerrar()} disabled={ocupado} data-testid="acesso-encerrar">
               <CircleStop size={14} strokeWidth={2} aria-hidden />Encerrar ação{d.tolerancia > 0 && <em>−1 Tolerância</em>}
             </Botao>
           )}

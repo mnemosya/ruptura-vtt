@@ -26,8 +26,8 @@ const ICONE: Record<Contramedida, LucideIcon> = {
   emperrar: Wrench, bloquear: Ban, alarme: Siren, alterar: RefreshCw, sinais: FingerprintPattern, outra: ShieldAlert,
 };
 const ESCOLHAS: Contramedida[] = ["emperrar", "bloquear", "alarme", "alterar", "sinais"];
-const Quieto = ({ icone: Icone, traco = 2, children, ...p }: { icone?: LucideIcon; traco?: number; children: ReactNode; onClick: () => void; style?: React.CSSProperties; "data-testid"?: string }) => (
-  <Botao className="jf-quieto" {...p}>{Icone && <Icone size={14} strokeWidth={traco} aria-hidden />}{children}</Botao>
+const Quieto = ({ icone: Icone, traco = 2, destaque, children, ...p }: { icone?: LucideIcon; traco?: number; destaque?: boolean; children: ReactNode; onClick: () => void; style?: React.CSSProperties; "data-testid"?: string }) => (
+  <Botao className={`botao ${destaque ? "" : "botao--neutro "}botao--ghost botao--p`} {...p}>{Icone && <Icone size={14} strokeWidth={traco} aria-hidden />}{children}</Botao>
 );
 
 /** Recomeça as tentativas: o Código ou os dados mudaram. */
@@ -36,7 +36,8 @@ const RECOMECO = { leituras: [], acoes: {}, reveladas: [], riscos: [], marcadorI
 export const codigoAlterado = (d: DesafioAcesso): Partial<DesafioGravado> => ({ ...RECOMECO, codigo: rolarCodigo(d.dados), tolerancia: d.toleranciaMax });
 export const toleranciaReposta = (d: DesafioAcesso): Partial<DesafioGravado> => ({ tolerancia: d.toleranciaMax, acoes: {}, marcadorId: null });
 
-export function ListaDeModelos({ desafio, porta, temDesfazer, onEscolher, onVoltar, onTirar, onDesfazer, onFechar }: {
+export function ListaDeModelos({ desafio, porta, temDesfazer, onEscolher, onVoltar, onTirar, onDesfazer, onFechar, noPonto }: {
+  /** Nome do Ponto de Interesse, quando o desafio não é de uma porta. */ noPonto?: string;
   desafio: DesafioAcesso | null; porta: Ponto | null; temDesfazer: boolean;
   onEscolher: (g: DesafioGravado, doZero: boolean) => void; onVoltar: () => void; onTirar: () => void; onDesfazer: () => void; onFechar: () => void;
 }) {
@@ -57,7 +58,7 @@ export function ListaDeModelos({ desafio, porta, temDesfazer, onEscolher, onVolt
       </div>
       {(desafio || temDesfazer) && (
         <div className="rod">
-          {desafio ? <><Quieto onClick={onVoltar}>Voltar</Quieto><Quieto icone={Trash2} onClick={onTirar} data-testid="desafio-tirar">Tirar da porta</Quieto></>
+          {desafio ? <><Quieto onClick={onVoltar}>Voltar</Quieto><Quieto icone={Trash2} onClick={onTirar} data-testid="desafio-tirar">{noPonto ? "Tirar a proteção" : "Tirar da porta"}</Quieto></>
             : <Quieto icone={Undo2} onClick={onDesfazer}>Desfazer</Quieto>}
         </div>
       )}
@@ -75,10 +76,10 @@ function AcoesDaContramedida({ desafio: d, temMarcador, onGravar, onMarcador }: 
     <>
       {c === "alarme" && (temMarcador
         ? <div className="feito"><Check size={17} strokeWidth={2.6} aria-hidden />Marcador de Pressão criado</div>
-        : <Botao className="prim" onClick={onMarcador} style={{ letterSpacing: ".1em" }}><ChartPie size={17} strokeWidth={2.2} aria-hidden />Criar Marcador de Pressão</Botao>)}
-      {c === "alterar" && <Botao className="prim" onClick={() => onGravar(codigoAlterado(d), { desfazivel: true })}><RefreshCw size={17} strokeWidth={2.2} aria-hidden />Alterar o Código</Botao>}
-      {d.presa ? <Botao className="prim" onClick={repor}><RotateCcw size={17} strokeWidth={2.2} aria-hidden />Repor Tolerância</Botao>
-        : c !== "alterar" && <Botao className="sec" onClick={repor}><RotateCcw size={14} strokeWidth={2} aria-hidden />Repor Tolerância</Botao>}
+        : <Botao className="botao botao--solid botao--largo" onClick={onMarcador}><ChartPie size={17} strokeWidth={2.2} aria-hidden />Criar Marcador de Pressão</Botao>)}
+      {c === "alterar" && <Botao className="botao botao--solid botao--largo" onClick={() => onGravar(codigoAlterado(d), { desfazivel: true })}><RefreshCw size={17} strokeWidth={2.2} aria-hidden />Alterar o Código</Botao>}
+      {d.presa ? <Botao className={c === "alarme" && !temMarcador ? "botao botao--neutro botao--largo" : "botao botao--solid botao--largo"} onClick={repor}><RotateCcw size={17} strokeWidth={2.2} aria-hidden />Repor Tolerância</Botao>
+        : c !== "alterar" && <Botao className="botao botao--neutro botao--largo" onClick={repor}><RotateCcw size={14} strokeWidth={2} aria-hidden />Repor Tolerância</Botao>}
     </>
   );
 }
@@ -102,7 +103,9 @@ export function CartaoContramedida({ desafio, porta, temMarcador, onGravar, onMa
   );
 }
 
-export function JanelaNarrador({ desafio: d, estado, porta, temMarcador, temDesfazer, comecaAjustando, onGravar, onMarcador, onDesfazer, onPronto, onTrocarModelo, onAbrir, onFechar }: {
+export function JanelaNarrador({ desafio: d, estado, porta, temMarcador, temDesfazer, comecaAjustando, onGravar, onMarcador, onDesfazer, onPronto, onTrocarModelo, onTirar, onAbrir, onFechar, noPonto }: {
+  /** Tira o desafio daqui; o Desfazer traz de volta. */ onTirar: () => void;
+  /** Nome do Ponto de Interesse, quando o desafio não é de uma porta. */ noPonto?: string;
   desafio: DesafioAcesso; estado: EstadoPorta; porta: Ponto | null;
   temMarcador: boolean; temDesfazer: boolean; comecaAjustando?: boolean;
   onGravar: GravarDesafio; onMarcador: () => void; onDesfazer: () => void;
@@ -207,7 +210,7 @@ export function JanelaNarrador({ desafio: d, estado, porta, temMarcador, temDesf
           </div>
         ) : <NomesDosDados dados={d.dados} colunas={g.colunas} />}
         {dica ? <div className="leg"><b>{dica}</b></div>
-          : livre ? <div className="leg ve"><b>{d.superado ? "Proteção superada" : "Porta destrancada"}</b></div>
+          : livre ? <div className="leg ve"><b>{d.superado || noPonto ? "Proteção superada" : "Porta destrancada"}</b></div>
             : !ajusta && acao && ultima ? <div className="leg">{ultima.op.nome} · Tentativa <b>{acao.feitas + 1} de {acao.max}</b></div>
               : !ajusta && ultima?.f && ultima.f.depois === d.tolerancia ? <div className="leg am">Fim da ação{ultima.f.antes > ultima.f.depois && <> · Tolerância <b>{ultima.f.antes} → {ultima.f.depois}</b></>}</div>
                 : <div className="leg os"><EyeOff size={13} strokeWidth={2} aria-hidden />Só você vê o Código</div>}
@@ -247,7 +250,7 @@ export function JanelaNarrador({ desafio: d, estado, porta, temMarcador, temDesf
               <div className="acao duo"><AcoesDaContramedida desafio={d} temMarcador={temMarcador} onGravar={onGravar} onMarcador={onMarcador} /></div>
             </>
           )}
-          {estado === "fechada" && <div className="acao"><Botao className="prim" onClick={onAbrir}><DoorOpen size={18} strokeWidth={2.2} aria-hidden />Abrir a porta</Botao></div>}
+          {estado === "fechada" && !noPonto && <div className="acao"><Botao className="botao botao--solid botao--largo" onClick={onAbrir}><DoorOpen size={18} strokeWidth={2.2} aria-hidden />Abrir a porta</Botao></div>}
           {ultima && (
             <Leituras desafio={d} rotulo="Tentativas" sobre={setSobre} novas={aoAbrir} verPosicao
               altura={zerou ? (g.alto && !d.presa && n.contramedida !== "alterar" ? 72 : 108) : 180} />
@@ -261,8 +264,9 @@ export function JanelaNarrador({ desafio: d, estado, porta, temMarcador, temDesf
             : <Quieto icone={LockOpen} onClick={() => onGravar({}, { estado: "fechada", desfazivel: true })}>Destrancar</Quieto>}
         <span style={{ display: "flex", marginLeft: "auto" }}>
           {temDesfazer && <Quieto icone={Undo2} onClick={onDesfazer} data-testid="desafio-desfazer">Desfazer</Quieto>}
+          {!ajusta && <Quieto icone={Trash2} onClick={onTirar} data-testid="desafio-tirar-daqui">{noPonto ? "Tirar a proteção" : "Tirar da porta"}</Quieto>}
           {!livre && !ajusta && <Quieto icone={SlidersHorizontal} onClick={() => setAjusta(true)} data-testid="desafio-ajustar">Ajustar</Quieto>}
-          {ajusta && <Quieto icone={Check} traco={2.4} onClick={() => { setAjusta(false); onPronto(); }} style={{ color: "#00d4ff" }}>Pronto</Quieto>}
+          {ajusta && <Quieto icone={Check} traco={2.4} destaque onClick={() => { setAjusta(false); onPronto(); }}>Pronto</Quieto>}
         </span>
       </div>
     </JanelaDesafio>

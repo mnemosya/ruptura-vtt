@@ -18,7 +18,7 @@ import { areaUtilDoMapa } from "../AcoesAreaFlutuantes";
 
 /** Todo botão das janelas: `rv-mt-da` é o que o chassi da mesa deixa sem chanfro. */
 export function Botao({ className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" {...p} className={`rv-mt-da u ${className}`} />;
+  return <button type="button" {...p} className={className.startsWith("botao") ? className : `rv-mt-da u ${className}`} />;
 }
 
 export function Hexagono() {

@@ -17,7 +17,7 @@
  * simples, sem tentar mesclar histórias concorrentes).
  */
 
-export type FerramentaId = "interagir" | "dados" | "medir" | "marcar" | "desenhar" | "texto" | "terreno" | "objetos" | "imagens" | "areas" | "rodadas" | "marcadores" | "ambiente" | "luz";
+export type FerramentaId = "interagir" | "dados" | "medir" | "marcar" | "desenhar" | "texto" | "terreno" | "objetos" | "imagens" | "areas" | "rodadas" | "marcadores" | "ambiente" | "luz" | "pontos";
 
 export const ROTULO_FERRAMENTA: Record<FerramentaId, string> = {
   interagir: "Interagir",
@@ -34,6 +34,7 @@ export const ROTULO_FERRAMENTA: Record<FerramentaId, string> = {
   marcadores: "Marcadores",
   ambiente: "Ambiente",
   luz: "Luz",
+  pontos: "Ponto de Interesse",
 };
 
 export const ATALHO_FERRAMENTA: Record<FerramentaId, string> = {
@@ -56,9 +57,11 @@ export const ATALHO_FERRAMENTA: Record<FerramentaId, string> = {
   marcadores: "K",
   ambiente: "B",
   luz: "U",
+  // P ficou livre quando Apontar virou gesto.
+  pontos: "P",
 };
 
-const TECLA_PARA_FERRAMENTA: Record<string, FerramentaId> = { v: "interagir", r: "dados", m: "medir", d: "marcar", f: "desenhar", x: "texto", t: "terreno", o: "objetos", i: "imagens", a: "areas", l: "rodadas", k: "marcadores", b: "ambiente", u: "luz" };
+const TECLA_PARA_FERRAMENTA: Record<string, FerramentaId> = { v: "interagir", r: "dados", m: "medir", d: "marcar", f: "desenhar", x: "texto", t: "terreno", o: "objetos", i: "imagens", a: "areas", l: "rodadas", k: "marcadores", b: "ambiente", u: "luz", p: "pontos" };
 
 /**
  * Ferramentas visíveis pro papel — Terreno e Rodadas são do narrador;
@@ -84,7 +87,7 @@ export function ferramentasParaPapel(ehNarrador: boolean): FerramentaId[] {
   // narrador (RLS de `vtt_markers`) — a ferramenta não tem o que oferecer
   // a quem não pode escrever.
   // Ambiente (clima, fumaça e névoa da cena) e Luz também são montagem de mesa.
-  return ehNarrador ? [...base, "rodadas", "terreno", "objetos", "imagens", "marcadores", "ambiente", "luz"] : base;
+  return ehNarrador ? [...base, "rodadas", "terreno", "objetos", "imagens", "marcadores", "ambiente", "luz", "pontos"] : base;
 }
 
 /**

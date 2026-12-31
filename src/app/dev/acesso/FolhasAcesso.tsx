@@ -102,7 +102,7 @@ export function FolhasAcesso({ tela, caso }: { tela: string; caso: number }) {
         {(vista === "narrador" || vista === "zero") && d && (
           <JanelaNarrador key={vista} desafio={d} estado={estado} porta={PORTA} temMarcador={marcador} temDesfazer={pilha.current.length > 0} comecaAjustando={vista === "zero"}
             onGravar={mudar} onMarcador={() => { mudar({ marcadorId: "m" }, { desfazivel: true }); setMarcador(true); }} onDesfazer={desfazer}
-            onPronto={() => { pilha.current = []; setD({ ...d }); }} onTrocarModelo={() => setVista("lista")} onAbrir={() => setEstado("aberta")} onFechar={() => setVista("contramedida")} />
+            onPronto={() => { pilha.current = []; setD({ ...d }); }} onTrocarModelo={() => setVista("lista")} onTirar={() => mudar(null, { desfazivel: true })} onAbrir={() => setEstado("aberta")} onFechar={() => setVista("contramedida")} />
         )}
         {vista === "contramedida" && d && (
           <CartaoContramedida desafio={d} porta={PORTA} temMarcador={marcador} onGravar={mudar} onMarcador={() => setMarcador(true)} onVer={() => setVista("narrador")} onFechar={nada} />

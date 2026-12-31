@@ -10,7 +10,7 @@
 
 import { esperaDeDica } from "@/components/ui/dicaQuente";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, CopyPlus, RotateCcw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ChevronDown, Type, Palette, ScanEye } from "lucide-react";
+import { MousePointer2, Ruler, PaintBucket, MapPin, MapPinPlus, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, CopyPlus, RotateCcw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ChevronDown, Type, Palette, ScanEye } from "lucide-react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
@@ -196,6 +196,7 @@ import { GerenciadorCenas } from "./cenas/GerenciadorCenas";
 import { esquecerCenaVista, gravarCenaVista, lerCenaVista } from "./cenas/modelo";
 import { CartaoObjeto } from "./shell/CartaoObjeto";
 import { useAcessoNaMesa } from "./shell/desafio/useAcessoNaMesa";
+import { usePontosDaCena, usePontosNaMesa } from "./shell/pontos/usePontosNaMesa";
 import type { PontoDaProva } from "./combate/prova";
 import { ALCANCE_CAMERA_M, CONE_CAMERA, metrosAteOPonto, naCamera, type OlharDaTrama } from "./dominio/tramaNoMapa";
 import { useTramaNaMesa } from "./shell/trama/useTramaNaMesa";
@@ -264,7 +265,7 @@ const COR_MARCA_HEX: Record<string, string> = {
 const ICONE_FERRAMENTA: Record<FerramentaId, typeof MousePointer2> = {
   interagir: MousePointer2, dados: Dices, medir: Ruler, marcar: MapPin, terreno: PaintBucket, objetos: Box,
   imagens: Images, areas: Hexagon, rodadas: Swords,
-  desenhar: Pencil, texto: Type, marcadores: ChartPie, ambiente: CloudRainWind, luz: Lightbulb,
+  desenhar: Pencil, texto: Type, marcadores: ChartPie, ambiente: CloudRainWind, luz: Lightbulb, pontos: MapPinPlus,
 };
 const ICONES_TRILHA_COMPACTA = new Set<FerramentaId>([
   "interagir", "dados", "medir", "marcar", "desenhar", "terreno",
@@ -7624,11 +7625,22 @@ export function VttClient({
     executarComando({ rotulo: ligar ? "Acender a luz" : "Apagar a luz", autorId: usuarioId ?? "", executar: () => repetir(ligar), desfazer: () => repetir(!ligar) });
     return null;
   };
+  const testarNoPontoRef = useRef<(tokenId: string, ponto: PontoDaProva & { ancora: { x: number; y: number } }) => void>(() => {});
+  const bancoDePontos = usePontosDaCena(campaignId, estadoCena?.cena.id ?? null, ehNarrador && !vistaDeJogador, setErroAcao);
   const acesso = useAcessoNaMesa({
     campaignId, sceneId: estadoCena?.cena.id ?? null, narrador: ehNarrador && !vistaDeJogador,
+    pontos: bancoDePontos.pontos, onArrombar: (tokenId, alvo) => testarNoPontoRef.current(tokenId, alvo),
     portas: portasMostradas, paredes: paredesCena, operadores: operadoresDaPorta, preferido: selecionadoId,
     naTela: (centro) => mundoParaTela(axialParaMundo(centro, TAM)), assentar: () => filaDoToken.assentar(),
     marcadores, usarPorta: usarPortaComHistorico, onErro: setErroAcao,
+  });
+
+  const pontosNaMesa = usePontosNaMesa({
+    campaignId, sceneId: estadoCena?.cena.id ?? null, banco: bancoDePontos, desafios: acesso.desafios,
+    onDesafio: acesso.abrirNarrador, onAcessar: acesso.acessar, onColocado: () => setFerramenta("interagir"), narrador: ehNarrador && !vistaDeJogador, colocando: ferramenta === "pontos",
+    operadores: operadoresDaPorta, preferido: selecionadoId, paraHex,
+    naTela: (centro) => mundoParaTela(axialParaMundo(centro, TAM)), onErro: setErroAcao,
+    onTestar: (tokenId, ponto) => testarNoPontoRef.current(tokenId, ponto),
   });
 
   // ── Trama ──────────────────────────────────────────────────────
@@ -7692,6 +7704,12 @@ export function VttClient({
       else if (emAcao?.id !== id) { setErroAcao(`${tokenPorId.get(id)?.nome ?? "Este token"} não está no combate.`); return; }
       setPedidoDeTela((a) => ({ n: a.n + 1, faz: "ficha", pedido: x }));
     },
+  };
+  /** Investigar ou Arrombar num Ponto de Interesse: abre o teste de Perícia de quem age, ao lado do ponto. */
+  testarNoPontoRef.current = (tokenId, ponto) => {
+    if (!trilha && podeMoverToken(tokenId)) setAgindoFora({ id: tokenId, faz: "acoes" });
+    else if (emAcao?.id !== tokenId) { setErroAcao(`${tokenPorId.get(tokenId)?.nome ?? "Este token"} não está agindo agora.`); return; }
+    setPedidoDeTela((x) => ({ n: x.n + 1, faz: "ponto", ponto }));
   };
   // Botão direito de novo no mesmo lugar abre o menu de sempre (ficha, camada, apagar).
   const cartaoFechadoRef = useRef<{ alvo: AlvoDoMenu; em: number } | null>(null);
@@ -7993,7 +8011,7 @@ export function VttClient({
           else trocarFerramenta("interagir");
           return;
         }
-        if (ferramenta === "luz") { trocarFerramenta("interagir"); return; }
+        if (ferramenta === "luz" || ferramenta === "pontos") { trocarFerramenta("interagir"); return; }
         // Áreas: o primeiro Esc cancela o desenho ou a seleção; sem nada em andamento, fecha a faixa.
         if (ferramenta === "areas") {
           const { fase } = estadoAreasRef.current;
@@ -8112,7 +8130,7 @@ export function VttClient({
   }
 
   const ferramentasDeTodos = ferramentasDisponiveis.filter((id) =>
-    !["texto", "terreno", "objetos", "imagens", "marcadores", "rodadas", "ambiente", "luz"].includes(id));
+    !["texto", "terreno", "objetos", "imagens", "marcadores", "rodadas", "ambiente", "luz", "pontos"].includes(id));
   const ferramentasDoNarrador = (["marcadores"] as FerramentaId[])
     .filter((id) => ferramentasDisponiveis.includes(id));
   // MONTAR: um botão só para Terreno e Objetos. As duas continuam sendo
@@ -8169,7 +8187,7 @@ export function VttClient({
   const fileiraVisivel = narradorAberta && !faixaAcima;
   const criandoToken = fluxoToken?.fase === "escolhendo" || fluxoToken?.fase === "nomeando" || (fluxoToken?.fase === "posicionando" && !!fluxoToken.novo);
   /** Com a fileira recolhida, o chevron acende se algo dela está ligado. */
-  const narradorEmUso = montarAtivo || ferramenta === "ambiente" || ferramenta === "luz" || ferramenta === "rodadas" || ferramentasDoNarrador.includes(ferramenta)
+  const narradorEmUso = montarAtivo || ferramenta === "ambiente" || ferramenta === "luz" || ferramenta === "pontos" || ferramenta === "rodadas" || ferramentasDoNarrador.includes(ferramenta)
     || painelCamadasAberto || camadaNarrador || tramaNaMesa.aberta || criandoToken;
   const botaoDeFerramenta = (id: FerramentaId) => {
     const Icone = ICONE_FERRAMENTA[id];
@@ -8343,6 +8361,7 @@ export function VttClient({
             )}
             {ferramentasDisponiveis.includes("ambiente") && botaoDeFerramenta("ambiente")}
             {ferramentasDisponiveis.includes("luz") && botaoDeFerramenta("luz")}
+            {ferramentasDisponiveis.includes("pontos") && botaoDeFerramenta("pontos")}
             <button
               type="button" className="rv-ferr-btn" data-tipo="janela" data-testid="vtt-trama"
               aria-pressed={tramaNaMesa.aberta} aria-label="Trama (H)" onClick={alternarTrama}
@@ -8484,7 +8503,7 @@ export function VttClient({
             terrenoReal={terrenoReal}
             terrenoPintado={terrenoPintado}
             objetoSelecionadoId={objetoSelecionadoId}
-            ferramenta={desenhandoEfeito ? "areas" : ferramentaDoMapa === "ambiente" || ferramentaDoMapa === "luz" ? "interagir" : ferramentaDoMapa}
+            ferramenta={desenhandoEfeito ? "areas" : ferramentaDoMapa === "ambiente" || ferramentaDoMapa === "luz" || ferramentaDoMapa === "pontos" ? "interagir" : ferramentaDoMapa}
             podeMoverToken={podeMoverToken}
             onSoltarToken={onSoltarToken}
             onSoltarTokens={onSoltarTokens}
@@ -9189,6 +9208,7 @@ export function VttClient({
         })()}
 
         {!montarAtivo && acesso.camada}
+        {!montarAtivo && pontosNaMesa.camada}
         {!montarAtivo && tramaNaMesa.camada}
         {/* Por cima do combate e da Trama: quem testa escolhe o dado antes de a ação valer. */}
         {escolhaDoDado.pergunta && <div className="cbt cbt-mesa cbt-escolha"><FaixaDoDado escolha={escolhaDoDado} pergunta={escolhaDoDado.pergunta} /></div>}
