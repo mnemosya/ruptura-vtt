@@ -1,0 +1,36 @@
+/* Estudo de disposição das peças da armadura. Só reposiciona o que o combate já desenha. */
+.dva { min-height: 100vh; padding: 40px 48px 80px; background: #050d13; color: #eaf6ff; font-family: var(--font-corpo), sans-serif; overflow: auto; }
+.dva h1 { margin: 0 0 6px; font: 700 22px var(--font-oxanium), sans-serif; letter-spacing: .04em; }
+.dva h2 { margin: 0 0 4px; font: 700 15px var(--font-oxanium), sans-serif; letter-spacing: .04em; }
+.dva p { margin: 0 0 14px; font-size: 13px; color: #8fa9bb; }
+.dva section { margin-top: 34px; padding-top: 26px; border-top: 1px solid #12303f; }
+.dva-par { display: grid; grid-template-columns: repeat(2, 720px); gap: 24px; }
+.dva-palco { position: relative; height: 200px; background: #07131c; box-shadow: inset 0 0 0 1px #12303f; }
+.dva-palco.cbt .cr { z-index: 1; }
+
+/* A mesa traz a 2 de fábrica; as outras recolocam as condições e as peças. */
+.dva-palco:not(.dva-b).cbt .ra:has(.pcs) .chs { top: 114px; }
+.dva-palco:not(.dva-b).cbt .ra:has(.pcs) .dz { top: 74px; }
+/* 1 · linha em cima do nome */
+.dva-a.cbt .cr { top: 38px; }
+.dva-a.cbt .cr .pcs { top: -30px; }
+/* 2 · linha embaixo de PE e Mana: é a que foi para a mesa, sem ajuste aqui. */
+/* 3 · linha à direita, na altura de PE e Mana */
+.dva-c.cbt .cr .pcs { left: 474px; top: 76px; grid-template-columns: repeat(4, 58px); gap: 3px; }
+.dva-c.cbt .pc small, .dva-d.cbt .pc small, .dva-g.cbt .pc small { display: none; }
+.dva-c.cbt .pc > svg, .dva-c.cbt .pc .pcn > svg, .dva-d.cbt .pc > svg, .dva-d.cbt .pc .pcn > svg { margin-right: 7px; }
+/* 4 · linha à direita, na altura do PV */
+.dva-d.cbt .cr .pcs { left: 474px; top: 16px; grid-template-columns: repeat(4, 58px); gap: 3px; }
+/* 5 · grade de duas colunas */
+.dva-e.cbt .cr .pcs { left: 478px; top: 30px; grid-template-columns: repeat(2, 92px); }
+/* 6 · coluna ao lado */
+.dva-f.cbt .cr .pcs { left: 478px; top: 0; grid-template-columns: 92px; }
+/* 7 · coluna estreita entre o retrato e o nome */
+.dva-g.cbt .cr .pcs { left: 146px; top: 8px; grid-template-columns: 52px; gap: 3px; }
+.dva-g.cbt .cr .pcs .pc { height: 27px; padding: 0 6px; }
+.dva-g.cbt .cr .pcs .pc.ed { padding: 0; }
+.dva-g.cbt .pc .pcn { padding: 0 6px; }
+.dva-g.cbt .pc > svg, .dva-g.cbt .pc .pcn > svg { margin-right: 6px; }
+.dva-g.cbt .ra .no { left: 225px; }
+.dva-g.cbt .ra .z.pv { left: 218px; }
+.dva-g.cbt .ra :is(.dz, .chs) { left: 226px; }
