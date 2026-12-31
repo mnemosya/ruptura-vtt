@@ -2,6 +2,7 @@ import { aplicarComandoRpi, nivelDoModeloRpi } from "./identity";
 import { ehMochilaMk } from "./backpacks";
 import { resumoDeCarga } from "./carga";
 import { equipmentPositions, occupiedEquipmentPositions } from "./equipmentPositions";
+import { nasDuasMaos, pecasDaArma } from "./kits";
 import { periciaAtual } from "./periciasRenomeadas";
 /**
  * Inventário, carteira e loja do Mercado Noturno — checkpoint v0.49
@@ -426,6 +427,8 @@ export interface InventoryItemInstance {
    * como antes. Some quando o item muda de estado.
    */
   encaixeEscolhido?: EncaixeEscolhido;
+  /** Uma peça do kit em cada mão — ver `kits.ts`. Some quando o item sai da mão. */
+  segundaMao?: boolean;
   adquiridoEm: string;
   precoPago?: number;
   /** Preço por unidade editado na ficha; vale no lugar do preço do modelo. Ausente = o do modelo. */
@@ -967,9 +970,24 @@ export function setItemLoadoutState(character: Character, instanceId: string, es
     if (chosen) return setItemEmEncaixe(character, instanceId, chosen, catalogo);
     if (model.categoria === "armadura") return equipDefensiveItem(character, instanceId, model, catalogo);
   }
-  const next = { ...character, inventario: (character.inventario ?? []).map(i => i.id === instanceId ? { ...i, estado, encaixeEscolhido: undefined, ...(estado === "mochila" || estado === "abrigo" ? { equipadoDefensivo: false } : {}) } : i) };
+  const next = { ...character, inventario: (character.inventario ?? []).map(i => i.id === instanceId ? { ...semSegundaMao(i), estado, encaixeEscolhido: undefined, ...(estado === "mochila" || estado === "abrigo" ? { equipadoDefensivo: false } : {}) } : i) };
   // Falta de espaço na mochila não barra nada: o excesso fica contabilizado (régua do inventário).
   return next;
+}
+
+function semSegundaMao(i: InventoryItemInstance): InventoryItemInstance {
+  if (!("segundaMao" in i)) return i;
+  const { segundaMao: _, ...resto } = i;
+  return resto;
+}
+
+const outraMao = (e: EncaixeEscolhido): EncaixeEscolhido => (e === "arma_primaria" ? "arma_secundaria" : "arma_primaria");
+
+/** Esvazia um encaixe. O kit que está nas duas mãos continua na outra; o resto volta para a mochila. */
+export function tirarDoEncaixe(character: Character, instanceId: string, encaixe: string, catalogo?: Map<string, ItemContent>): Character {
+  const alvo = character.inventario?.find(i => i.id === instanceId);
+  if (!alvo || !nasDuasMaos(alvo) || (encaixe !== "arma_primaria" && encaixe !== "arma_secundaria")) return setItemLoadoutState(character, instanceId, "mochila", catalogo);
+  return { ...character, inventario: character.inventario!.map(i => i.id === instanceId ? { ...semSegundaMao(i), encaixeEscolhido: outraMao(encaixe) } : i) };
 }
 
 export function setItemEmEncaixe(character: Character, instanceId: string, encaixe: EncaixeEscolhido, catalogo?: Map<string, ItemContent>): Character {
@@ -994,11 +1012,16 @@ export function setItemEmEncaixe(character: Character, instanceId: string, encai
   }
   const estado: ItemLoadoutState = hands ? "empunhado" : encaixe.startsWith("acesso_rapido") ? "acesso_rapido" : "equipado";
   if (model?.categoria === "traje" && catalogo && (character.inventario ?? []).some(i => i.estado === "equipado" && catalogo.get(i.itemSlug)?.categoria === "armadura" && !model.compatibilidadeArmadura?.includes(catalogo.get(i.itemSlug)?.classeArmadura ?? ""))) return character;
+  // O kit que já está em uma mão põe outra peça na mão que faltava.
+  const dividir = hands && model?.categoria === "arma" && model.maos !== 2 && target.estado === "empunhado" && pecasDaArma(target) >= 2
+    && (nasDuasMaos(target) || (target.encaixeEscolhido ?? "arma_primaria") !== encaixe);
   const positions = estado === "acesso_rapido" ? [encaixe] : model ? equipmentPositions(model, encaixe) : [encaixe];
   const next = { ...character, inventario: (character.inventario ?? []).map(i => {
-    if (i.id === instanceId) return { ...i, estado, encaixeEscolhido: encaixe };
+    if (i.id === instanceId) return dividir ? { ...i, encaixeEscolhido: i.encaixeEscolhido ?? "arma_primaria", segundaMao: true } : { ...semSegundaMao(i), estado, encaixeEscolhido: encaixe };
     const occupied = catalogo ? occupiedEquipmentPositions(i, catalogo.get(i.itemSlug)) : i.estado === estado ? [i.encaixeEscolhido] : [];
-    if (occupied.some(p => positions.includes(p as EncaixeEscolhido))) return { ...i, estado: "mochila" as ItemLoadoutState, encaixeEscolhido: undefined, equipadoDefensivo: false };
+    // Só uma das mãos do kit foi ocupada: ele fica na outra.
+    if (nasDuasMaos(i) && positions.includes("arma_primaria") !== positions.includes("arma_secundaria")) return { ...semSegundaMao(i), encaixeEscolhido: outraMao(positions.includes("arma_primaria") ? "arma_primaria" : "arma_secundaria") };
+    if (occupied.some(p => positions.includes(p as EncaixeEscolhido))) return { ...semSegundaMao(i), estado: "mochila" as ItemLoadoutState, encaixeEscolhido: undefined, equipadoDefensivo: false };
     return i;
   }) };
   // Falta de espaço na mochila não barra a troca: guardar o item anterior

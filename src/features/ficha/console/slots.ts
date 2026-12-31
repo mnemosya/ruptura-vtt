@@ -13,7 +13,8 @@ import { ehMochilaMk } from "@/lib/character/backpacks";
  * novo é gravado no payload do personagem por este módulo.
  */
 
-import { equipmentPositions } from "@/lib/character/equipmentPositions";
+import { equipmentPositions, occupiedEquipmentPositions } from "@/lib/character/equipmentPositions";
+import { nasDuasMaos, pecasDaArma } from "@/lib/character/kits";
 import type { InventoryItemInstance, ItemContent } from "@/lib/character";
 
 export type BodySlotId =
@@ -145,6 +146,8 @@ export function projectBodySlots(
   let [primaria, secundaria] = distribuir(empunhados, ["arma_primaria", "arma_secundaria"]);
   const duasMaos = empunhados.find(i => catalogo.get(i.itemSlug)?.maos === 2);
   if (duasMaos) primaria = secundaria = duasMaos;
+  const kit = duasMaos ? undefined : empunhados.find(nasDuasMaos);
+  if (kit) primaria = secundaria = kit;
   const [rapido1, rapido2] = distribuir(acessoRapido, ["acesso_rapido_1", "acesso_rapido_2"]);
 
   // Fonte defensiva ATIVA — `equipadoDefensivo` é o que realmente
@@ -187,11 +190,17 @@ export function projectBodySlots(
   };
 }
 
+/** O kit que está em uma mão só ainda tem peça para a outra. */
+export function kitCabeNaOutraMao(i: InventoryItemInstance, item: ItemContent | undefined, slot: BodySlotId): boolean {
+  return (slot === "arma_primaria" || slot === "arma_secundaria") && i.estado === "empunhado" && item?.categoria === "arma" && item.maos !== 2
+    && pecasDaArma(i) >= 2 && !occupiedEquipmentPositions(i, item).includes(slot);
+}
+
 /** Itens da mochila compatíveis com um slot — usado ao clicar num slot vazio. */
 export function itensCompativeisComSlot(
   inventario: InventoryItemInstance[],
   catalogo: Map<string, ItemContent>,
   slot: BodySlotId,
 ): InventoryItemInstance[] {
-  return inventario.filter((i) => i.estado === "mochila" && itemCabeNoSlot(catalogo.get(i.itemSlug), slot));
+  return inventario.filter((i) => kitCabeNaOutraMao(i, catalogo.get(i.itemSlug), slot) || (i.estado === "mochila" && itemCabeNoSlot(catalogo.get(i.itemSlug), slot)));
 }
