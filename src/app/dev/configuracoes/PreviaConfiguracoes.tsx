@@ -183,14 +183,12 @@ function OpcaoA() {
 const PARTES = [["personagens", "Personagens"], ["mesa", "Na mesa"], ["mapa", "Jogadores no mapa"], ["encerrar", "Gerenciar"]] as const;
 type Parte = (typeof PARTES)[number][0];
 const QUEM_CRIA = [["narrador", "Só o narrador"], ["todos", "Narrador e jogadores"]] as const;
-const POR_JOGADOR = [["1", "1"], ["2", "2"], ["3", "3"], ["livre", "Sem limite"]] as const;
 const EVOLUCAO = [["narrador", "O narrador libera"], ["jogador", "O jogador decide"]] as const;
 
 function OpcaoCompleta() {
   const r = useRascunho();
   const [parte, setParte] = useState<Parte>("personagens");
   const [quemCria, setQuemCria] = useState<(typeof QUEM_CRIA)[number][0]>("todos");
-  const [porJogador, setPorJogador] = useState<(typeof POR_JOGADOR)[number][0]>("1");
   const [evolucao, setEvolucao] = useState<(typeof EVOLUCAO)[number][0]>("narrador");
   const [chaves, setChaves] = useState({ trazer: true, pv: false, rolagens: false, mercado: true, liberar: true, chat: true, pausar: true, mover: true, medir: true, marcar: true });
   const chave = (id: keyof typeof chaves, rotulo: string, sub: string) => (
@@ -214,10 +212,7 @@ function OpcaoCompleta() {
             {parte === "personagens" && <>
               <Grupo rotulo="Região onde começam"><Regioes r={r} /></Grupo>
               <Grupo rotulo="Ranking em que começam"><Rankings r={r} /></Grupo>
-              <div className="dcf-par">
-                <Grupo rotulo="Quem cria personagem"><Chips nome="Quem cria personagem" opcoes={QUEM_CRIA} valor={quemCria} onMudar={salvou(setQuemCria)} /></Grupo>
-                <Grupo rotulo="Personagens por jogador"><Chips nome="Personagens por jogador" opcoes={POR_JOGADOR} valor={porJogador} onMudar={salvou(setPorJogador)} /></Grupo>
-              </div>
+              <Grupo rotulo="Quem cria personagem"><Chips nome="Quem cria personagem" opcoes={QUEM_CRIA} valor={quemCria} onMudar={salvou(setQuemCria)} /></Grupo>
               <Grupo rotulo="Subida de ranking"><Chips nome="Subida de ranking" opcoes={EVOLUCAO} valor={evolucao} onMudar={salvou(setEvolucao)} /></Grupo>
               {chave("trazer", "Aceitar personagens de outras campanhas", "O jogador traz uma cópia de um personagem que já tem.")}
             </>}

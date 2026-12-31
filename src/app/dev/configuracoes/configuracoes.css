@@ -60,9 +60,9 @@
 .dcf-grupo .pt-chip { height: 36px; padding: 0 14px; }
 
 /* ── A com o que pode entrar ── */
-.dcf-c { display: grid; grid-template-columns: 190px minmax(0, 1fr); min-height: 400px; }
-.dcf-c-corpo { display: flex; flex-direction: column; gap: 20px; padding: 20px 24px 26px; }
-.dcf-par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+/* Altura fixa: a janela não muda de tamanho ao trocar de parte; o que passar rola por dentro. */
+.dcf-c { display: grid; grid-template-columns: 190px minmax(0, 1fr); height: 480px; }
+.dcf-c-corpo { display: flex; flex-direction: column; gap: 20px; min-height: 0; padding: 20px 24px 26px; overflow-y: auto; scrollbar-gutter: stable; }
 .dcf-acao { display: flex; align-items: center; gap: 20px; padding: 14px 0; border-bottom: 1px solid rgba(0, 212, 255, .1); }
 .dcf-acao:first-child { padding-top: 0; }
 .dcf-acao > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
