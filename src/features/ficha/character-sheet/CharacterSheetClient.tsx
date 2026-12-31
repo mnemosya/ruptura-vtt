@@ -734,7 +734,8 @@ export default function CharacterSheetClient({
 
   const derivados = useMemo(
     () => computeDerivedStats(character.atributos, regras, character.mana_bonus_ruptura ?? 0, characterDerivedFormulas(character)),
-    [character.atributos, regras, character.mana_bonus_ruptura],
+    // `character` inteiro: as fórmulas vêm de `progressao` e das Marcas de Ruptura, não só dos atributos.
+    [character, regras],
   );
   // Máximos de PV/PE de um aliado com ficha carregada: o anel da Âncora
   // desenha a fração restante. Aliados só com nome ficam sem o arco.
@@ -1474,6 +1475,7 @@ export default function CharacterSheetClient({
     const warnings: string[] = [];
     for (let i = 0; i < pontos; i++) {
       const n = d4DeExcesso(atual.sobrecarga_usada_dia ?? 0, maxSurtos);
+      // eslint-disable-next-line react-hooks/rules-of-hooks -- não é hook: "use" aqui é usar (regra do jogo)
       const r = useOverloadSurge(atual, tipo, nowIso, sorte, overloadRules, maxSurtos, undefined, d4.slice(usadosD4, usadosD4 + n));
       usadosD4 += n;
       if (!r.surge) { if (!ultimo) warnings.push(...r.warnings); break; }
@@ -2342,6 +2344,7 @@ export default function CharacterSheetClient({
     const nowIso = new Date().toISOString();
     const faces = await facesNaMesa(formulasRoladasDoItem(itemModelo), "#22d3aa", undefined, contexto?.logVisibility);
     const paAntes = current.estado_jogo?.pa_gastos ?? 0, semPa = contexto?.semPa === true;
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- não é hook: "use" aqui é usar (regra do jogo)
     const result = useItemOnCharacter({
       rng: faces ? rngDeFaces(faces) : undefined,
       character: semPa ? comPaGastos(current, 0) : current,
@@ -2487,6 +2490,7 @@ export default function CharacterSheetClient({
     const nowIso = new Date().toISOString();
     const targetDerivados = computeDerivedStats(ally.character.atributos, regras, ally.character.mana_bonus_ruptura ?? 0, characterDerivedFormulas(ally.character));
     const faces = await facesNaMesa(formulasRoladasDoItem(itemModelo), "#22d3aa");
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- não é hook: "use" aqui é usar (regra do jogo)
     const result = useItemOnAlly({
       rng: faces ? rngDeFaces(faces) : undefined,
       source: current,

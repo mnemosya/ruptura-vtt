@@ -75,7 +75,7 @@ export function criarPintorDaIluminacao(telas: Record<"tinta" | "brilho" | "escu
   const brilhos = new Map<string, Brilho>(), luzes = new Map<string, LuzNaTela>();
   const vaos = new Map<string, { chave: string; forma: Forma; cores: Map<string, Forma>; t0: number }>();
   let cena: CenaIluminada | null = null, contornos: { sala: Path2D; rasgo: Path2D }[] = [];
-  let px = 0, raf = 0, ultimo = 0, sujo = true, corte = false, olhar: Olhar | null = null;
+  let px = 0, raf = 0, ultimo = 0, sujo = true, corte = false;
   let pedirVista: (() => void) | null = null;
   const calmo = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 

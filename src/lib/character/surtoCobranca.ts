@@ -27,6 +27,7 @@ export function cobrarSurto(ficha: Character, x: {
   tipo: string; limite: number; psiquico: number; d4?: readonly number[]; derivados: DerivedStats; regras: CharacterRulesPayload | null; nowIso: string;
 }): { character: Character; surto: SurtoCobrado } | { erro: string } {
   const { cobranca } = cobrarSobrecarga(ficha, x.limite, x.d4);
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- não é hook: "use" aqui é usar (regra do jogo)
   const r = useOverloadSurge(ficha, x.tipo, x.nowIso, undefined, x.regras?.sobrecarga, x.limite, x.psiquico, cobranca.d4);
   if (!r.surge) return { erro: r.warnings[0] ?? "Surto indisponível." };
   const peAntes = r.character.recursos_atuais?.pe ?? 0, peDepois = Math.max(Math.min(peAntes, pisoPeNegativo(x.derivados.pe_max)), peAntes - r.surge.danoPsiquico);

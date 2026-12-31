@@ -30,7 +30,7 @@ export function applyWorkshop(c:Character,cmd:WorkshopCommand,authorId:string,mo
  const state=readClassPlay(c);let ledger:string[]=[];try{const raw=JSON.parse(state.selections.workshopItems??'[]');if(Array.isArray(raw))ledger=raw.filter((id):id is string=>typeof id==='string')}catch{}
  const limit=reached(p.ranking,'A')?4:reached(p.ranking,'C')?3:2;
  if(option&&!ledger.includes(item.id)&&ledger.length>=limit)return fail(`Limite de ${limit} Modificações instalado. Recolha um item modificado para remover sua Modificação.`);
- let next={...item,propriedadesTecnicas:(item.propriedadesTecnicas??[]).filter(m=>m!==existing)};
+ const next={...item,propriedadesTecnicas:(item.propriedadesTecnicas??[]).filter(m=>m!==existing)};
  if(existing?.key==='blindagem'){next.mitAtual=Math.max(0,(next.mitAtual??0)-3);if(next.mitPorRegiao)next.mitPorRegiao=Object.fromEntries(Object.entries(next.mitPorRegiao).map(([r,v])=>[r,Math.max(0,v-3)]));}
  if(existing?.key==='reforco')next.pdAtual=Math.max(0,(next.pdAtual??0)-5);
  if(option){

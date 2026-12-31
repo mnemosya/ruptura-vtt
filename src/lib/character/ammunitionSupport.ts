@@ -13,7 +13,7 @@ export function supportAccepts(support: NonNullable<InventoryItemInstance["aljav
 export function loadAmmoSupport(character: Character, id: string, profiles: AmmoItemProfile[]): ReloadResult {
   const target = character.inventario?.find(i => i.id === id);
   if (!target?.aljava) return { character, carregada: 0, motivoFalha: "modo_nao_suportado" };
-  let support = { ...target.aljava, stacks: target.aljava.stacks.map(s => ({...s})) };
+  const support = { ...target.aljava, stacks: target.aljava.stacks.map(s => ({...s})) };
   let inventory = (character.inventario ?? []).map(i => ({...i}));
   let moved = 0;
   for (const instance of inventory) {

@@ -749,7 +749,7 @@ export function reloadAljava(
   if (fletchaInsts.length === 0) return { character, carregada: 0, motivoFalha: "sem_estoque" };
 
   let aljava = targetAljava.aljava;
-  let nextInventario = [...inventario];
+  const nextInventario = [...inventario];
   let totalCarregada = 0;
 
   for (const fletchaInst of fletchaInsts) {

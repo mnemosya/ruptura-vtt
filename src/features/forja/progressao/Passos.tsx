@@ -98,11 +98,12 @@ export function PassoSubclasse({ etapa, catalogos, classe, classeSlug, mudar, ro
   const lido = lista.find((s) => s.slug === lendo) ?? sel;
   const saindo = !!sel && lido?.slug !== sel.slug;
   const fimSaida = (e: AnimationEvent<HTMLElement>) => { if (e.target === e.currentTarget && e.animationName === "pg-sb-sai") setLendo(sel?.slug); };
+  // Antes do retorno: hook depois de `return` muda a contagem entre desenhos e derruba a tela.
+  const [ampliada, setAmpliada] = useState<string | null>(null);
   if (!sel || !lido) return <><div className="pg-corpo"><p className="pg-sb-vazio">Esta classe não tem subclasses publicadas.</p></div>{rodape()}</>;
   const ir = (r: string) => secoes.current[r]?.scrollIntoView({ block: "start", behavior: "smooth" });
 
   // A arte em tela cheia usa a imagem que está de fato na tela (inclui o fallback da classe).
-  const [ampliada, setAmpliada] = useState<string | null>(null);
   const abrirArte = (el: HTMLElement) => {
     const imgs = el.querySelectorAll<HTMLImageElement>(".pg-sb-camada img");
     const src = imgs[imgs.length - 1]?.currentSrc;

@@ -46,6 +46,7 @@ export async function usarSobrecargaChatAction(pedido: { campaignId: string; cha
     for (let i = 0; i < pedido.pontos; i++) {
       const n = d4DeExcesso(atual.sobrecarga_usada_dia ?? 0, limite);
       const resultado = useOverloadSurge(atual, surto.nome, new Date().toISOString(), sorte, regras?.sobrecarga, limite, undefined, pedido.d4Integridade?.slice(usadosD4, usadosD4 + n));
+      // eslint-disable-next-line react-hooks/rules-of-hooks -- não é hook: "use" aqui é usar (regra do jogo)
       usadosD4 += n;
       if (!resultado.surge) return { ok: false, erro: resultado.warnings[0] ?? "Surto indisponível." };
       atual = resultado.character;
