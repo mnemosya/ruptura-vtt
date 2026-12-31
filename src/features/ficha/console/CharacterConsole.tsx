@@ -59,6 +59,8 @@ import { TabRail } from "./panels/TabRail";
 import { MinimizedDockContent } from "./panels/MinimizedDockContent";
 import { AvancoChip, CompletarCriacaoChip, DescansoChip, ModoChip, GravacaoChip } from "./panels/ModoEvolucao";
 import { useJanelasDaMesa } from "@/features/vtt/shell/JanelasDaMesa";
+import { useAjustesDaMesa } from "@/features/campanhas/sessao/useAjustesDaMesa";
+import { abaixoDoRanking } from "@/lib/campaign/ajustes";
 import dynamic from "next/dynamic";
 import { useAtalhoInicialConsole, useConsoleCloseOverride, useConsoleEmPagina, useSubstituirCarregamento } from "./ConsoleCloseContext";
 import type { RankingV12 } from "@/lib/rulesetV12";
@@ -222,6 +224,10 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
   const classeId = (api.character as { progressao?: { classe_id?: string } }).progressao?.classe_id;
   const temClasse = !!classeId;
   const janelas = useJanelasDaMesa();
+  const ajustesDaMesa = useAjustesDaMesa();
+  /** Configurações da mesa: com "O narrador libera", o jogador só sobe até o ranking em que a campanha começa. */
+  const podeSubirRanking = !ajustesDaMesa.naMesa || ajustesDaMesa.ehNarrador || ajustesDaMesa.ajustes.subidaDeRanking === "jogador"
+    || abaixoDoRanking(rankingV12 ?? "F", ajustesDaMesa.rankingInicial);
   const emPagina = useConsoleEmPagina();
   const fecharConsole = useConsoleCloseOverride();
   /**
@@ -599,7 +605,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
                 }}
               />
             ) : aba === "caracteristicas" ? (
-              <IdentityPanel api={api} avatarUrl={avatarUrl} onCompletar={criacaoPendente && api.mesa ? () => api.mesa && janelas.abrirCompletar({ characterId: api.mesa.characterId, nome: api.character.nome }) : undefined} onEvoluir={!criacaoPendente && api.mesa ? evoluir : undefined} />
+              <IdentityPanel api={api} avatarUrl={avatarUrl} onCompletar={criacaoPendente && api.mesa ? () => api.mesa && janelas.abrirCompletar({ characterId: api.mesa.characterId, nome: api.character.nome }) : undefined} onEvoluir={!criacaoPendente && api.mesa && podeSubirRanking ? evoluir : undefined} />
             ) : aba === "classe" ? (
               <ClassPanel api={api} />
             ) : aba === "ruptura" ? (
@@ -690,7 +696,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
             )}
             {!api.somenteLeitura && !criacaoPendente && <DescansoChip character={api.character} derivados={api.derivados} onDescansar={api.descansar} onAbrir={() => setAux({ tipo: "descanso" })} />}
             {!api.somenteLeitura && !criacaoPendente && <ModoChip modo={api.modo} onAlternar={api.definirModo} v12={rankingV12 != null} />}
-            {!api.somenteLeitura && !criacaoPendente && rankingV12 && api.mesa && (
+            {!api.somenteLeitura && !criacaoPendente && rankingV12 && api.mesa && podeSubirRanking && (
               <AvancoChip ranking={rankingV12} onEscolher={(alvo) => evoluir(alvo)} onAbrir={() => setAux({ tipo: "ranking" })} />
             )}
             {emPagina && api.mesa && (

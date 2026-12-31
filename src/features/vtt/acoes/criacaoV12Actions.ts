@@ -11,6 +11,7 @@
 
 import "server-only";
 import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { lerAjustes } from "@/lib/campaign/ajustes";
 import { getCurrentUser } from "@/lib/auth/session";
 import { resolveEffectiveList } from "@/lib/campaignContent/resolveEffectiveContent";
 import {
@@ -166,6 +167,10 @@ export async function criarPersonagemV12Action(
   const v = await exigirAcesso(campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
   if (opcoes.pn && v.acesso?.role !== "narrator") return { ok: false, erro: "Só o narrador cria PN." };
+  // Completar uma ficha que o narrador já criou não é criar personagem.
+  if (!opcoes.characterId && v.acesso?.role === "player" && lerAjustes(v.acesso.campaign.ajustes).quemCria === "narrador") {
+    return { ok: false, erro: "Nesta campanha, só o narrador cria personagem." };
+  }
   try {
     const record = await createCharacterV2(campaignId, choices, { creationRequestId, characterId: opcoes.characterId });
     if (opcoes.pn) {

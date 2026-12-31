@@ -7,6 +7,7 @@
  * pedido continua para pedidos feitos antes dessa mudança.
  */
 
+import { lerAjustes } from "@/lib/campaign/ajustes";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { resolveCampaignAccess } from "@/lib/campaign/access";
@@ -19,6 +20,9 @@ const mensagem = (e: unknown, padrao: string) => (e instanceof Error ? e.message
 export async function enviarParaCampanhaAction(characterId: string, campaignId: string): Promise<Resultado> {
   const acesso = await resolveCampaignAccess(campaignId);
   if (acesso.kind !== "ok") return { ok: false, erro: acesso.kind === "no_session" ? "Sessão expirada." : "Você não participa desta campanha." };
+  if (acesso.role === "player" && !lerAjustes(acesso.campaign.ajustes).aceitaTrazidos) {
+    return { ok: false, erro: "Esta campanha não aceita personagens de outras campanhas." };
+  }
   try {
     await enterCharacterIntoCampaign(characterId, campaignId);
     revalidatePath("/mesas/personagens");

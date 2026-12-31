@@ -95,6 +95,7 @@ import { adiantarAvatar, conhecerAvatar } from "@/features/ficha/console/avatarE
 import { lembrarClasse } from "@/features/ficha/console/classeEmMemoria";
 import { useRolagemVelada } from "../shell/useRolagemVelada";
 import { useJanelasDaMesa } from "../shell/JanelasDaMesa";
+import { useAjustesDaMesa } from "@/features/campanhas/sessao/useAjustesDaMesa";
 import { comecarLeitura, dadosDoEstado, falharLeitura, type EstadoAba } from "./tipos";
 import type { ResultadoPainel } from "./acoes/comum";
 import { DialogoConfirmar, DialogoTexto } from "./ui/Dialogo";
@@ -378,7 +379,11 @@ export function PersonagensTab({
 
 
   const podeAdministrar = !!dados?.podeAdministrar && ehNarrador;
-  const podeCriarPersonagem = podeAdministrar || !ehNarrador;
+  // Configurações da mesa: o jogador cria e traz personagem só se a campanha deixar.
+  const { ajustes } = useAjustesDaMesa();
+  const podeCriar = ehNarrador || ajustes.quemCria === "todos";
+  const podeTrazer = ehNarrador || ajustes.aceitaTrazidos;
+  const podeCriarPersonagem = (podeAdministrar || !ehNarrador) && (podeCriar || podeTrazer);
   const janelas = useJanelasDaMesa();
 
 
@@ -1050,9 +1055,9 @@ export function PersonagensTab({
                     abrirAbaixo
                     desabilitado={ocupado}
                     testId="painel-personagens-vazio-criar"
-                    onAssistente={abrirAssistente}
-                    onEmBranco={pedirPersonagemEmBranco}
-                    onTrazer={() => setTrazendo(true)}
+                    onAssistente={podeCriar ? abrirAssistente : undefined}
+                    onEmBranco={podeCriar ? pedirPersonagemEmBranco : undefined}
+                    onTrazer={podeTrazer ? () => setTrazendo(true) : undefined}
                   />
                 )}
               </div>
@@ -1067,9 +1072,9 @@ export function PersonagensTab({
                   <BotaoNovoPersonagem
                     desabilitado={ocupado}
                     testId={ehNarrador ? "painel-personagens-criar" : "painel-personagens-criar-jogador"}
-                    onAssistente={abrirAssistente}
-                    onEmBranco={pedirPersonagemEmBranco}
-                    onTrazer={() => setTrazendo(true)}
+                    onAssistente={podeCriar ? abrirAssistente : undefined}
+                    onEmBranco={podeCriar ? pedirPersonagemEmBranco : undefined}
+                    onTrazer={podeTrazer ? () => setTrazendo(true) : undefined}
                   />
                   {podeAdministrar && (
                     <BotaoAba
@@ -1252,10 +1257,10 @@ function BotaoNovoPersonagem({
   abrirAbaixo?: boolean;
   desabilitado?: boolean;
   testId?: string;
-  onEmBranco: () => void;
-  onAssistente: () => void;
   /** "Trazer existente": copia um personagem da conta de outra campanha ou sem campanha. */
-  onTrazer: () => void;
+  onTrazer?: () => void;
+  onEmBranco?: () => void;
+  onAssistente?: () => void;
 }) {
   const ancora = useRef<HTMLSpanElement>(null);
   const lista = useRef<HTMLDivElement>(null);
@@ -1265,8 +1270,8 @@ function BotaoNovoPersonagem({
     { id: "assistente", rotulo: "Forja de refratário", descricao: "Passo a passo da criação.", icone: <Hammer size={12} />, acao: onAssistente },
     { id: "em-branco", rotulo: "Em branco", descricao: "Só o nome; a ficha se preenche depois.", icone: <UserPlus size={12} />, acao: onEmBranco },
     // O divisor antes deste separa criar do zero de trazer um que já existe.
-    { id: "trazer", rotulo: "Trazer existente", descricao: "Copia um personagem seu de outra campanha ou sem campanha.", icone: <CopyPlus size={12} />, acao: onTrazer, divisor: true },
-  ];
+    { id: "trazer", rotulo: "Trazer existente", descricao: "Copia um personagem seu de outra campanha ou sem campanha.", icone: <CopyPlus size={12} />, acao: onTrazer, divisor: !!onAssistente },
+  ].flatMap((o) => (o.acao ? [{ ...o, acao: o.acao }] : []));
   useEffect(() => {
     if (!pos) return;
     requestAnimationFrame(() => lista.current?.querySelector<HTMLButtonElement>("button")?.focus());

@@ -19,6 +19,7 @@
  * aqui, nenhum segundo caminho de escrita em `characters`.
  */
 
+import { lerAjustes } from "@/lib/campaign/ajustes";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import {
   acceptCharacterJoin,
@@ -50,6 +51,7 @@ import { enderecosFixos } from "@/lib/vtt/imageService";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listCampaignRoster } from "@/lib/table/storage";
 import { exigirAcessoPainel, exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
+import { seguirSem } from "@/lib/logger";
 
 const TABELA_PASTAS = "campaign_character_folders";
 const TABELA_COLOCACOES = "campaign_character_placements";
@@ -204,7 +206,7 @@ export async function lerResumoPersonagemAction(
   try {
     const [personagem, regrasDoc] = await Promise.all([
       getCharacterForCampaign(campaignId, characterId),
-      getCharacterRules().catch(() => null),
+      getCharacterRules().catch(seguirSem("personagensPainel.getCharacterRules", null)),
     ]);
     if (!personagem) return { ok: false, erro: "Personagem não encontrado ou fora do seu acesso." };
 
@@ -260,7 +262,7 @@ export async function lerDiretorioPersonagensAction(
       const [controlados, editaveis, regrasDoc] = await Promise.all([
         listControlledCharacters(campaignId),
         listControlledCharacters(campaignId, { somenteEditar: true }),
-        getCharacterRules().catch(() => null),
+        getCharacterRules().catch(seguirSem("personagensPainel.getCharacterRules", null)),
       ]);
       const idsEditaveis = new Set(editaveis.map((c) => c.id));
       const regras = (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null;
@@ -294,10 +296,10 @@ export async function lerDiretorioPersonagensAction(
     const [ativos, arquivados, controles, pastasResp, colocacoesResp, regrasDoc] = await Promise.all([
       listCharactersForNarratorCampaign(campaignId),
       opcoes.incluirArquivados ? listArchivedCharactersForNarratorCampaign(campaignId) : Promise.resolve<CharacterRecord[]>([]),
-      listCharacterControllers(campaignId).catch(() => []),
+      listCharacterControllers(campaignId).catch(seguirSem("personagensPainel.listCharacterControllers", [])),
       client.from(TABELA_PASTAS).select("id, nome, parent_id, posicao").eq("campaign_id", campaignId),
       client.from(TABELA_COLOCACOES).select("character_id, folder_id, posicao").eq("campaign_id", campaignId),
-      getCharacterRules().catch(() => null),
+      getCharacterRules().catch(seguirSem("personagensPainel.getCharacterRules", null)),
     ]);
     const regras = (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null;
     if (pastasResp.error) throw new Error(pastasResp.error.message);
@@ -538,6 +540,9 @@ export async function criarPersonagemPainelAction(
 export async function criarMeuPersonagemAction(campaignId: string, nome: string): Promise<ResultadoPainel<{ id: string }>> {
   const v = await exigirAcessoPainel(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
+  if (v.acesso.role === "player" && lerAjustes(v.acesso.campaign.ajustes).quemCria === "narrador") {
+    return { ok: false, erro: "Nesta campanha, só o narrador cria personagem." };
+  }
   const nomeLimpo = nome.trim();
   if (!nomeLimpo) return { ok: false, erro: "Dê um nome ao personagem." };
   try {
@@ -575,11 +580,16 @@ function vertenteDestaque(niveis: Record<string, number> | undefined): string | 
   return melhor;
 }
 
+const SEM_TRAZIDOS = "Esta campanha não aceita personagens de outras campanhas.";
+const recusaTrazidos = (acesso: { role: string; campaign: { ajustes?: unknown } }) =>
+  acesso.role === "player" && !lerAjustes(acesso.campaign.ajustes).aceitaTrazidos;
+
 export async function lerPersonagensParaTrazerAction(
   campaignId: string,
 ): Promise<ResultadoPainel<{ destino: string; personagens: PersonagemParaTrazerPainel[] }>> {
   const v = await exigirAcessoPainel(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
+  if (recusaTrazidos(v.acesso)) return { ok: false, erro: SEM_TRAZIDOS };
   try {
     const client = await getScopedTableClient();
     const [lista, { data: campanha }] = await Promise.all([
@@ -588,7 +598,7 @@ export async function lerPersonagensParaTrazerAction(
     ]);
     // Imagens da biblioteca assinadas numa ida só; avatar pessoal sai pela rota própria.
     const ids = lista.map((p) => p.avatarImageId).filter((id): id is string => !!id);
-    const assinados = ids.length ? await enderecosFixos(ids, v.acesso.user.id).catch(() => new Map<string, string>()) : new Map<string, string>();
+    const assinados = ids.length ? await enderecosFixos(ids, v.acesso.user.id).catch(seguirSem("personagensPainel.enderecosFixos", new Map<string, string>())) : new Map<string, string>();
     const { urlAvatarPessoal } = await import("@/lib/character/avatarPessoal");
     return {
       ok: true,
@@ -614,11 +624,12 @@ export async function lerPersonagensParaTrazerAction(
 export async function trazerPersonagemAction(campaignId: string, characterId: string): Promise<ResultadoPainel<{ id: string }>> {
   const v = await exigirAcessoPainel(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
+  if (recusaTrazidos(v.acesso)) return { ok: false, erro: SEM_TRAZIDOS };
   try {
     const copia = await bringCharacterCopy(characterId, campaignId);
     // A cara vem junto; falhar aqui deixa a cópia só com a sigla.
     const { copiarAvatarParaCopia } = await import("@/lib/character/avatarPessoal");
-    await copiarAvatarParaCopia(characterId, copia.id).catch(() => {});
+    await copiarAvatarParaCopia(characterId, copia.id).catch(seguirSem("personagensPainel.copiarAvatarParaCopia"));
     return { ok: true, dados: { id: copia.id } };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao trazer o personagem.") };

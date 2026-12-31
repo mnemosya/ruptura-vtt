@@ -84,3 +84,10 @@ export function limparMudanca(mudanca: unknown): Partial<AjustesDaCampanha> {
   }
   return limpa;
 }
+
+const ORDEM_DOS_RANKINGS = ["F", "E", "D", "C", "B", "A", "S", "S+"];
+
+/** O ranking do personagem ainda está abaixo do ranking inicial da campanha. */
+export function abaixoDoRanking(ranking: string, inicial: string): boolean {
+  return ORDEM_DOS_RANKINGS.indexOf(ranking) < ORDEM_DOS_RANKINGS.indexOf(inicial);
+}

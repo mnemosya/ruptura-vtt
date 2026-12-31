@@ -14,6 +14,7 @@
 
 import "server-only";
 import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { abaixoDoRanking, lerAjustes } from "@/lib/campaign/ajustes";
 import { resolveEffectiveList } from "@/lib/campaignContent/resolveEffectiveContent";
 import { advanceCharacterRankingV2, getCharacter, getCharacterForCampaign } from "@/lib/character/storage";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -171,6 +172,11 @@ export async function avancarRankingV12Action(
   try {
     const c = await carregar(campaignId, characterId);
     if ("erro" in c) return { ok: false, erro: c.erro };
+    // Até o ranking em que a campanha começa, é criação: o jogador segue sozinho.
+    if (v.acesso?.role === "player" && lerAjustes(v.acesso.campaign.ajustes).subidaDeRanking === "narrador"
+      && !abaixoDoRanking(c.character.progressao.ranking, v.acesso.campaign.initial_ranking ?? "F")) {
+      return { ok: false, erro: "Nesta campanha, o narrador libera a subida de ranking." };
+    }
     const r = applyAdvancementV12(c.character, escolhas, c.ctx);
     if (!r.ok) return { ok: false, erro: r.errors.join(" ") };
     await advanceCharacterRankingV2(characterId, r.character as unknown as Character);
