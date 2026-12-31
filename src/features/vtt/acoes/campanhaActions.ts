@@ -20,7 +20,8 @@
 import "server-only";
 import { resolveCampaignAccess } from "@/lib/campaign/access";
 import { listCharactersForNarratorCampaign, listControlledCharacters } from "@/lib/character/storage";
-import { renameCampaign, setCampaignRegion } from "@/lib/table/storage";
+import { renameCampaign, setCampaignAjustes, setCampaignRegion } from "@/lib/table/storage";
+import { lerAjustes, limparMudanca, type AjustesDaCampanha } from "@/lib/campaign/ajustes";
 import { REGIOES_V12 } from "@/lib/rulesetV12";
 import { compararTresVias, type ComparacaoTresVias } from "@/lib/campaignContent/campaignContentDiff";
 import { getContentDocument } from "@/lib/content/queries";
@@ -110,6 +111,23 @@ export async function renomearCampanhaAction(
     return { ok: true, dados: { nome: campanha.name } };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao renomear a mesa." };
+  }
+}
+
+/** Muda um ou mais ajustes da mesa. Chave desconhecida ou valor inválido é ignorado. */
+export async function definirAjustesAction(
+  campaignId: string,
+  mudanca: Partial<AjustesDaCampanha>,
+): Promise<ResultadoAcao<{ ajustes: AjustesDaCampanha }>> {
+  const v = await exigirNarrador(campaignId);
+  if (v.erro) return { ok: false, erro: v.erro };
+  const limpa = limparMudanca(mudanca);
+  if (!Object.keys(limpa).length) return { ok: false, erro: "Ajuste desconhecido." };
+  try {
+    const campanha = await setCampaignAjustes(campaignId, limpa);
+    return { ok: true, dados: { ajustes: lerAjustes(campanha.ajustes) } };
+  } catch {
+    return { ok: false, erro: "Não foi possível gravar o ajuste." };
   }
 }
 

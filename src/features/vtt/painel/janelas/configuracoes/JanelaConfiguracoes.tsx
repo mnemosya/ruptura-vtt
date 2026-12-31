@@ -16,7 +16,9 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ImageUp, Pencil, X } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
-import { definirRegiaoCampanhaAction, renomearCampanhaAction } from "@/features/vtt/acoes/campanhaActions";
+import { definirAjustesAction, definirRegiaoCampanhaAction, renomearCampanhaAction } from "@/features/vtt/acoes/campanhaActions";
+import { lerAjustes, type AjustesDaCampanha } from "@/lib/campaign/ajustes";
+import { SwitchVtt } from "@/features/campanhas/global/SwitchVtt";
 import { RANKINGS_V12, REGIOES_V12, regiaoValida, type RankingV12, type RegiaoIdV12 } from "@/lib/rulesetV12";
 import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
 import { arteDaCampanha } from "@/features/campanhas/global/parts";
@@ -33,6 +35,12 @@ const SAIDA_MS = 160;
 /** Vastra primeiro, como no Criar campanha. */
 const REGIOES: RegiaoIdV12[] = ["vastra", ...(Object.keys(REGIOES_V12) as RegiaoIdV12[]).filter((id) => id !== "vastra")];
 
+const PARTES = [["personagens", "Personagens"], ["mesa", "Na mesa"], ["mapa", "Jogadores no mapa"]] as const;
+type Parte = (typeof PARTES)[number][0];
+const QUEM_CRIA = [["narrador", "Só o narrador"], ["todos", "Narrador e jogadores"]] as const;
+const SUBIDA = [["narrador", "O narrador libera"], ["jogador", "O jogador decide"]] as const;
+type ChaveLigada = { [K in keyof AjustesDaCampanha]: AjustesDaCampanha[K] extends boolean ? K : never }[keyof AjustesDaCampanha];
+
 const mensagemDe = (erro: unknown, padrao: string) => (erro instanceof Error ? erro.message : padrao);
 
 export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { campaignId: string; onFechar: () => void }) {
@@ -40,6 +48,8 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
   const [nome, setNome] = useState(campaign.name);
   const [regiao, setRegiao] = useState<RegiaoIdV12 | null>(regiaoValida(campaign.regiao));
   const [ranking, setRanking] = useState<RankingV12>(campaign.initial_ranking ?? "F");
+  const [ajustes, setAjustes] = useState<AjustesDaCampanha>(() => lerAjustes(campaign.ajustes));
+  const [parte, setParte] = useState<Parte>("personagens");
   const [salvar, setSalvar] = useState<Salvar>({ tipo: "parado" });
   const [envioCapa, setEnvioCapa] = useState(false);
   const [montado, setMontado] = useState(false);
@@ -100,6 +110,19 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
     void gravar(() => setCampaignInitialRanking(campaignId, valor), "Não foi possível mudar o ranking.", () => setRanking(antes));
   }
 
+  function mudarAjuste<K extends keyof AjustesDaCampanha>(chave: K, valor: AjustesDaCampanha[K]) {
+    const antes = ajustes[chave];
+    setAjustes((a) => ({ ...a, [chave]: valor }));
+    void gravar(() => definirAjustesAction(campaignId, { [chave]: valor }), "Não foi possível gravar o ajuste.", () => setAjustes((a) => ({ ...a, [chave]: antes })));
+  }
+
+  const chave = (id: ChaveLigada, rotulo: string, sobre: string) => (
+    <label className="cfg-acao">
+      <div><b>{rotulo}</b><span>{sobre}</span></div>
+      <SwitchVtt quadrado checked={ajustes[id]} nomeAcessivel={rotulo} testId={`config-ajuste-${id}`} onChange={(v) => mudarAjuste(id, v)} />
+    </label>
+  );
+
   const trocarCapa = (arquivo: File | null) => gravar(() => setCampaignCover(campaignId, arquivo), "Não foi possível trocar a capa.");
 
   if (!montado) return null;
@@ -111,7 +134,7 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
   return createPortal(
     <div className="og-fundo rc-cursor-scope" data-saindo={saindo || undefined}
       onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
-      <div ref={janela} className="og og-ch cfg" data-simples role="dialog" aria-modal="true" aria-label="Configurações da mesa"
+      <div ref={janela} className="og og-ch cfg" role="dialog" aria-modal="true" aria-label="Configurações da mesa"
         tabIndex={-1} data-testid="painel-janela-configuracoes">
         <div className="og-casco og-ch">
           <div className="og-janela-cab">
@@ -154,31 +177,65 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
               </div>
             </div>
 
-            <div className="cfg-a-bloco">
-              <div className="pt-gestao-cab"><span className="og-tag">Personagens novos</span><i /></div>
-              <div className="cfg-grupo">
-                <span className="og-tag cfg-rotulo">Região onde começam</span>
-                <div className="cfg-chips" role="group" aria-label="Região onde os personagens começam" data-testid="config-regiao-campanha">
-                  {REGIOES.map((id) => {
-                    const on = regiao === id;
-                    return (
-                      <button key={id} type="button" aria-pressed={on} className="cfg-chip" onClick={() => mudarRegiao(on ? null : id)}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={`/forja/regioes/${id}.webp`} alt="" />
-                        {on && <span className="cfg-chip-check" aria-hidden="true"><Check size={11} strokeWidth={3.4} /></span>}
-                        <span className="cfg-chip-nome">{REGIOES_V12[id].nome}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="cfg-grupo">
-                <span className="og-tag cfg-rotulo">Ranking em que começam</span>
-                <div className="pt-chips cfg-ranks" role="group" aria-label="Ranking em que os personagens começam" data-testid="config-ranking-campanha">
-                  {RANKINGS_V12.map((rank) => (
-                    <button key={rank} type="button" aria-pressed={ranking === rank} className="pt-chip" onClick={() => mudarRanking(rank)}>{rank}</button>
-                  ))}
-                </div>
+            <div className="cfg-c">
+              <nav className="og-trilha" aria-label="Partes das configurações">
+                {PARTES.map(([id, rotulo]) => (
+                  <button key={id} type="button" className="og-cat" aria-current={parte === id} onClick={() => setParte(id)} data-testid={`config-parte-${id}`}><span>{rotulo}</span></button>
+                ))}
+              </nav>
+              <div className="cfg-c-corpo og-rol">
+                {parte === "personagens" && <>
+                  <div className="cfg-grupo">
+                    <span className="og-tag cfg-rotulo">Região onde começam</span>
+                    <div className="cfg-chips" role="group" aria-label="Região onde os personagens começam" data-testid="config-regiao-campanha">
+                      {REGIOES.map((id) => {
+                        const on = regiao === id;
+                        return (
+                          <button key={id} type="button" aria-pressed={on} className="cfg-chip" onClick={() => mudarRegiao(on ? null : id)}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={`/forja/regioes/${id}.webp`} alt="" />
+                            {on && <span className="cfg-chip-check" aria-hidden="true"><Check size={11} strokeWidth={3.4} /></span>}
+                            <span className="cfg-chip-nome">{REGIOES_V12[id].nome}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="cfg-grupo">
+                    <span className="og-tag cfg-rotulo">Ranking em que começam</span>
+                    <div className="pt-chips cfg-ranks" role="group" aria-label="Ranking em que os personagens começam" data-testid="config-ranking-campanha">
+                      {RANKINGS_V12.map((rank) => (
+                        <button key={rank} type="button" aria-pressed={ranking === rank} className="pt-chip" onClick={() => mudarRanking(rank)}>{rank}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="cfg-grupo">
+                    <span className="og-tag cfg-rotulo">Quem cria personagem</span>
+                    <div className="pt-chips" role="group" aria-label="Quem cria personagem">
+                      {QUEM_CRIA.map(([id, rotulo]) => <button key={id} type="button" aria-pressed={ajustes.quemCria === id} className="pt-chip" onClick={() => mudarAjuste("quemCria", id)}>{rotulo}</button>)}
+                    </div>
+                  </div>
+                  <div className="cfg-grupo">
+                    <span className="og-tag cfg-rotulo">Subida de ranking</span>
+                    <div className="pt-chips" role="group" aria-label="Subida de ranking">
+                      {SUBIDA.map(([id, rotulo]) => <button key={id} type="button" aria-pressed={ajustes.subidaDeRanking === id} className="pt-chip" onClick={() => mudarAjuste("subidaDeRanking", id)}>{rotulo}</button>)}
+                    </div>
+                  </div>
+                  {chave("aceitaTrazidos", "Aceitar personagens de outras campanhas", "O jogador traz uma cópia de um personagem que já tem.")}
+                </>}
+                {parte === "mesa" && <>
+                  {chave("pausarSemNarrador", "Pausar a mesa sem o narrador", "Com o narrador fora, os jogadores não movem tokens nem agem no mapa. Ficha e Chat Log continuam abertos.")}
+                  {chave("pvDosPnAVista", "Mostrar a barra de PV dos PN aos jogadores", "Todo PN novo entra no mapa com a barra à vista. Dá para mudar em cada token.")}
+                  {chave("rolagensEscondidas", "Esconder as rolagens do narrador", "Toda rolagem do narrador já começa marcada como só dele. Dá para abrir uma a uma.")}
+                  {chave("liberarUmAUm", "Liberar ataques e testes um a um", "O ataque ou teste de um jogador só vale depois que o narrador libera. Dá para mudar em cada combate.")}
+                  {chave("mercadoAberto", "Abrir o Mercado aos jogadores", "Os jogadores compram quando quiserem.")}
+                  {chave("guardarChat", "Guardar o Chat Log entre sessões", "Mensagens e rolagens das sessões anteriores continuam à vista.")}
+                </>}
+                {parte === "mapa" && <>
+                  {chave("moverForaDoTurno", "Mover o token com o turno fechado", "Em combate, o jogador anda mesmo sem ter aberto o turno.")}
+                  {chave("medir", "Medir distâncias", "Os jogadores usam a régua no mapa.")}
+                  {chave("marcar", "Marcar no mapa", "Os jogadores fazem marcações que a mesa toda vê.")}
+                </>}
               </div>
             </div>
           </div>

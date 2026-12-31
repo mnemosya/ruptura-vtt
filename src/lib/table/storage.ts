@@ -152,6 +152,26 @@ export async function setCampaignRegion(campaignId: string, regiao: string | nul
 }
 
 /**
+ * Grava os ajustes da mesa (Configurações). Lê, junta a mudança e grava:
+ * só o dono escreve (RLS), e é um narrador só, então não há disputa.
+ */
+export async function setCampaignAjustes(campaignId: string, mudanca: Record<string, unknown>): Promise<Campaign> {
+  const client = await getScopedTableClient();
+  const atual = await client.from(CAMPAIGNS_TABLE).select("ajustes").eq("id", campaignId).single();
+  if (atual.error) throw new TableStorageError(`Falha ao ler os ajustes da mesa "${campaignId}": ${atual.error.message}`, atual.error);
+  const antes = (atual.data as { ajustes?: unknown }).ajustes;
+  const base = antes && typeof antes === "object" && !Array.isArray(antes) ? (antes as Record<string, unknown>) : {};
+  const { data, error } = await client
+    .from(CAMPAIGNS_TABLE)
+    .update({ ajustes: { ...base, ...mudanca } })
+    .eq("id", campaignId)
+    .select()
+    .single();
+  if (error) throw new TableStorageError(`Falha ao gravar os ajustes da mesa "${campaignId}": ${error.message}`, error);
+  return data as Campaign;
+}
+
+/**
  * Preflight de "posso avançar esta campanha?" — usado por
  * `endCampaignRound`/`endCampaignScene` ANTES de processar qualquer
  * personagem, para não deixar estado parcial quando a RLS bloqueia o

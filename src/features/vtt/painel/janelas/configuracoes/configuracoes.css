@@ -56,13 +56,13 @@
 
 /* ── A com o que pode entrar ── */
 /* Altura fixa: a janela não muda de tamanho ao trocar de parte; o que passar rola por dentro. */
-.cfg-c { display: grid; grid-template-columns: 190px minmax(0, 1fr); height: 480px; }
+.cfg-c { display: grid; grid-template-columns: 190px minmax(0, 1fr); height: 470px; }
 .cfg-c-corpo { display: flex; flex-direction: column; gap: 20px; min-height: 0; padding: 20px 24px 26px; overflow-y: auto; scrollbar-gutter: stable; }
 .cfg-acao { display: flex; align-items: center; gap: 20px; padding: 14px 0; border-bottom: 1px solid rgba(0, 212, 255, .1); }
 .cfg-acao:first-child { padding-top: 0; }
 .cfg-acao > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 label.cfg-acao { cursor: pointer; }
-.cfg-c-corpo > .cfg-acao { margin-top: -20px; padding: 16px 0; }
+.cfg-c-corpo > .cfg-acao { margin-top: -20px; padding: 14px 0; }
 .cfg-c-corpo > .cfg-acao:first-child { margin-top: 0; padding-top: 0; }
 .cfg-acao b { font: 700 13px var(--og-corpo); color: var(--og-gelo); }
 .cfg-acao > div > span { font-size: 13px; line-height: 1.4; color: var(--og-apagado); }

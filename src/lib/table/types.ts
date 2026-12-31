@@ -31,6 +31,10 @@ export interface Campaign {
   description?: string | null;
   /** Caminho privado no bucket campaign-covers. */
   cover_path?: string | null;
+  /** Ajustes da mesa (Configurações): só as chaves que o narrador mudou. Ler com `lerAjustes`. */
+  ajustes?: unknown;
+  /** Arquivada: some de Minhas Campanhas e pode ser restaurada. */
+  archived_at?: string | null;
 }
 
 /**
