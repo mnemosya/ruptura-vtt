@@ -97,6 +97,7 @@ import { useRolagemVelada } from "../shell/useRolagemVelada";
 import { useJanelasDaMesa } from "../shell/JanelasDaMesa";
 import { useAjustesDaMesa } from "@/features/campanhas/sessao/useAjustesDaMesa";
 import { comecarLeitura, dadosDoEstado, falharLeitura, type EstadoAba } from "./tipos";
+import { avisar } from "@/components/ui/avisos";
 import type { ResultadoPainel } from "./acoes/comum";
 import { DialogoConfirmar, DialogoTexto } from "./ui/Dialogo";
 import { JanelaTrazerPersonagem } from "./JanelaTrazerPersonagem";
@@ -398,7 +399,8 @@ export function PersonagensTab({
     try {
       const r = await acao();
       if (!r.ok) {
-        setEstado((e) => falharLeitura(e, r.erro ?? "A operação foi recusada."));
+        // Recusa não é falha de leitura: a lista continua na tela e a frase sai no topo.
+        avisar(r.erro ?? "A operação foi recusada.");
         return null;
       }
       await carregar(incluirArquivados);

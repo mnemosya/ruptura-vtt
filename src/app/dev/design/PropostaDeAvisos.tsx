@@ -8,9 +8,11 @@
  * (`@/components/ui/Aviso`), que é o que iria para a mesa.
  */
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Dices, MapPin, Menu, MousePointer2, Pause, Pencil, RefreshCw, Ruler, Shapes, User, UserPlus } from "lucide-react";
 import { Aviso } from "@/components/ui/Aviso";
+import { AvisosNoTopo } from "@/components/ui/AvisosNoTopo";
+import { avisar } from "@/components/ui/avisos";
 
 const FERRAMENTAS = [
   { id: "mao", Icone: MousePointer2, tecla: "V", livre: true },
@@ -63,7 +65,6 @@ function Cena({ titulo, troca, children }: { titulo: string; troca: string; chil
 }
 
 export function PropostaDeAvisos() {
-  const [recusa, setRecusa] = useState(true);
   return (
     <main className="dsg">
       <header>
@@ -98,24 +99,24 @@ export function PropostaDeAvisos() {
         </Palco>
       </Cena>
 
-      <Cena titulo="4 · Recusa no mapa" troca="A pílula vermelha sobre a barra vira o aviso de recusa, no mesmo lugar. Vale para marcar, medir, porta e qualquer ação que a mesa recuse.">
+      <Cena titulo="4 · Recusa no mapa" troca="A pílula vermelha sobre a barra vira o aviso de recusa e sobe para o topo, como todo aviso. Vale para marcar, medir, porta e qualquer ação que a mesa recuse.">
         <Palco>
-          <div className="dsg-sobre-a-barra"><Aviso tom="erro">Só o narrador marca no mapa nesta campanha.</Aviso></div>
+          <div className="dsg-topo"><Aviso tom="erro">Só o narrador marca no mapa nesta campanha.</Aviso></div>
         </Palco>
       </Cena>
 
-      <Cena titulo="5 · Recusa no painel de Personagens" troca={'Sai a caixa com "Tentar de novo": numa recusa não há o que tentar. Entra o aviso encaixado, com X. O vazio diz quem cria, em vez de prometer um personagem.'}>
+      <Cena titulo="5 · Recusa no painel de Personagens" troca={'Sai a caixa com "Tentar de novo": numa recusa não há o que tentar. A lista fica como está e a frase sai no topo da tela, por cima de tudo. O botão abaixo dispara o aviso de verdade.'}>
         <Palco painel={<>
           <div className="dsg-painel-busca">Buscar personagem…</div>
-          {recusa
-            ? <Aviso tom="erro" encaixado onFechar={() => setRecusa(false)}>Só o narrador cria personagem nesta campanha.</Aviso>
-            : <button type="button" className="botao botao--outline botao--neutro botao--p" onClick={() => setRecusa(true)}>Mostrar a recusa de novo</button>}
           <div className="dsg-vazio">
             <span className="dsg-vazio-icone"><User size={20} aria-hidden="true" /></span>
             <b>Sem personagens</b>
             <span>Nesta campanha, o narrador cria os personagens.</span>
+            <button type="button" className="botao botao--outline botao--p" data-testid="dsg-disparar"
+              onClick={() => avisar("Só o narrador cria personagem nesta campanha.")}><UserPlus aria-hidden="true" /> Adicionar personagem</button>
           </div>
         </>} />
+        <AvisosNoTopo />
       </Cena>
 
       <Cena titulo="6 · O mesmo painel, com a criação liberada" troca="Para comparar: com a campanha deixando, o vazio volta a oferecer o botão.">

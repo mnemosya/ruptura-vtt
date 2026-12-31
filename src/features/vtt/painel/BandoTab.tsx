@@ -20,6 +20,7 @@ import { LinhaMenuHud, MenuContextoHud, type AncoraMenuHud } from "@/features/fi
 import { Caixa } from "../combate/Cartao";
 import { subscribeToBandoRealtime } from "@/lib/realtime/tableRealtime";
 import type { DadosConsole } from "@/lib/console/dadosConsole";
+import { avisar } from "@/components/ui/avisos";
 import { buscarCatalogos } from "./janelas/ConsoleNoVtt";
 import { useDicaPortal } from "./ui/DicaPortal";
 import { DialogoConfirmar } from "./ui/Dialogo";
@@ -55,7 +56,6 @@ function BotaoIcone({ rotulo, dica, lado = "acima", className = "bd-ib", childre
 export function BandoTab({ campaignId, visivel }: { campaignId: string; visivel: boolean }) {
   const [dados, setDados] = useState<Bando | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
   const [catalogos, setCatalogos] = useState<DadosConsole | null>(null);
   const [caderno, setCaderno] = useState(false);
   const [sinalCaderno, setSinalCaderno] = useState(0);
@@ -126,11 +126,6 @@ export function BandoTab({ campaignId, visivel }: { campaignId: string; visivel:
     return () => window.removeEventListener("keydown", esc, true);
   }, [modal]);
 
-  useEffect(() => {
-    if (!aviso) return;
-    const t = setTimeout(() => setAviso(null), 4000);
-    return () => clearTimeout(t);
-  }, [aviso]);
 
   const api = useMemo(
     () => (catalogos && dados ? apiDeCatalogo(catalogos, dados.itens.map((i) => i.instancia)) : null),
@@ -155,11 +150,11 @@ export function BandoTab({ campaignId, visivel }: { campaignId: string; visivel:
   async function faixaMuda(campos: Partial<BandoFaixa>) {
     setDados((d) => (d ? { ...d, faixa: { ...d.faixa, ...campos } } : d));
     const r = await salvarFaixaAction(campaignId, campos);
-    if (!r.ok) { setAviso(r.erro ?? "Não foi possível salvar."); void recarregar(); }
+    if (!r.ok) { avisar(r.erro ?? "Não foi possível salvar."); void recarregar(); }
   }
   async function agir(p: Promise<{ ok: boolean; erro?: string }>) {
     const r = await p;
-    if (!r.ok) setAviso(r.erro ?? "Não foi possível completar.");
+    if (!r.ok) avisar(r.erro ?? "Não foi possível completar.");
     void recarregar();
   }
   const pegar = (it: ItemDoBando, para: string) => agir(entregarItemAction(campaignId, it.id, para));
@@ -167,7 +162,7 @@ export function BandoTab({ campaignId, visivel }: { campaignId: string; visivel:
   const descartarItem = async (it: ItemDoBando) => {
     if (it.comId) {
       const r = await devolverAoBandoAction(campaignId, it.id);
-      if (!r.ok) { setAviso(r.erro ?? "Não foi possível descartar."); return; }
+      if (!r.ok) { avisar(r.erro ?? "Não foi possível descartar."); return; }
     }
     await agir(ajustarItemBandoAction(campaignId, it.id, null));
   };
@@ -196,8 +191,7 @@ export function BandoTab({ campaignId, visivel }: { campaignId: string; visivel:
     return (
       <div className="bd" ref={raiz} data-testid="painel-bando">
         <BandoCaderno campaignId={campaignId} sinal={sinalCaderno} itens={itens} integrantes={integrantes} meuId={dados.meuId}
-          api={api} onVoltar={() => setCaderno(false)} onErro={setAviso} />
-        {aviso && <div className="bd-erro" role="alert" style={{ margin: "0 15px 12px" }}>{aviso}</div>}
+          api={api} onVoltar={() => setCaderno(false)} onErro={avisar} />
       </div>
     );
   }
@@ -339,7 +333,6 @@ export function BandoTab({ campaignId, visivel }: { campaignId: string; visivel:
           )) : <span className="bd-cad-nada">Contratos, contatos, dívidas, o QG: o que o bando precisa lembrar.</span>}
         </button>
 
-        {aviso && <div className="bd-erro" role="alert">{aviso}</div>}
       </div>
 
       {/* Ficha do item: o modal do inventário do Console. */}

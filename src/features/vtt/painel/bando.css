@@ -142,7 +142,6 @@
 .bd-dentro-novo:hover { color: var(--bd-cy); }
 .bd-trecho { font-size: 12.5px; line-height: 1.5; color: #9fb2c8; }
 
-.bd-erro { padding: 8px 12px; font-size: 12px; color: #ff8a99; background: rgba(255, 95, 116, .08); box-shadow: inset 2px 0 0 var(--bd-perigo); }
 .bd-conflito { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 8px 12px; font-size: 12px; color: #ffb36b; background: rgba(255, 138, 31, .08); box-shadow: inset 2px 0 0 #ff8a1f; }
 .bd-conflito button { margin-left: auto; color: var(--bd-cy); font-weight: 600; }
 
