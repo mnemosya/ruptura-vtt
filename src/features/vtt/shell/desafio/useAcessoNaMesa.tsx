@@ -30,7 +30,7 @@ export function useAcessoNaMesa({ campaignId, sceneId, narrador, portas: soPorta
   portas: readonly PortaNoMapa[];
   /** Pontos de Interesse: podem ter desafio como uma porta. */
   pontos: readonly { id: string; nome: string; q: number; r: number }[];
-  paredes: Pick<ReturnType<typeof useParedesDaCena>, "aplicarPorta" | "versaoDesafios" | "reler">;
+  paredes: Pick<ReturnType<typeof useParedesDaCena>, "aplicarPorta" | "versaoDesafios" | "versaoVolta" | "reler">;
   /** Tokens que esta pessoa controla. */
   operadores: readonly TokenOperador[];
   /** Token selecionado: opera ele, quando alcança a porta. */
@@ -44,7 +44,7 @@ export function useAcessoNaMesa({ campaignId, sceneId, narrador, portas: soPorta
   /** Abre o teste de Arrombar de quem está na porta ou no ponto. */
   onArrombar: (tokenId: string, alvo: PontoDaProva & { ancora: { x: number; y: number } }) => void;
 }) {
-  const banco = useDesafiosDaCena({ campaignId, sceneId, versao: paredes.versaoDesafios, onPorta: paredes.aplicarPorta, onRecusa: paredes.reler });
+  const banco = useDesafiosDaCena({ campaignId, sceneId, versao: paredes.versaoDesafios, versaoVolta: paredes.versaoVolta, onPorta: paredes.aplicarPorta, onRecusa: paredes.reler });
   const { desafios } = banco;
   /** O ponto entra como uma porta sem parede: trancada enquanto o desafio dele não foi superado. */
   const nomeDoPonto = useMemo(() => new Map(pontos.map((p) => [p.id, p.nome])), [pontos]);

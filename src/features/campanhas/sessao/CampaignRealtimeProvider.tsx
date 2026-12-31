@@ -50,6 +50,7 @@ import { refreshAccessToken } from "@/lib/auth/actions";
 import { decodificarExpiracaoJwt } from "@/lib/auth/jwt";
 import { useCampaignSessionRealtime, useCampaignPresence } from "@/lib/realtime/useCampaignRealtime";
 import type { RealtimeStatus } from "@/lib/realtime/tableRealtime";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import type { Campaign, TableLogEntry } from "@/lib/table";
 import type { CampaignRole } from "@/lib/campaign/access";
 import type { CampaignSessionViewer } from "@/lib/campaign/session";
@@ -441,10 +442,11 @@ export function CampaignRealtimeProvider({
   // também descarta a própria resposta se uma chamada MAIS NOVA da
   // mesma função já estiver em voo (ver `seq*` acima) — nem o
   // `setState` de sucesso nem o de erro rodam nesse caso.
-  const reloadCampaign = useCallback(async () => {
+  /** `pelaRota`: releitura na volta de uma queda, fora da fila de actions. */
+  const reloadCampaign = useCallback(async (pelaRota?: unknown) => {
     const seq = ++seqCampaign.current;
     try {
-      const atual = await getCampaign(campaignId);
+      const atual = await (pelaRota === true ? lerDaMesa(campaignId, "campanha") : getCampaign(campaignId));
       if (seq !== seqCampaign.current) return;
       if (atual) setCampaign(atual);
       definirErro("campaign", null);
@@ -459,13 +461,13 @@ export function CampaignRealtimeProvider({
   // que chegaram no meio. Descartar a leitura em voo a cada aviso deixava a
   // tela parada até a rajada acabar.
   const leituraDosLogs = useRef<{ emVoo: Promise<void> | null; desde: number; proxima: Promise<void> | null }>({ emVoo: null, desde: 0, proxima: null });
-  const reloadLogs = useCallback((): Promise<void> => {
+  const reloadLogs = useCallback((pelaRota?: unknown): Promise<void> => {
     const fila = leituraDosLogs.current;
     const ler = (): Promise<void> => {
       const seq = ++seqLogs.current;
       const leitura = (async () => {
         try {
-          const dados = await listLogsForViewer(campaignId, {});
+          const dados = await (pelaRota === true ? lerDaMesa(campaignId, "logs") : listLogsForViewer(campaignId, {}));
           if (seq !== seqLogs.current) return;
           setLogs(dados);
           definirErro("logs", null);
@@ -563,6 +565,8 @@ export function CampaignRealtimeProvider({
   const sessionSyncStatusCanal = useCampaignSessionRealtime(authInicialPronta ? campaignId : null, {
     onCampaignChange: reloadCampaign,
     onTableLogsChange: reloadLogs,
+    onCampaignVolta: () => { void reloadCampaign(true); },
+    onTableLogsVolta: () => { void reloadLogs(true); },
   });
   // Sobrepõe pra "error" quando a autenticação está degradada — o CANAL
   // pode continuar "subscribed" (é status de websocket, não de

@@ -30,6 +30,7 @@ import sharp from "sharp";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { getAdminSupabaseClient } from "../supabase/adminClient";
 import { enderecoFixoDaImagem } from "./enderecoImagem";
+import { logError } from "../logger";
 import { BUCKET_IMAGENS_VTT, type ResultadoColeta, caminhoDaInteira, coletarLixoCom } from "./imageGc";
 
 export type { ResultadoColeta };
@@ -167,30 +168,22 @@ async function autorizarAssets(
   unicos: string[],
   userId: string,
 ): Promise<AssetAutorizado[]> {
-  /* Uma consulta para TODOS os caminhos e as autorizações em paralelo.
-     Antes era um laço com DUAS idas sequenciais por asset (a RPC de
-     autorização e um `select` do caminho): 20 imagens = 40 viagens em
-     fila, e a biblioteca levava segundos para pintar as miniaturas. A
-     regra de autorização continua sendo a mesma RPC, por asset — o que
-     mudou foi a espera, não o critério. */
-  const { data: linhas } = await client
-    .from("vtt_image_assets")
-    .select("id, storage_path, bytes")
-    .in("id", unicos);
-  const caminhoPorId = new Map<string, { path: string; bytes: number | null }>(
-    (linhas ?? []).map((l) => [l.id as string, { path: l.storage_path as string, bytes: l.bytes === null ? null : Number(l.bytes) }]),
-  );
-
-  const vistos = await Promise.all(unicos.map(async (id) => {
-    if (!caminhoPorId.has(id)) return null;
-    const { data: podeVer, error } = await client.rpc("vtt_asset_assinavel_para", {
-      p_asset_id: id,
-      p_user_id: userId,
-    });
-    if (error || podeVer !== true) return null;
-    return { id, ...caminhoPorId.get(id)! };
-  }));
-  return vistos.filter((a): a is AssetAutorizado => a !== null);
+  /* Duas idas ao banco, em paralelo, para qualquer quantidade de
+     imagens: os caminhos e a lista do que a pessoa pode ver. A regra é a
+     de sempre (`vtt_asset_assinavel_para`); a função em lote só a aplica
+     a todos os ids de uma vez, em vez de uma chamada por arquivo. */
+  const [{ data: linhas }, { data: permitidos, error }] = await Promise.all([
+    client.from("vtt_image_assets").select("id, storage_path, bytes").in("id", unicos),
+    client.rpc("vtt_assets_assinaveis_para", { p_asset_ids: unicos, p_user_id: userId }),
+  ]);
+  if (error) {
+    logError("imageService.autorizarAssets", error);
+    return [];
+  }
+  const pode = new Set((permitidos as string[] | null) ?? []);
+  return (linhas ?? [])
+    .filter((l) => pode.has(l.id as string))
+    .map((l) => ({ id: l.id as string, path: l.storage_path as string, bytes: l.bytes === null ? null : Number(l.bytes) }));
 }
 
 /**

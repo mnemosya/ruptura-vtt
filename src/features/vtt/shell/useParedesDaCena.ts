@@ -33,6 +33,8 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
   const [versaoDesafios, setVersaoDesafios] = useState(0);
   /** Sobe quando uma Trama da cena, ou um pedido nela, muda: mesmo canal (`useTramaDaCena`). */
   const [versaoTrama, setVersaoTrama] = useState(0);
+  /** Sobe quando o canal volta de uma queda: desafios e Tramas releem pela rota, fora da fila de actions. */
+  const [versaoVolta, setVersaoVolta] = useState(0);
   /** Sobe quando o narrador esquece o explorado: a última posição dos inimigos vai junto. */
   const [versaoEsquecida, setVersaoEsquecida] = useState(0);
   /** Células já vistas pelo grupo, como "q,r". */
@@ -125,7 +127,7 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
       .subscribe((status) => {
         if (status !== "SUBSCRIBED") return;
         if (primeira) primeira = false;
-        else { void reler(); void relerExplorado(); setVersaoDesafios((v) => v + 1); setVersaoTrama((v) => v + 1); } // reconexão: recupera o que passou
+        else { void reler(true); void relerExplorado(true); setVersaoVolta((v) => v + 1); } // reconexão: recupera o que passou
       });
     void reler(true);
     void relerExplorado(true);
@@ -317,7 +319,7 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
 
   return {
     paredes, paredesRef, aberturas, aberturasRef, barreiras, janelas, trechos, erro, visaoLigada, definirVisao,
-    explorado, marcarExplorado, esquecerExplorado, versaoEsquecida, usarPorta, aplicarPorta, versaoDesafios, versaoTrama, paredesVisiveis, definirParedesVisiveis,
+    explorado, marcarExplorado, esquecerExplorado, versaoEsquecida, usarPorta, aplicarPorta, versaoDesafios, versaoTrama, versaoVolta, paredesVisiveis, definirParedesVisiveis,
     carregado: !!sceneId && carregadoDe === sceneId,
     criar, atualizar, remover, criarAbertura, atualizarAbertura, removerAbertura, reler,
   };

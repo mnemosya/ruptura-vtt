@@ -30,7 +30,7 @@
  *      regras e responde rápido.
  *   3. CATÁLOGOS EM PARALELO — `carregarCatalogosConsoleAction` chama
  *      `carregarDadosConsole`, que dispara os onze juntos.
- *   4. CACHE POR CAMPANHA — `cacheCatalogos` guarda a PROMESSA, então
+ *   4. CACHE POR CAMPANHA — `leituras/catalogosDaMesa.ts` guarda a PROMESSA, então
  *      abrir o segundo personagem da mesma mesa não paga de novo, e
  *      duas aberturas simultâneas compartilham a mesma ida.
  *   5. BUNDLE LAZY — `CharacterSheetClient` é enorme e só é baixado
@@ -56,10 +56,12 @@ import { EstadoCarregando, EstadoErro } from "../Estados";
 import { DockCarregando } from "./DockCarregando";
 import {
   abrirConsoleAction,
-  type carregarCatalogosConsoleAction,
   type AberturaConsole,
 } from "../acoes/consolePainel";
 import type { DadosConsole } from "@/lib/console/dadosConsole";
+import { buscarCatalogos, esquecerCatalogos, ouvirCatalogos } from "@/features/vtt/leituras/catalogosDaMesa";
+
+export { buscarCatalogos };
 import type { AlvoAcaoToken, PedidoAcaoToken } from "@/features/vtt/dominio/targets";
 import type { VisibilidadeNoMapa } from "@/lib/vtt/visibilidade";
 
@@ -101,24 +103,6 @@ function CarregandoNoCanto({ destino }: { destino?: HTMLElement | null }) {
     </div>,
     destino,
   ) : null;
-}
-
-/**
- * Cache de catálogos POR CAMPANHA, guardando a PROMESSA (não o
- * resultado): duas aberturas simultâneas compartilham a mesma
- * requisição em vez de disparar duas. Vive enquanto a aba viver.
- */
-const cacheCatalogos = new Map<string, Promise<DadosConsole | null>>();
-
-export function buscarCatalogos(campaignId: string): Promise<DadosConsole | null> {
-  const emCache = cacheCatalogos.get(campaignId);
-  if (emCache) return emCache;
-  const p = fetch(`/api/campaigns/${encodeURIComponent(campaignId)}/catalogos`)
-    .then((r) => r.json() as ReturnType<typeof carregarCatalogosConsoleAction>)
-    .then((r) => (r.ok && r.dados ? r.dados : null))
-    .catch(() => null);
-  cacheCatalogos.set(campaignId, p);
-  return p;
 }
 
 /**
@@ -219,7 +203,7 @@ export function ConsoleNoVtt({
         return;
       }
       if (!cat || cat.erroFatal) {
-        cacheCatalogos.delete(campaignId);
+        esquecerCatalogos(campaignId);
         setErro(cat?.erroFatal ?? "Falha ao carregar os dados da ficha.");
         return;
       }
@@ -243,6 +227,9 @@ export function ConsoleNoVtt({
     const query = new URLSearchParams({ campaignId, characterId: characterId ?? "", tab: aba });
     if (window.open(`/ficha?${query}`, `ficha-${characterId}`)) onFechar();
   }, [campaignId, characterId, onFechar]);
+
+  // Conteúdo publicado na campanha com a ficha aberta: os catálogos novos entram sem recarregar.
+  useEffect(() => ouvirCatalogos(campaignId, setCatalogos), [campaignId]);
 
   const pronto = abertura && abertura.personagem.id === characterId && catalogos && !catalogos.erroFatal;
 

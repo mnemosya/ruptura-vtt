@@ -65,9 +65,15 @@ export function TempoDaCampanha({ campaignId, ehNarrador }: { campaignId: string
   }, [campaignId]);
   useEffect(() => {
     const client = getBrowserSupabaseClient();
+    let jaAssinou = false;
     const channel = client?.channel(`campaign:${campaignId}:time`).on("postgres_changes", {
       event: "*", schema: "public", table: "vtt_campaign_time", filter: `campaign_id=eq.${campaignId}`,
-    }, () => { void recarregar(); }).subscribe();
+    }, () => { void recarregar(); }).subscribe((status) => {
+      // Volta de queda: relê o que mudou com o canal fora do ar.
+      if (status !== "SUBSCRIBED") return;
+      if (jaAssinou) void recarregar(true);
+      jaAssinou = true;
+    });
     void recarregar(true);
     return () => { if (client && channel) void client.removeChannel(channel); };
   }, [campaignId, recarregar]);
@@ -80,9 +86,14 @@ export function TempoDaCampanha({ campaignId, ehNarrador }: { campaignId: string
       if (vivo && resultado.ok) setMarcacoes(resultado.dados);
     };
     const client = getBrowserSupabaseClient();
+    let jaAssinouMarcas = false;
     const channel = client?.channel(`campaign:${campaignId}:calendar-marks`).on("postgres_changes", {
       event: "*", schema: "public", table: "vtt_calendar_marks", filter: `campaign_id=eq.${campaignId}`,
-    }, () => { void carregar(); }).subscribe();
+    }, () => { void carregar(); }).subscribe((status) => {
+      if (status !== "SUBSCRIBED") return;
+      if (jaAssinouMarcas) void carregar();
+      jaAssinouMarcas = true;
+    });
     void carregar();
     return () => { vivo = false; if (client && channel) void client.removeChannel(channel); };
   }, [aberto, campaignId]);

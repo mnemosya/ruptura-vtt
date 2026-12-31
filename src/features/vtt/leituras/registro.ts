@@ -12,6 +12,7 @@
  */
 import "server-only";
 import { arquivoDoJogador } from "@/lib/campaign/arquivoActions";
+import { getCampaign, listLogsForViewer } from "@/lib/table/storage";
 import { handoutsDaMesa, meusHandouts, pinosDaCena } from "@/lib/campaign/handoutMesaActions";
 import { assinarImagensAction, enderecosImagensAction, lerAvatarAssinadoAction, lerImagensCenaAction } from "@/lib/vtt/imageActions";
 import { lerAnotacoesAction } from "../acoes/annotationActions";
@@ -20,7 +21,7 @@ import { lerDesafiosAction } from "../acoes/desafioActions";
 import { lerLanternasAction } from "../acoes/luzActions";
 import { lerExploradoAction, lerParedesAction } from "../acoes/paredeActions";
 import {
-  lerCenaAction, listarPersonagensAction, obterControleAction, obterUsuarioAtualAction,
+  lerCenaAction, lerPalcoAction, listarPersonagensAction, obterControleAction, obterUsuarioAtualAction,
 } from "../acoes/sceneActions";
 import { lerTempoCampanhaAction } from "../acoes/tempoActions";
 import { lerTramasAction } from "../acoes/tramaActions";
@@ -28,15 +29,21 @@ import { lerContextoChatAction } from "../painel/acoes/chatPainel";
 import { lerResumoPersonagemAction } from "../painel/acoes/personagensPainel";
 import { lerRetratosFeedAction } from "../painel/acoes/retratosFeed";
 import { lerTargetsAction } from "../painel/acoes/targetsPainel";
+import { lerPontosAction } from "../acoes/pontoActions";
+import { lerPulsoDaMesaAction } from "../painel/acoes/pulsoMesa";
 
 export const LEITURAS = {
   usuario: () => obterUsuarioAtualAction(),
   controle: (campaignId: string) => obterControleAction(campaignId),
   personagens: (campaignId: string) => listarPersonagensAction(campaignId),
   tempo: (campaignId: string) => lerTempoCampanhaAction(campaignId),
+  palco: (campaignId: string) => lerPalcoAction(campaignId),
+  campanha: (campaignId: string) => getCampaign(campaignId),
+  logs: (campaignId: string) => listLogsForViewer(campaignId, {}),
   marcadores: (campaignId: string) => lerMarcadoresAction(campaignId),
   chat: (campaignId: string) => lerContextoChatAction(campaignId),
   retratos: (campaignId: string, ids: string[]) => lerRetratosFeedAction(campaignId, ids),
+  pulso: (campaignId: string, ids: string[]) => lerPulsoDaMesaAction(campaignId, ids),
   lanternas: (campaignId: string, ids: string[]) => lerLanternasAction(campaignId, ids),
   imagens: (campaignId: string, ids: string[]) => assinarImagensAction(campaignId, ids),
   /** Endereço que não vence — para quem guarda e desenha depois (chat). */
@@ -54,6 +61,7 @@ export const LEITURAS = {
   explorado: (campaignId: string, sceneId: string) => lerExploradoAction({ campaignId, sceneId }),
   anotacoes: (campaignId: string, sceneId: string) => lerAnotacoesAction({ campaignId, sceneId }),
   pinos: (campaignId: string, sceneId: string) => pinosDaCena(campaignId, sceneId),
+  pontos: (campaignId: string, sceneId: string) => lerPontosAction({ campaignId, sceneId }),
   alvos: (_campaignId: string, sceneId: string) => lerTargetsAction(sceneId),
 };
 

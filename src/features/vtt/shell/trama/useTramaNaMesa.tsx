@@ -40,6 +40,8 @@ export interface MesaDaTrama {
   /** Está vendo como narrador. */
   narrador: boolean;
   versao: number;
+  /** Sobe quando o canal das paredes volta de uma queda. */
+  versaoVolta: number;
   rodada: number | null;
   tokens: readonly TokenApresentacao[];
   /** Os tokens que esta pessoa controla (ou o que o narrador "vê como"). */
@@ -85,7 +87,7 @@ export function useTramaNaMesa(m: Omit<MesaDaTrama, "rosto">): { camada: ReactNo
   }, [porId]);
   const mesa: MesaDaTrama = { ...m, rosto }, mesaRef = useRef(mesa);
   mesaRef.current = mesa;
-  const dados = useTramasDaCena({ campaignId: m.campaignId, sceneId: m.sceneId, versao: m.versao, onErro });
+  const dados = useTramasDaCena({ campaignId: m.campaignId, sceneId: m.sceneId, versao: m.versao, versaoVolta: m.versaoVolta, onErro });
   const dadosRef = useRef(dados);
   dadosRef.current = dados;
 

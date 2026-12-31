@@ -81,6 +81,8 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
   useEffect(() => {
     if (ehNarrador) return;
     const client = getBrowserSupabaseClient();
+    // Volta de queda: o que chegou com o canal fora do ar não é reenviado.
+    let jaAssinou = false;
     const canal = client?.channel(`campaign:${campaignId}:vtt:handouts`, { config: { private: true } })
       .on("broadcast", { event: "handout" }, (m) => {
         const c = m.payload as { entryId?: string; modo?: ComoChegou };
@@ -96,7 +98,11 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
           marcar([h.entryId]);
         });
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status !== "SUBSCRIBED") return;
+        if (jaAssinou) void lerDaMesa(campaignId, "meusHandouts").then((r) => { if (r.ok) setFora(r.data.filter((h) => !h.visto)); }).catch(() => {});
+        jaAssinou = true;
+      });
     return () => { if (canal && client) void client.removeChannel(canal); };
   }, [campaignId, ehNarrador, abrir, marcar]);
 

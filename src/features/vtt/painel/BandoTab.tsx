@@ -21,7 +21,7 @@ import { Caixa } from "../combate/Cartao";
 import { subscribeToBandoRealtime } from "@/lib/realtime/tableRealtime";
 import type { DadosConsole } from "@/lib/console/dadosConsole";
 import { avisar } from "@/components/ui/avisos";
-import { buscarCatalogos } from "./janelas/ConsoleNoVtt";
+import { buscarCatalogos, ouvirCatalogos } from "@/features/vtt/leituras/catalogosDaMesa";
 import { useDicaPortal } from "./ui/DicaPortal";
 import { DialogoConfirmar } from "./ui/Dialogo";
 import { EsqueletoLista, EstadoErro } from "./Estados";
@@ -84,6 +84,8 @@ export function BandoTab({ campaignId, visivel }: { campaignId: string; visivel:
     void recarregar();
     void buscarCatalogos(campaignId).then(setCatalogos);
   }, [visivel, recarregar, campaignId]);
+
+  useEffect(() => ouvirCatalogos(campaignId, setCatalogos), [campaignId]);
 
   // Qualquer mudança no bando (de qualquer pessoa) relê; o caderno relê o dele.
   useEffect(() => {

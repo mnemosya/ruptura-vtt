@@ -47,7 +47,7 @@ export default async function PersonagensGlobaisPage() {
   let errorMessage: string | null = null;
 
   try {
-    const [campanhas, soltos] = await Promise.all([listCampaigns(), listMyLooseCharacters()]);
+    const [campanhas, soltos] = await Promise.all([listCampaigns(), listMyLooseCharacters({ resumo: true })]);
     destinos = campanhas.map((c) => ({ id: c.id, nome: c.name, narra: c.owner_id === user.id, capa: { id: c.id, regiao: c.regiao, cover_path: c.cover_path } }));
 
     const porCampanha = await Promise.all(
@@ -55,8 +55,8 @@ export default async function PersonagensGlobaisPage() {
         const role = campaign.owner_id === user.id ? ("narrator" as const) : ("player" as const);
         try {
           const registros = role === "narrator"
-            ? (await listCharactersForNarratorCampaign(campaign.id)).filter((c) => !c.archived_at)
-            : await listControlledCharacters(campaign.id);
+            ? (await listCharactersForNarratorCampaign(campaign.id, { resumo: true })).filter((c) => !c.archived_at)
+            : await listControlledCharacters(campaign.id, { resumo: true });
           return registros.map((c) => ({ c, campaign, role }));
         } catch {
           return [];

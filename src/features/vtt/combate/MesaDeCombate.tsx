@@ -84,6 +84,7 @@ import { Retrato, corDoLado, corDosTracos, estiloVar } from "./pecas";
 import type { EscolhaDoDado } from "./useEscolhaDoDado";
 import { type CanalDaTroca, type MaisDaReacao, type PedidoDaTela, testeDaReacao, useTroca } from "./useTroca";
 import { ColunasDeTurno, LinhaDaRodada } from "./TurnosNoPalco";
+import { ouvirCatalogos } from "@/features/vtt/leituras/catalogosDaMesa";
 
 /** Onde o menu foi aberto: num token ou num ponto do chão. */
 export interface AlvoDoMenu { tokenId: string | null; ponto: PontoAxial; tela: { x: number; y: number }; /** Onde a mão clicou. */ toque: { x: number; y: number } }
@@ -144,6 +145,8 @@ export function MesaDeCombate(p: {
   const [catalogos, setCatalogos] = useState<Catalogos | null>(null);
   const { campaignId, buscarCatalogos, onErro } = p;
   useEffect(() => { let vale = true; void buscarCatalogos(campaignId).then((c) => { if (vale) setCatalogos(c); }); return () => { vale = false; }; }, [campaignId, buscarCatalogos]);
+  // Conteúdo publicado na campanha no meio da sessão entra sem recarregar.
+  useEffect(() => ouvirCatalogos(campaignId, setCatalogos), [campaignId]);
   const personagem = recursos.dados?.canControl && token?.characterId ? recursos.dados.character : undefined;
   /** Sem combate, o recibo da última recarga fica aqui, para o Desfazer. */
   const [recibo, setRecibo] = useState<{ de: string; recarga: ReciboDeRecarga } | null>(null);

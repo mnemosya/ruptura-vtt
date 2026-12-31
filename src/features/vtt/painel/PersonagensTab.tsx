@@ -275,8 +275,9 @@ export function PersonagensTab({
   const lidaEmRef = useRef(0);
 
   // ── Prévia do dossiê (só aparece na janela larga; ver `painel.css`) ──
-  // Cache DA SESSÃO por personagem: o mesmo hover/foco que já aquece o
-  // Console não precisa buscar o resumo de novo se ele já veio.
+  // Cache DA SESSÃO por personagem: o que já veio aparece na hora, e o
+  // servidor é consultado de novo por trás. Sem a segunda parte, PV e
+  // condições ficavam parados no valor do primeiro hover a sessão toda.
   const [previaId, setPreviaId] = useState<string | null>(null);
   const [previaEstado, setPreviaEstado] = useState<EstadoAba<ResumoPersonagem>>({ fase: "ocioso" });
   const previaCacheRef = useRef(new Map<string, ResumoPersonagem>());
@@ -285,13 +286,9 @@ export function PersonagensTab({
   const previsualizar = useCallback((characterId: string) => {
     setPreviaId(characterId);
     const emCache = previaCacheRef.current.get(characterId);
-    if (emCache) {
-      previaSeqRef.current += 1;
-      setPreviaEstado({ fase: "pronto", dados: emCache });
-      return;
-    }
     const seq = ++previaSeqRef.current;
-    setPreviaEstado((e) => comecarLeitura(e));
+    if (emCache) setPreviaEstado({ fase: "pronto", dados: emCache });
+    else setPreviaEstado((e) => comecarLeitura(e));
     // Pela rota: como action, passar o mouse na lista atrasava a ficha clicada.
     lerDaMesa(campaignId, "resumo", characterId)
       .then((r) => {
@@ -301,12 +298,13 @@ export function PersonagensTab({
         if (r.ok && r.dados) {
           previaCacheRef.current.set(characterId, r.dados);
           setPreviaEstado({ fase: "pronto", dados: r.dados });
-        } else {
+        } else if (!emCache) {
+          // Com resumo guardado na tela, uma conferência que falha não o troca por erro.
           setPreviaEstado((e) => falharLeitura(e, r.erro ?? "Falha ao carregar o resumo."));
         }
       })
       .catch(() => {
-        if (seq !== previaSeqRef.current) return;
+        if (seq !== previaSeqRef.current || emCache) return;
         setPreviaEstado((e) => falharLeitura(e, "Falha ao carregar o resumo."));
       });
   }, [campaignId]);

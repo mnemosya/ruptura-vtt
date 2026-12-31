@@ -230,9 +230,10 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
       const c = previas.current.get(id);
       if (c !== undefined) return c;
       const r = await previaPagina(campaignId, id);
-      const t = r.ok ? r.data : "";
-      previas.current.set(id, t);
-      return t;
+      // Falha não entra no cache: a prévia ficava vazia até fechar a janela.
+      if (!r.ok) return "";
+      previas.current.set(id, r.data);
+      return r.data;
     },
   }), [alvos, recentes, apagados, abrir, onAbrirCena, onFechar, campaignId, avisar]);
 

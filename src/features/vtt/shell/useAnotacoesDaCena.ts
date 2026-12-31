@@ -42,7 +42,7 @@ export function useAnotacoesDaCena(campaignId: string, sceneId: string | null) {
       .subscribe((status) => {
         if (status !== "SUBSCRIBED") return;
         if (primeiraAssinatura) primeiraAssinatura = false;
-        else void reler(); // reconexão: recupera eventos perdidos
+        else void reler(true); // reconexão: recupera eventos perdidos, pela rota (fora da fila de actions)
       });
     void reler(true);
     return () => { ++leituraRef.current; if (canal && client) void client.removeChannel(canal); };

@@ -56,6 +56,9 @@ import { subscribeToCampaignPresence } from "./presenceRealtime";
 export interface CampaignSessionRealtimeCallbacks {
   onCampaignChange: () => void;
   onTableLogsChange: () => void;
+  /** O canal voltou de uma queda. Sem estes, a volta usa os de cima. */
+  onCampaignVolta?: () => void;
+  onTableLogsVolta?: () => void;
 }
 
 /** Exportado — `MesaClient.tsx` agrega o canal de personagens + o de controle num único indicador "Personagens" pro jogador, mesmo princípio já usado aqui pra "Sessão" (campanha + log). */
@@ -87,9 +90,21 @@ export function useCampaignSessionRealtime(
       campaign: "connecting",
       table_logs: "connecting",
     };
+    // O que mudou com o canal fora do ar (notebook que dormiu, rede que
+    // caiu) não é reenviado na volta. Assinar de novo, depois de já ter
+    // assinado uma vez, relê.
+    const jaAssinou = { campaign: false, table_logs: false };
     function reportStatus(key: keyof typeof perChannelStatus, value: RealtimeStatus) {
       perChannelStatus[key] = value;
       if (mounted) setStatus(aggregateRealtimeStatus(Object.values(perChannelStatus)));
+      if (value !== "subscribed") return;
+      if (jaAssinou[key] && mounted) {
+        const cb = callbacksRef.current;
+        const naVolta = key === "campaign" ? cb.onCampaignVolta : cb.onTableLogsVolta;
+        if (naVolta) naVolta();
+        else (key === "campaign" ? debouncedCampaign : debouncedLogs).schedule();
+      }
+      jaAssinou[key] = true;
     }
 
     const seenCampaign = new Set<string>();

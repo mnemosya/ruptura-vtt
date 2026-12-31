@@ -66,7 +66,7 @@ async function loadNarratorExtras(
 ): Promise<Pick<CampaignCardData, "memberCount" | "people" | "characterCount"> & { elencoCru: ElencoCru }> {
   const [members, characters, info, controles] = await Promise.all([
     listCampaignMembers(campaignId).catch(seguirSem("page.listCampaignMembers", [])),
-    listCharactersForNarratorCampaign(campaignId).catch(seguirSem("page.listCharactersForNarratorCampaign", [])),
+    listCharactersForNarratorCampaign(campaignId, { resumo: true }).catch(seguirSem("page.listCharactersForNarratorCampaign", [])),
     getCampaignParticipantInfo(campaignId).catch(seguirSem("page.getCampaignParticipantInfo", new Map())),
     listCharacterControllers(campaignId).catch(seguirSem("page.listCharacterControllers", [])),
   ]);
@@ -127,7 +127,7 @@ export default async function MesasPage() {
         const [grupo, meus] = await Promise.all([
           client.rpc("list_campaign_character_allies", { p_campaign_id: campaign.id })
             .select("id, name, avatar_image_id").order("name").order("id"),
-          listControlledCharacters(campaign.id).catch(seguirSem("page.listControlledCharacters", [])),
+          listControlledCharacters(campaign.id, { resumo: true }).catch(seguirSem("page.listControlledCharacters", [])),
         ]);
         const meusPorId = new Map(meus.map((c) => [c.id, c]));
         const aliados = (grupo.data ?? []) as Pick<CharacterRecord, "id" | "name" | "avatar_image_id">[];

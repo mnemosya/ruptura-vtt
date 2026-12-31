@@ -57,8 +57,8 @@ export function tramaDoModelo(id: string, m: ModeloTrama): { trama: TramaDoNarra
 export const paraJogador = (t: TramaDoNarrador): TramaDoJogador => ({ ...verTrama(t), id: t.id, revision: t.revision, desfaz: t.auto && t.temDesfazer });
 
 type Lista = TramaDoNarrador[];
-export function useTramasDaCena({ campaignId, sceneId, versao, onErro }: {
-  campaignId: string; sceneId: string | null; versao: number; onErro: (erro: string) => void;
+export function useTramasDaCena({ campaignId, sceneId, versao, versaoVolta, onErro }: {
+  campaignId: string; sceneId: string | null; versao: number; versaoVolta: number; onErro: (erro: string) => void;
 }): DadosDasTramas {
   const [lido, setLido] = useState<{ cena: string; dados: TramasDaCena } | null>(null);
   const [tramas, setTramas] = useState<Lista>([]);
@@ -99,6 +99,14 @@ export function useTramasDaCena({ campaignId, sceneId, versao, onErro }: {
     versaoRef.current = versao;
     void reler();
   }, [versao, reler]);
+
+  // Volta de queda do canal: relê pela rota, em paralelo com as outras releituras.
+  const voltaRef = useRef(versaoVolta);
+  useEffect(() => {
+    if (voltaRef.current === versaoVolta) return;
+    voltaRef.current = versaoVolta;
+    void reler(true);
+  }, [versaoVolta, reler]);
 
   /** Uma gravação de cada vez. `aplica` mostra o resultado esperado até ela terminar. */
   const enfileirar = useCallback(<T,>(aplica: (l: Lista) => Lista, tarefa: () => Promise<Resposta<T>>, receber: (dados: T) => void): Promise<Resposta<T>> => {

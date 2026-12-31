@@ -27,6 +27,7 @@ import { publicarDocumentosDosPontos, publicarNomesDosPontos, type Documento } f
 import { ICONE_PADRAO, buscarIcones, iconeDoPonto } from "./icones";
 import { EVENTO_HANDOUT_NA_TELA, lerNaMesa } from "../../handouts/mime";
 import { SwitchVtt } from "@/features/campanhas/global/SwitchVtt";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { useDicaPortal } from "../../painel/ui/DicaPortal";
 import "./pontos.css";
 
@@ -39,10 +40,11 @@ export function usePontosDaCena(campaignId: string, sceneId: string | null, narr
   const leitura = useRef(0);
   const cena = useRef(sceneId);
   cena.current = sceneId;
-  const reler = useCallback(async () => {
+  /** Só a primeira leitura sai da fila de actions; as outras podem vir atrás de uma escrita. */
+  const reler = useCallback(async (primeira = false) => {
     if (!sceneId) return;
     const n = ++leitura.current;
-    const r = await lerPontosAction({ campaignId, sceneId }).catch(() => FALHA);
+    const r = await (primeira ? lerDaMesa(campaignId, "pontos", sceneId) : lerPontosAction({ campaignId, sceneId })).catch(() => FALHA);
     if (n === leitura.current && cena.current === sceneId && r.ok) setPontos(r.dados);
   }, [campaignId, sceneId]);
   useEffect(() => {
@@ -55,9 +57,9 @@ export function usePontosDaCena(campaignId: string, sceneId: string | null, narr
       .on("broadcast", { event: "pontos_changed" }, () => { void reler(); })
       .subscribe((status) => {
         if (status !== "SUBSCRIBED") return;
-        if (primeira) primeira = false; else void reler(); // reconexão: recupera o que se perdeu
+        if (primeira) primeira = false; else void reler(true); // reconexão: recupera o que se perdeu, pela rota
       });
-    void reler();
+    void reler(true);
     return () => { ++leitura.current; if (canal && client) void client.removeChannel(canal); };
   }, [campaignId, sceneId, reler]);
 

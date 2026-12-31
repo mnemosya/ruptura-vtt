@@ -86,7 +86,7 @@ import {
   decidirNovoMovimento, proximaExpiracao, removerProtecoesExpiradas,
 } from "./dominio/reconciliacaoPosicao";
 import {
-  garantirCenaSemente, lerCenaAtiva, lerTokensDaCenaAction, lerCenaAction, lerCenaApresentadaAction, lerPalcoAction,
+  garantirCenaSemente, lerCenaAtiva, lerTokensDaCenaAction, lerCenaAction, lerCenaApresentadaAction,
   lerMinhaCenaAction,
   moverTokenAction, moverTokensAction,
   pintarTerrenoAction, criarMarcaAction, apagarMarcaAction, rotacionarTokenAction, apontarTokenAction,
@@ -1030,6 +1030,7 @@ export function VttClient({
   /** Cena que veio do servidor e ainda não foi conferida (ver `conferirCenaInicial`). */
   const conferirCenaRef = useRef<EstadoCenaVtt>(null);
   const conferirCenaInicialRef = useRef<(sceneId: string) => void>(() => {});
+  const relerCenaNaVoltaRef = useRef<(sceneId: string) => void>(() => {});
   const carregarCenaDeEntrada = useCallback(async (): Promise<LeituraDeCena> => {
     const lembrada = ehNarrador ? lerCenaVista(campaignId) : null;
     const doServidor = cenaInicialRef.current;
@@ -1269,7 +1270,7 @@ export function VttClient({
        * palco é a única reconciliação possível.
        */
       onReconectado: () => {
-        void lerPalcoAction(campaignId)
+        void lerDaMesa(campaignId, "palco")
           .then((r) => { if (r.ok && r.dados) aplicarPalco(r.dados); })
           .catch(() => { /* a próxima reconexão tenta de novo */ });
       },
@@ -2352,9 +2353,18 @@ export function VttClient({
         }
       }, 40);
     }
+    // A primeira conexão confere a cena de entrada. As seguintes são VOLTA
+    // de queda (notebook que dormiu, rede que caiu): o que mudou no meio
+    // não é reenviado, então a cena é relida.
+    let jaConectou = false;
     const unsubscribe = subscribeToVttScene({
       campaignId, sceneId,
-      onStatusChange: (status) => { if (status === "conectado") conferirCenaInicialRef.current(sceneId); },
+      onStatusChange: (status) => {
+        if (status !== "conectado") return;
+        if (jaConectou) relerCenaNaVoltaRef.current(sceneId);
+        else conferirCenaInicialRef.current(sceneId);
+        jaConectou = true;
+      },
       // Devolve a MESMA referência (`c`) quando o evento não muda nada
       // de verdade — não só estilo, uma garantia real: um delete/update
       // que ecoa uma escrita que o próprio cliente já aplicou de forma
@@ -4347,6 +4357,13 @@ export function VttClient({
     }).catch(() => { /* fica a cena de entrada; os eventos seguem chegando */ });
   }, [campaignId, recarregarTokensAutorizados, adotarTrilha, filaCombate]);
   conferirCenaInicialRef.current = conferirCenaInicial;
+  // Volta de queda: a mesma conferência da entrada, partindo do que está na tela agora.
+  relerCenaNaVoltaRef.current = (sceneId: string) => {
+    const atual = estadoCenaRef.current;
+    if (!atual || atual.cena.id !== sceneId) return;
+    conferirCenaRef.current = atual;
+    conferirCenaInicial(sceneId);
+  };
 
   useEffect(() => {
     const sceneId = estadoCena?.cena.id;
@@ -7693,7 +7710,7 @@ export function VttClient({
   const tramaNaMesa = useTramaNaMesa({
     escolhaDoDado,
     campaignId, sceneId: estadoCena?.cena.id ?? null, dono: ehNarrador, narrador: ehNarrador && !vistaDeJogador,
-    versao: paredesCena.versaoTrama, rodada: rodadaAgora, tokens: tokensApresentacao, portas: portasCena,
+    versao: paredesCena.versaoTrama, versaoVolta: paredesCena.versaoVolta, rodada: rodadaAgora, tokens: tokensApresentacao, portas: portasCena,
     paredes: paredesCena.paredes, aberturas: paredesCena.aberturas, luz: atmosfera.luz, mexerLuz: luzCena.mexer,
     naTela: (p) => mundoParaTela(axialParaMundo(p, TAM)), paraHex, usarPorta: (id, estado) => usarPortaRef.current(id, estado), onErro: setErroAcao,
     meus: meusTokens, selecionado: selecionadoId, veLugar: veLugarNoMapa, metrosAte: metrosDoToken,

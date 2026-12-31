@@ -31,6 +31,7 @@ import { EffectsEditorSection } from "@/features/admin/biblioteca/rascunhos/camp
 import { EffectsPreviewList } from "@/features/admin/biblioteca/rascunhos/campos/EffectsPreviewList";
 import { PreviewPreservado } from "@/features/admin/biblioteca/rascunhos/campos/PreviewPreservado";
 import type { CampaignContentDraftRow } from "@/lib/campaignContent";
+import { conteudoDaCampanhaMudou } from "@/features/vtt/leituras/catalogosDaMesa";
 import { atualizarRascunhoCampanha, excluirRascunhoCampanha, publicarRascunhoCampanha } from "@/lib/campaignContent/campaignContentServerActions";
 
 type CamposUniao = CamposMagia | CamposItem | CamposRuna | CamposTalento;
@@ -126,6 +127,7 @@ export function EditorDeRascunho({
     const resultado = await publicarRascunhoCampanha(draft.id, version, resumo);
     setPublicando(false);
     if (resultado.ok) {
+      conteudoDaCampanhaMudou(campaignId);
       onVoltar();
     } else {
       setErros(resultado.erros ?? (resultado.erro ? [resultado.erro] : []));

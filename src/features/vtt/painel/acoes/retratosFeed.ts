@@ -24,6 +24,8 @@ import { seguirSem } from "@/lib/logger";
 
 export interface RetratoFeed {
   avatarUrl: string | null;
+  /** Id do arquivo do avatar — é por ele que o pulso da mesa nota a troca. */
+  imageId: string | null;
   tipo: "jogador" | "pn";
 }
 
@@ -62,6 +64,7 @@ export async function lerRetratosFeedAction(
     for (const l of linhas) {
       dados[l.id] = {
         avatarUrl: (l.avatar_image_id && assinados.get(l.avatar_image_id)) || null,
+        imageId: l.avatar_image_id ?? null,
         tipo: l.tipo === "pn" ? "pn" : "jogador",
       };
     }

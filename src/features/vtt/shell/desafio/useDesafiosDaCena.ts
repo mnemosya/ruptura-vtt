@@ -19,8 +19,8 @@ const FALHA = { ok: false as const, erro: "Falha de rede." };
  * O narrador muda na hora e o servidor confirma. O jogador espera a
  * resposta: é ela que diz a Leitura.
  */
-export function useDesafiosDaCena({ campaignId, sceneId, versao, onPorta, onRecusa }: {
-  campaignId: string; sceneId: string | null; versao: number;
+export function useDesafiosDaCena({ campaignId, sceneId, versao, versaoVolta, onPorta, onRecusa }: {
+  campaignId: string; sceneId: string | null; versao: number; versaoVolta: number;
   /** Estado da porta que muda junto com o desafio; `revision` nula enquanto o servidor não confirma. */
   onPorta: (id: string, estado: EstadoPorta, revision: number | null) => void;
   /** O servidor recusou uma escrita: as portas precisam ser relidas. */
@@ -78,6 +78,14 @@ export function useDesafiosDaCena({ campaignId, sceneId, versao, onPorta, onRecu
     versaoRef.current = versao;
     void reler();
   }, [versao, reler]);
+
+  // Volta de queda do canal: relê pela rota, em paralelo com as outras releituras.
+  const voltaRef = useRef(versaoVolta);
+  useEffect(() => {
+    if (voltaRef.current === versaoVolta) return;
+    voltaRef.current = versaoVolta;
+    void reler(true);
+  }, [versaoVolta, reler]);
 
   const receber = useCallback((id: string, r: Resposta) => {
     if (!r.ok) return;

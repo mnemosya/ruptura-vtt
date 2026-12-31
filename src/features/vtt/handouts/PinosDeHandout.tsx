@@ -42,7 +42,7 @@ export function usePinosDeHandout(campaignId: string, sceneId: string | null) {
       .on("broadcast", { event: "pinos" }, (m) => { if ((m.payload as { sceneId?: string })?.sceneId === sceneId) void reler(); })
       .subscribe((status) => {
         if (status !== "SUBSCRIBED") return;
-        if (primeira) primeira = false; else void reler();
+        if (primeira) primeira = false; else void reler(true); // reconexão, pela rota
       });
     void reler(true);
     return () => { ++leitura.current; if (canal && client) void client.removeChannel(canal); };

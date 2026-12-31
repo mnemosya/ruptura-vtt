@@ -166,19 +166,40 @@ async function insertCharacterScoped(
 // SEÇÃO 1 — PRODUTO / NARRADOR
 // =====================================================================
 
+/**
+ * Leitura RESUMIDA de personagens, para as telas de lista (Campanhas,
+ * Personagens): em vez da ficha inteira (`payload`, dezenas de KB por
+ * personagem), só as colunas da linha e os três campos da ficha que uma
+ * lista mostra. O registro volta no formato de sempre, com um `payload`
+ * que tem APENAS `progressao.classe_id`, `progressao.ranking` e
+ * `metadados.tipo_personagem` — não serve para abrir nem salvar ficha.
+ */
+const COLUNAS_RESUMO = "id, name, owner_label, status, created_at, updated_at, campaign_id, owner_id, archived_at, avatar_image_id, avatar_path, pending_campaign_id, "
+  + "r_classe:payload->progressao->>classe_id, r_ranking:payload->progressao->>ranking, r_tipo:payload->metadados->>tipo_personagem";
+
+function deResumo(linhas: unknown): CharacterRecord[] {
+  return ((linhas as (Record<string, unknown> & { r_classe: string | null; r_ranking: string | null; r_tipo: string | null })[] | null) ?? [])
+    .map(({ r_classe, r_ranking, r_tipo, ...linha }) => ({
+      ...linha,
+      payload: { progressao: { classe_id: r_classe ?? undefined, ranking: r_ranking ?? undefined }, metadados: { tipo_personagem: r_tipo ?? undefined } },
+    }) as unknown as CharacterRecord);
+}
+
+export interface OpcoesDeLista { /** Só o que uma lista mostra — ver `COLUNAS_RESUMO`. */ resumo?: boolean }
+
 /** Lista os personagens ligados a uma mesa (campaign_id), visão do narrador dono. Mais recentemente atualizados primeiro. */
-export async function listCharactersForNarratorCampaign(campaignId: string): Promise<CharacterRecord[]> {
+export async function listCharactersForNarratorCampaign(campaignId: string, opcoes: OpcoesDeLista = {}): Promise<CharacterRecord[]> {
   const client = await getScopedTableClient();
   const { data, error } = await client
     .from(TABLE)
-    .select()
+    .select(opcoes.resumo ? COLUNAS_RESUMO : "*")
     .eq("campaign_id", campaignId)
     .order("updated_at", { ascending: false });
 
   if (error) {
     throw new CharacterStorageError(`Falha ao listar personagens da mesa "${campaignId}": ${error.message}`, error);
   }
-  return (data as CharacterRecord[]) ?? [];
+  return opcoes.resumo ? deResumo(data) : ((data as unknown as CharacterRecord[]) ?? []);
 }
 
 /**
@@ -573,13 +594,13 @@ export async function revokeCharacterControl(characterId: string, userId: string
    personagem solto alheio direto da tabela. */
 
 /** Personagens soltos (sem campanha) desta conta, inclusive os com pedido pendente. */
-export async function listMyLooseCharacters(): Promise<CharacterRecord[]> {
+export async function listMyLooseCharacters(opcoes: OpcoesDeLista = {}): Promise<CharacterRecord[]> {
   const client = await getScopedTableClient();
   const user = await getCurrentUser();
   if (!user) return [];
   const { data, error } = await client
     .from(TABLE)
-    .select()
+    .select(opcoes.resumo ? COLUNAS_RESUMO : "*")
     .is("campaign_id", null)
     .eq("owner_id", user.id)
     .is("archived_at", null)
@@ -587,7 +608,7 @@ export async function listMyLooseCharacters(): Promise<CharacterRecord[]> {
   if (error) {
     throw new CharacterStorageError(`Falha ao listar personagens sem campanha: ${error.message}`, error);
   }
-  return (data as CharacterRecord[]) ?? [];
+  return opcoes.resumo ? deResumo(data) : ((data as unknown as CharacterRecord[]) ?? []);
 }
 
 /** Personagem do dono fora da campanha de destino (de outra campanha ou sem campanha). */
@@ -719,7 +740,7 @@ export async function listCharacterControllers(campaignId: string): Promise<Char
  */
 export async function listControlledCharacters(
   campaignId: string,
-  opcoes: { somenteEditar?: boolean } = {},
+  opcoes: { somenteEditar?: boolean } & OpcoesDeLista = {},
 ): Promise<CharacterRecord[]> {
   const client = await getScopedTableClient();
   const userId = await currentOwnerId();
@@ -739,13 +760,13 @@ export async function listControlledCharacters(
 
   const { data: chars, error: charsError } = await client
     .from(TABLE)
-    .select()
+    .select(opcoes.resumo ? COLUNAS_RESUMO : "*")
     .in("id", ids)
     .order("updated_at", { ascending: false });
   if (charsError) {
     throw new CharacterStorageError(`Falha ao buscar personagens controlados: ${charsError.message}`, charsError);
   }
-  return (chars as CharacterRecord[]) ?? [];
+  return opcoes.resumo ? deResumo(chars) : ((chars as unknown as CharacterRecord[]) ?? []);
 }
 
 // =====================================================================

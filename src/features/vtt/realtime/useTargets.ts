@@ -30,7 +30,7 @@ export function useTargets(campaignId:string,sceneId:string|null,userId:string|n
     const client=getBrowserSupabaseClient();
     const channel=client?.channel(`campaign:${campaignId}:scene:${sceneId}:vtt:targets`,{config:{private:true}})
       .on("broadcast",{event:"targets_changed"},()=>void atualizar())
-      .subscribe(status=>{if(!vivo)return;if(status==="SUBSCRIBED"){setErroCanal(null);void atualizar();}else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")setErroCanal("Alvos reconectando; atualização periódica ativa.");});
+      .subscribe(status=>{if(!vivo)return;if(status==="SUBSCRIBED"){setErroCanal(null);void atualizar(false,true);}else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")setErroCanal("Alvos reconectando; atualização periódica ativa.");});
     // Lease permite remover alvos de clientes desconectados sem depender de unload.
     const timer=setInterval(()=>void atualizar(true),30000);
     const foco=()=>void atualizar(true);window.addEventListener("focus",foco);
