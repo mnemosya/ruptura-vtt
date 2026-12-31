@@ -51,7 +51,8 @@ const TENTATIVAS = 4;
 /** O banco ainda não tem a Trama (migration não aplicada). */
 const semTabela = (e: { code?: string }) => e.code === "PGRST202" || e.code === "PGRST205" || e.code === "42883" || e.code === "42P01";
 const mensagem = (e: { code?: string; message: string }) => (semTabela(e) ? "O banco ainda não guarda Tramas." : e.message);
-const mudouEmOutraTela = (e: { code?: string; message: string }) => e.code === "40001" && !e.message.includes("resolvida");
+/** Pela mensagem, e não pelo código: o banco nunca devolve 40001 (o servidor repetiria a gravação sem parar). */
+const mudouEmOutraTela = (e: { code?: string; message: string }) => e.message.includes("mudou em outra tela");
 type Cliente = Awaited<ReturnType<typeof getScopedTableClient>>;
 
 function doBanco(o: Record<string, unknown>): TramaDoNarrador | null {

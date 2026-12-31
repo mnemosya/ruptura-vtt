@@ -208,7 +208,8 @@ export async function aplicarDanoDoAtaqueAction(params: {
           source: "vtt_painel_combate",
         },
       });
-      if (error?.code === "40001" && tentativa === 0) continue;
+      // Pela mensagem: o banco nunca devolve 40001, e 23514 também é de outras recusas.
+      if (error?.message.includes("O alvo mudou") && tentativa === 0) continue;
       if (error) return { ok: false, erro: error.message };
       if (data !== true) {
         const pv = normalizeCharacter(alvo.payload).recursos_atuais?.pv ?? 0;

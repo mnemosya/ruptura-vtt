@@ -24,4 +24,5 @@ Consulte o [mapa do repositório](docs/architecture/README.md) antes de criar m�
 - Reutilize `src/components`, `src/hooks` e `src/styles` para recursos compartilhados. Mantenha componentes e CSS de uso específico no módulo responsável.
 - Para cruzar módulos na interface, use `@/` e `@content/`. Em `src/lib`, mantenha imports relativos compatíveis com os validadores CommonJS.
 - Ao mover arquivos, revise imports dinâmicos, leituras por caminho, testes e comandos npm. Rode `npm run verify:structure`, gere os tipos de rota e confira o TypeScript.
+- Em função do banco, conflito de revisão usa `errcode = 'check_violation'`, nunca `'40001'` nem `'serialization_failure'`: o servidor repete sem parar a gravação que falha com esse código. O app reconhece o conflito pela mensagem. `npm run verify:structure` barra migração nova que use o código.
 - Versões do VTT e do livro seguem [docs/development/VERSOES.md](docs/development/VERSOES.md): nunca escreva o número na tela; ao levar um branch para a `main`, rode `npm run versao` e mostre a prévia antes de `--lancar`.
