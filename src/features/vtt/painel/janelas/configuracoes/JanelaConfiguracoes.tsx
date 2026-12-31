@@ -41,7 +41,6 @@ const QUEM_CRIA = [["narrador", "Só o narrador"], ["todos", "Narrador e jogador
 const SUBIDA = [["narrador", "O narrador libera"], ["jogador", "O jogador decide"]] as const;
 type ChaveLigada = { [K in keyof AjustesDaCampanha]: AjustesDaCampanha[K] extends boolean ? K : never }[keyof AjustesDaCampanha];
 
-const mensagemDe = (erro: unknown, padrao: string) => (erro instanceof Error ? erro.message : padrao);
 
 export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { campaignId: string; onFechar: () => void }) {
   const { campaign, reloadCampaign, roster } = useCampaignSession();
@@ -87,13 +86,18 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
     setSalvar({ tipo: "salvando" });
     try {
       const r = await acao();
-      if (r && typeof r === "object" && "ok" in r && !(r as { ok: boolean }).ok) throw new Error((r as { erro?: string }).erro ?? padrao);
+      // A recusa que o servidor explica aparece como veio; o que estoura (queda de rede) leva a frase da janela.
+      if (r && typeof r === "object" && "ok" in r && !(r as { ok: boolean }).ok) {
+        desfazer?.();
+        setSalvar({ tipo: "erro", mensagem: (r as { erro?: string }).erro ?? padrao });
+        return false;
+      }
       setSalvar({ tipo: "salvo" });
       void reloadCampaign?.();
       return true;
-    } catch (erro) {
+    } catch {
       desfazer?.();
-      setSalvar({ tipo: "erro", mensagem: mensagemDe(erro, padrao) });
+      setSalvar({ tipo: "erro", mensagem: padrao });
       return false;
     }
   }, [reloadCampaign]);
@@ -209,7 +213,7 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
             <div className="cfg-c">
               <nav className="og-trilha" aria-label="Partes das configurações">
                 {PARTES.map(([id, rotulo]) => (
-                  <button key={id} type="button" className="og-cat" aria-current={parte === id} onClick={() => setParte(id)} data-testid={`config-parte-${id}`}><span>{rotulo}</span></button>
+                  <button key={id} type="button" className="og-cat" aria-current={parte === id} onClick={() => { setParte(id); setSalvar((x) => (x.tipo === "erro" ? { tipo: "parado" } : x)); }} data-testid={`config-parte-${id}`}><span>{rotulo}</span></button>
                 ))}
               </nav>
               <div className="cfg-c-corpo og-rol">
