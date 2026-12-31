@@ -201,9 +201,10 @@
 .cbt .ctz.mnu > .cb { flex: none; margin-top: 0; padding: 15px 0 13px; }
 .cbt .ctz.mnu .cb b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cbt .ctz.mnu > .ls { flex: none; margin-block: 0; }
-.cbt .ctz.mnu > .ls:first-child > .lg:first-child { box-shadow: none; }
+/* A primeira linha do grupo não leva o fio de cima; marcada, mantém a borda da escolha. */
+.cbt .ctz.mnu > .ls:first-child > .lg:first-child:not([aria-pressed="true"], [role="menuitemradio"][aria-checked="true"], .ja) { box-shadow: none; }
 .cbt .ctz.mnu > .ls > .mh { padding: 13px 16px 9px; box-shadow: inset 0 1px 0 #10293a; }
-.cbt .ctz.mnu > .ls > .mh + .lg { box-shadow: none; }
+.cbt .ctz.mnu > .ls > .mh + .lg:not([aria-pressed="true"], [role="menuitemradio"][aria-checked="true"], .ja) { box-shadow: none; }
 .cbt .ctz.mnu .lg:focus-visible { outline-offset: -2px; }
 .cbt .ctz.mnu.solto { position: static; width: auto; max-height: calc(100dvh - 16px); overflow-y: auto; animation: none; }
 .cbt .ctz .ls { margin: 0 -16px -12px; }
