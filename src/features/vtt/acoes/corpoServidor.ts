@@ -6,7 +6,7 @@ import "server-only";
  */
 
 import {
-  applyGmDamage, applyGmHealing, computeDerivedStats, characterDerivedFormulas, normalizeCharacter, type ActiveCondition, type Character,
+  applyGmDamage, applyGmHealing, computeDerivedStats, characterDerivedFormulas, normalizeCharacter, setItemMitAtual, setItemPdAtual, type ActiveCondition, type Character,
 } from "@/lib/character";
 import { mudancasDaFicha, reverterMudancas, type MudancaFicha } from "@/lib/character/desfazerDano";
 import { applyGmCondition } from "@/lib/character/gmActions";
@@ -21,11 +21,10 @@ import { blindar, extrasDeQuemSofre } from "../combate/noAtaque";
 import type { Lutador } from "../combate/troca";
 import { calcularDano } from "../painel/acoes/calculoDano";
 import { espelharNasFichas, gravar, gravarNaCena, recursosDaFicha, regras, trilhaOuLivre } from "./combateServidor";
-import { trilhaDaCena } from "./trocaServidor";
 
 const NOMES: Record<string, string> = {
-  agarrado: "Agarrado", atordoado: "Atordoado", caido: "Caído", cego: "Cego", contundido: "Contundido", envenenado: "Envenenado", imobilizado: "Imobilizado", inconsciente: "Inconsciente",
-  insaturado: "Insaturado", lento: "Lento", ofuscado: "Ofuscado", queimando: "Queimando", sangrando: "Sangrando", saturado: "Saturado", surdo: "Surdo",
+  agarrado: "Agarrado", atordoado: "Atordoado", caido: "Caído", cego: "Cego", contundido: "Contundido", delirando: "Delirando", envenenado: "Envenenado", imobilizado: "Imobilizado", inconsciente: "Inconsciente",
+  insaturado: "Insaturado", lento: "Lento", morrendo: "Morrendo", ofuscado: "Ofuscado", queimando: "Queimando", sangrando: "Sangrando", saturado: "Saturado", surdo: "Surdo",
 };
 export const nomeDaCondicao = (slug: string): string => NOMES[slug] ?? slug;
 
@@ -119,6 +118,7 @@ export async function mudarPv(campaignId: string, l: Lutador, quanto: number, go
 /** Desfaz uma mudança guardada. */
 export async function voltar(campaignId: string, l: Lutador, x: Volta): Promise<void> {
   if (x.mudancas) await mudarFichaDoToken(campaignId, x.tokenId, (c) => reverterMudancas(c, x.mudancas!, "desfazer"));
+  if (x.item) await mudarFichaDoToken(campaignId, x.tokenId, (c) => x.item!.reduce((a, i) => (i.tipo === "pd" ? setItemPdAtual(a, i.id, i.valor) : setItemMitAtual(a, i.id, i.valor, null, i.regiao)), c));
   if (x.tirar) await condicao(campaignId, x.tokenId, x.tirar, false);
   if (x.por) await condicao(campaignId, x.tokenId, x.por.slug, true);
   if (x.pv) await mudarPv(campaignId, l, x.pv);
@@ -132,11 +132,11 @@ export async function voltar(campaignId: string, l: Lutador, x: Volta): Promise<
 
 // ── Espelho ─────────────────────────────────────────────────────────
 
-/** Sem ficha, PV 0 também derruba: o marcador mora só na trilha. */
+/** Sem ficha, PV 0 deixa fora de combate: o marcador, se o narrador ligar, mora só na trilha. */
 function semFicha(e: EstadoTrilha, tokenId: string, condicoes: readonly string[] | undefined, pv: number | undefined): Espelho {
   const x = espelhoDoToken(condicoes), q = e.participantes.find((p) => p.id === tokenId)?.estado.queda;
   if (pv === undefined || pv > 0) return { ...x, curado: q?.inicio ?? null };
-  return { ...x, cond: x.cond.inconsciente ? x.cond : { ...x.cond, inconsciente: 1 }, queda: { dim: "corpo", seg: q?.seg ?? 0, estavel: q?.estavel ?? false, bonus: q?.bonus ?? 0, inicio: q?.inicio ?? new Date().toISOString(), fim: q?.fim ?? null } };
+  return { ...x, queda: { dim: "corpo", seg: q?.seg ?? 0, estavel: q?.estavel ?? false, bonus: q?.bonus ?? 0, inicio: q?.inicio ?? new Date().toISOString(), fim: q?.fim ?? null } };
 }
 
 /** Traz para a trilha o que a ficha diz agora: PA, Reações, condições, Colapso e Ferimentos. */
@@ -147,15 +147,9 @@ export async function trazerDaFicha(campaignId: string, sceneId: string, tokenId
     const g = await gravar(sceneId, (e) => aplicarComando(e, { t: "espelhar", id: tokenId, espelho: semFicha(e, tokenId, hud.tokenConditions, hud.resources?.pv?.atual) }));
     return g.ok ? { ok: true, trilha: g.trilha } : g;
   }
-  let c = normalizeCharacter(hud.character);
+  const c = normalizeCharacter(hud.character);
   const f = recursosDaFicha(hud.character, r).trilha, peMax = computeDerivedStats(c.atributos, r, c.mana_bonus_ruptura ?? 0, characterDerivedFormulas(c)).pe_max;
-  let espelho = espelhoDaFicha(c, peMax);
-  // Quem volta à consciência continua Caído.
-  const q = (await trilhaDaCena(sceneId))?.participantes.find((p) => p.id === tokenId)?.estado.queda;
-  if (q && !espelho.queda && espelho.curado === q.inicio && !espelho.cond.caido) {
-    c = (await mudarFichaDoToken(campaignId, tokenId, (x) => comCondicao(x, "caido", null)))?.depois ?? c;
-    espelho = espelhoDaFicha(c, peMax);
-  }
+  const espelho = espelhoDaFicha(c, peMax);
   const g = await gravar(sceneId, (e) => aplicarComando(receberDaFicha(e, tokenId, f, true), { t: "espelhar", id: tokenId, espelho }));
   if (!g.ok) return g;
   // Acordar zera os PA da rodada, e a ficha acompanha.

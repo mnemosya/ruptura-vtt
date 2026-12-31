@@ -2,6 +2,7 @@ import "server-only";
 
 /** Mana, PA e Reação de quem conjura: o que as conjurações e as Reações mágicas dividem. */
 
+import { type Escolha, pedirEscolha } from "../combate/dadoDeSobrecarga";
 import { getVertenteLevel, isSpellLearned, normalizeCharacter, type Character } from "@/lib/character";
 import { getCharacterForCampaign } from "@/lib/character/storage";
 import type { CustoDaMagia } from "../combate/conjuracao";
@@ -46,7 +47,7 @@ export async function cobrar(campaignId: string, sceneId: string, de: Lutador, p
 }
 
 /** Confere e cobra uma magia de Reação na vez de outra pessoa. */
-export async function reagirCom(campaignId: string, q: Quem, sceneId: string, tokenId: string, perto: string, slug: string, /** Roda depois de conferir tudo e antes de cobrar: `false` = outra pessoa chegou primeiro. */ trava?: { pegar: () => Promise<boolean>; erro: string }): Promise<{ ok: true; ficha: Character; nome: string; vertente: number; por: Lutador; custo: CustoDaMagia } | { ok: false; erro: string }> {
+export async function reagirCom(campaignId: string, q: Quem, sceneId: string, tokenId: string, perto: string, slug: string, /** Roda depois de conferir tudo e antes de cobrar: `false` = outra pessoa chegou primeiro. */ trava?: { /** O Dado de Sobrecarga muda o teste: quem testa escolhe antes. */ escolher?: (ficha: Character, eu: { tokenId: string; nome: string }, vertente: number) => Escolha | null; pegar: () => Promise<boolean>; erro: string }): Promise<{ ok: true; ficha: Character; nome: string; vertente: number; por: Lutador; custo: CustoDaMagia } | { ok: false; erro: string; escolha?: Escolha }> {
   const m = magiaDoCombate(slug)!, [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaDaCena(sceneId)]), t = tokens.find((x) => x.id === tokenId);
   if (!t?.character_id || !manda(q, t.character_id)) return nao("Você não controla este personagem.");
   const registro = await getCharacterForCampaign(campaignId, t.character_id), ficha = registro ? normalizeCharacter(registro.payload) : null;
@@ -55,6 +56,8 @@ export async function reagirCom(campaignId: string, q: Quem, sceneId: string, to
   if (t.id !== perto) { const d = await distanciaTokens(sceneId, t.id, perto); if (d !== null && d > m.alcance) return nao(`Fora do alcance (${m.alcance} m).`); }
   if (trava) {
     if (!tirarMana(ficha, m.mana, recursosDaFicha(registro!.payload, await regras()).derived.mana_max)) return nao("Mana insuficiente.");
+    const e = trava.escolher?.(ficha, { tokenId: t.id, nome: t.nome }, getVertenteLevel(ficha, m.vertente) ?? 1);
+    if (e) return pedirEscolha(e);
     if (!(await trava.pegar())) return nao(trava.erro);
   }
   const pago = await cobrar(campaignId, sceneId, lutadorDe(t), { pa: 0, mana: m.mana, reacao: true });

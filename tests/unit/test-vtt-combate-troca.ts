@@ -4,7 +4,7 @@
  */
 import type { TableLogEntry } from "../../src/lib/table";
 import {
-  cdDoAtaque, erraSemDefesa, ajustesDaDefesa, ajustesDoAtaque, componentesDoDano, defesaAutomaticaDe, defesasPossiveis, desfecho, daCriatura, emComum, lerTrocas, minimoNoDado, nomeDaMargem, opcoesDeJson, podeTrocarODado, repartir,
+  cdDoAtaque, largouODado, quemDecide, erraSemDefesa, ajustesDaDefesa, ajustesDoAtaque, componentesDoDano, defesaAutomaticaDe, defesasPossiveis, desfecho, daCriatura, emComum, lerTrocas, modificadorDaDefesa, nomeDaMargem, opcoesDeJson, podeTrocarODado, repartir,
 } from "../../src/features/vtt/combate/troca";
 import { coladoEm } from "../../src/features/vtt/combate/cobertura";
 import { cobrarSobrecarga, devolverSobrecarga, lerCobranca } from "../../src/lib/character/sobrecargaCobranca";
@@ -27,16 +27,16 @@ igual("empate é de quem ataca", curto(desfecho(12, { tipo: "esquivar", total: 1
 igual("empate no Bloquear é do escudo", curto(desfecho(12, { tipo: "bloquear", total: 12 })), [0, false, true, 0]);
 igual("aparou", curto(desfecho(12, { tipo: "aparar", total: 13 })), [-1, false, false, 0]);
 igual("bloquear vencido acerta", curto(desfecho(12, { tipo: "bloquear", total: 9 })), [3, true, false, 3]);
-igual("sem defesa conta contra 9", curto(desfecho(16, null)), [7, true, false, 4]);
+igual("sem defesa conta contra 4", curto(desfecho(11, null)), [7, true, false, 4]);
 igual("sem defesa, o corpo a corpo nunca erra", curto(desfecho(4, null)), [0, true, false, 1]);
 igual("à distância, erra se não alcança a CD", curto(desfecho(7, null, false, { cd: 9, podeErrar: true })), [-2, false, false, 0]);
 igual("igualar a CD acerta", curto(desfecho(9, null, false, { cd: 9, podeErrar: true })), [0, true, false, 1]);
 igual("a CD do narrador manda na margem", [curto(desfecho(12, null, false, { cd: 5, podeErrar: true })), curto(desfecho(12, null, false, { cd: 11, podeErrar: false }))], [[7, true, false, 4], [1, true, false, 1]]);
 igual("quem pode errar sem defesa", [{}, { corpoACorpo: true }, { emArea: true }, { metade: true }, { resiste: true }].map(erraSemDefesa), [true, false, false, false, false]);
-igual("ataque de antes da CD conta contra 9", [cdDoAtaque({}), cdDoAtaque({ cdDoAtaque: 12 }), cdDoAtaque({ cdDoAtaque: 0 })], [9, 12, 9]);
-igual("mínimo no dado: esquivar passa, bloquear empata", [minimoNoDado(13, "esquivar", 5, true), minimoNoDado(13, "bloquear", 5, true)], [9, 8]);
-igual("sem Reação são sempre 2 a mais", minimoNoDado(12, "esquivar", 5, false), 10);
-igual("nem o 10 alcança", minimoNoDado(16, "esquivar", 5, true), null);
+igual("sem CD válida, conta contra 4", [cdDoAtaque({}), cdDoAtaque({ cdDoAtaque: 12 }), cdDoAtaque({ cdDoAtaque: 31 })], [4, 12, 4]);
+igual("a CD pode ser zero ou negativa", [0, -3].map((n) => cdDoAtaque({ cdDoAtaque: n })), [0, -3]);
+igual("a margem conta contra a CD negativa", curto(desfecho(-2, null, false, { cd: -3, podeErrar: true })).slice(0, 2), [1, true]);
+igual("o modificador da defesa: sem Reação são 2 a menos", [modificadorDaDefesa(5, true), modificadorDaDefesa(5, false), modificadorDaDefesa(1, false)], [5, 3, -1]);
 igual("sem Reação: –2, uma vez só", ajustesDaDefesa({ reacao: false, ajuste: 1 }), [{ nome: "Ajuste", valor: 1 }, { nome: "Sem Reação", valor: -2 }]);
 igual("Correr só pesa à distância", [ajustesDoAtaque({ corpoACorpo: true, correu: true, distancia: 0, rajada: 0, ajuste: 0 }).length, ajustesDoAtaque({ corpoACorpo: false, correu: true, distancia: -2, rajada: -1, ajuste: 0 }).map((x) => x.valor)], [0, [-1, -2, -1]]);
 igual("nomes da margem", [7, 3, 0, -2, -6, -7].map((m) => nomeDaMargem(m, false).nome), ["Sucesso crítico", "Sucesso padrão", "Sucesso limitado", "Falha limitada", "Falha padrão", "Falha crítica"]);
@@ -98,6 +98,24 @@ igual("errou e ficou com o Normal", ler(["attack_defended", { ...errou, sobrecar
 igual("rolado o dano, vale o Normal", ler(["attack_defended", pend], ["attack_resolved", { ...pend, regiao: "tronco", dano: 9 }]), ["dano", "normal", false]);
 igual("a troca reabre a defesa", ler(["attack_declared", base], ["attack_defended", errou], ["attack_declared", { ...base, sobrecarga: "usada", reabriu: true }]), ["defesa", "usada", false]);
 igual("e a defesa nova fecha", ler(["attack_defended", errou], ["attack_declared", { ...base, sobrecarga: "usada", reabriu: true }], ["attack_defended", { ...errou, sobrecarga: "usada" }]), ["fim", "usada", false]);
+
+// Quem se defende também rola os dois dados, e escolhe depois de quem atacou.
+const guardado = (dado: number, estado = "pendente") => ({ defesaSobrecarga: { dado, estado } });
+const vez = (...ls: [string, Record<string, unknown>][]) => { const t = lerTrocas(ls.map(([a, b]) => log(a, b)).reverse(), "s")[0]; return [t.fase, t.prende, quemDecide(t).map((l) => l.nome).join()]; };
+igual("o dado maior salva: a Região espera por quem se defendeu", vez(["attack_defended", { ...def, ...guardado(10) }]), ["escolha", true, "Vosek"]);
+igual("o dado menor não pergunta nada", vez(["attack_defended", { ...def, ...guardado(3) }]), ["regiao", true, "Mara"]);
+igual("o maior que não muda o resultado também não", vez(["attack_defended", { ...def, ...guardado(5) }]), ["regiao", true, "Mara"]);
+igual("quem atacou escolhe antes", vez(["attack_defended", { ...pend, dadoSobrecarga: 9, ...guardado(10) }]), ["sobrecarga", true, "Mara"]);
+igual("com o dado de quem atacou menor, passa direto a quem se defendeu", vez(["attack_defended", { ...pend, ...guardado(10) }]), ["escolha", true, "Vosek"]);
+igual("quem protege é quem escolhe", vez(["attack_defended", { ...def, defesaTipo: "bloquear", bloqueadoPor: ilo, ...guardado(10) }]), ["escolha", true, "Ilo"]);
+igual("ficou com o Normal: a Região segue", vez(["attack_defended", { ...def, ...guardado(10, "normal") }]), ["regiao", true, "Mara"]);
+const salvou = { ...def, dadosDefesa: [10], totalDefesa: 12, margem: -1, acertou: false, regioesPermitidas: [], ...guardado(10, "usada") };
+igual("trocou e escapou: acabou", vez(["attack_defended", salvou]), ["fim", false, "Mara"]);
+const folga = { ...def, dadosDefesa: [4], totalDefesa: 12, margem: -1, acertou: false, regioesPermitidas: [], ...guardado(10) }, comFolga = lerTrocas([log("attack_defended", folga)], "s");
+igual("já escapou, e o dado traz a folga de 7: escolhe sem prender ninguém", [comFolga[0].fase, comFolga[0].prende, largouODado(comFolga[0], comFolga)], ["escolha", false, false]);
+const seguiu = lerTrocas([log("attack_declared", { ...base, workflowId: "w9", grupoId: "g9" }), log("attack_defended", folga)].reverse(), "s");
+igual("a mesa seguiu: vale o que saiu", largouODado(seguiu.find((t) => t.grupoId === "g1")!, [...seguiu.map((t) => (t.grupoId === "g9" ? { ...t, em: t.em + 9000 } : t))]), true);
+igual("a correção do narrador usa o dado que vale", lerTrocas([log("attack_defense_proposed", { workflowId: "w1", defesa: "esquivar", dado: 4, reacao: true, opcoes: [{ tipo: "esquivar", parcelas: [], bonus: 2 }] }), log("attack_defended", salvou)].reverse(), "s")[0].alvos[0].correcao?.dado, 10);
 
 // Liberação automática: quem atacou responde pelo PN, e o narrador corrige até o dano sair.
 const so = (...ls: [string, Record<string, unknown>][]) => lerTrocas(ls.map(([a, b]) => log(a, b)).reverse(), "s")[0].alvos[0];

@@ -858,7 +858,7 @@ async function consequencias(mesa: Mesa) {
   // Assistente e Ruído valendo; depois o Isolar corta só o Assistente.
   await naTrilha(() => [efeito("sinaptica_assistente", "Corvo"), efeito("sinaptica_ruido", null, { lugar: { c: { q: 13, r: 6 }, forma: "circulo", tam: 5 } })]); await j.waitForTimeout(4000);
   await t(j, `combate-placa-${id("Corvo")}`).click(); await j.waitForTimeout(700); await pericia().catch(async (e) => { await foto("sem-cartao"); throw e; });
-  const antes = [await t(j, "combate-chave-assistente").count(), await t(j, "combate-chave-ruido").count()], conta = await cartao.locator(".pf .fm").innerText();
+  const antes = [await t(j, "combate-chave-assistente").count(), await t(j, "combate-chave-ruido").count()], conta = (await cartao.locator(".pf .fm").allInnerTexts()).join(" ");
   await t(j, "combate-chave-ruido").click(); const comRuido = await cartao.locator(".pf .fm").innerText(); await foto("ruido");
   await naTrilha((l) => [...l, efeito("sinaptica_isolar", "Corvo")]);
   const cortou = await esperarAte(async () => (await t(j, "combate-chave-assistente").count()) === 0, 9000);

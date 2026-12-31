@@ -10,7 +10,7 @@ import { objetoEntre } from "../../src/features/vtt/combate/cobertura";
 import type { Character } from "../../src/lib/character";
 import type { ItemContent } from "../../src/lib/character/inventory";
 import { recarregar } from "../../src/features/vtt/combate/bolsa";
-import { efeitoNovo, sinaisDosEfeitos } from "../../src/features/vtt/combate/efeitos";
+import { efeitoNovo, nomeDoEfeito, sinaisDosEfeitos, sobreASintonia } from "../../src/features/vtt/combate/efeitos";
 import * as F from "../../src/features/vtt/combate/familias";
 import { esquivouComFolga, lerTrocas, resistir } from "../../src/features/vtt/combate/troca";
 
@@ -49,7 +49,8 @@ const s2 = F.sintonizar([s1], { id: "e2", de: "eu", alvo: "b", golpeou: "i1", fi
 igual("acertar outro passa a Sintonia e guarda a de antes, para o Desfazer", [s2.em, s2.antes?.map((e) => e.id)], ["b", ["e1"]]);
 igual("a Guillotine gasta 3 de MIT quando ressoa", golpe(F.GUILLOTINE, { efeitos: [s1] }).gastaMit, 3);
 const faca = (id: string, x: Partial<Parameters<typeof efeitoNovo>[0]> = {}) => efeitoNovo({ id, magia: "arma_sintonia", de: "eu", em: "a", vertente: 0, arma: { id, nome: "FL-1 Scizzors (Facas de Combate)" }, texto: "até acertar outra criatura", ...x });
-igual("as duas facas do par são um sinal só, e o balão diz só o nome", sinaisDosEfeitos([faca("f1"), faca("f2")], 1).map((s) => [s.id, s.dica]), [["f1", "Sintonia com FL-1 Scizzors"]]);
+igual("as duas facas do par são um sinal só, e o balão diz só o nome", sinaisDosEfeitos([faca("f1"), faca("f2")], 1).map((s) => [s.id, s.dica]), [["f1", "Alvo da Scizzors"]]);
+igual("o selo diz de qual lâmina a pessoa é alvo, e o balão, o que ela faz", ["FL-1 Scizzors (Facas de Combate)", "FL-2 Razor (Facão)", "FL-3 Edgelord (Katana)", "FL-5 Guillotine (Lâmina Pesada)", "Outra (Faca)"].map((nome) => { const e = faca("f", { arma: { id: "f", nome } }); return [nomeDoEfeito(e), !!sobreASintonia(e)?.faz]; }), [["Alvo da Scizzors", true], ["Alvo da Razor", true], ["Alvo da Edgelord", true], ["Alvo da Guillotine", true], ["Alvo de Outra", false]]);
 igual("a Sintonia de outra pessoa continua à parte", sinaisDosEfeitos([faca("f1"), faca("f2", { de: "b" })], 1).length, 2);
 
 // ── Revenant

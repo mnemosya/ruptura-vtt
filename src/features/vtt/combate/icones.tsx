@@ -11,12 +11,12 @@ import {
   PackagePlus, Pin, Pointer, Puzzle, Radar, Radio, RadioTower, Rainbow, Recycle, RedoDot, RefreshCw, Repeat, Rocket, RotateCcw, RotateCcwClock, Scale, ScanEye, ScanFace,
   Shapes, ShieldAlert, ShieldCheck, ShieldEllipsis, ShieldMinus, ShieldPlus, Shrink, Shuffle, Skull, Slice, SlidersVertical, Snail, Snowflake, Sparkle, Spline,
   Sprout, Stamp, Sun, Stethoscope, SunDim, Syringe, TestTube, Thermometer, ThermometerSun, Tornado, TriangleAlert, TriangleDashed, Unlink, VenetianMask, Volume2,
-  WandSparkles, Waves, WavesHorizontal, Weight, WifiOff, Worm, Zap, ZapOff, CircleGauge, Cloudy, Fence, Ghost, Hourglass, Joystick, Megaphone, MessageSquareQuote, PawPrint, PersonStanding, PowerOff, Umbrella, type LucideIcon,
-} from "lucide-react";
+  WandSparkles, Waves, WavesHorizontal, Weight, WifiOff, Worm, Zap, ZapOff, CircleGauge, Cloudy, Fence, Ghost, Hourglass, Joystick, Megaphone, MessageSquareQuote, PawPrint, PersonStanding, PowerOff, Umbrella, HeartCrack, type LucideIcon, Wrench } from "lucide-react";
 import { FilledIcon } from "@/components/icons/FilledIcon";
 import { IconeVertente } from "@/components/icons/IconeVertente";
 import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 import type { Opcao } from "./arsenal";
+import { ESPECTRO } from "./familias";
 import type { AcaoDaProva } from "./prova";
 
 const MAGIA: Record<string, LucideIcon> = {
@@ -54,7 +54,7 @@ const MAGIA: Record<string, LucideIcon> = {
 };
 
 const CONDICAO: Record<string, LucideIcon> = {
-  agarrado: HandGrab, atordoado: Sparkle, caido: ArrowDownToLine, cego: EyeOff, contundido: Bone, envenenado: FlaskConical, imobilizado: Lock, inconsciente: Moon, insaturado: Droplets, lento: Snail,
+  agarrado: HandGrab, atordoado: Sparkle, caido: ArrowDownToLine, cego: EyeOff, contundido: Bone, delirando: Tornado, envenenado: FlaskConical, imobilizado: Lock, inconsciente: Moon, insaturado: Droplets, lento: Snail, morrendo: HeartCrack,
   ofuscado: SunDim, queimando: Flame, sangrando: Droplet, saturado: Orbit, sufocando: Waves, surdo: EarOff,
 };
 export function IconeDaCondicao({ slug, tam, traco = 2 }: { slug: string; tam: number; traco?: number }) {
@@ -68,11 +68,16 @@ export function IconeDaMagia({ magia, tam, traco = 1.6 }: { magia: string; tam: 
   return Icone ? <Icone size={tam} strokeWidth={traco} aria-hidden="true" /> : <IconeVertente vertente={magia.split("_")[0]} tam={tam} cor="currentColor" />;
 }
 const ACAO: Record<AcaoDaProva, LucideIcon> = {
-  agarrar: HandGrab, derrubar: ArrowDownToLine, desarmar: Ban, empurrar: MoveRight, escapar: Unlink, esconder: EyeOff, estrangular: FoldHorizontal, fintar: Shuffle, mirar: Crosshair, pericia: Dices, manobrar: Spline, saltar: ArrowUpFromDot,
+  agarrar: HandGrab, derrubar: ArrowDownToLine, desarmar: Ban, empurrar: MoveRight, escapar: Unlink, esconder: EyeOff, fingir: VenetianMask, estrangular: FoldHorizontal, fintar: Shuffle, mirar: Crosshair, pericia: Dices, manobrar: Spline, saltar: ArrowUpFromDot, reparar: Wrench,
 };
 export function IconeDaAcao({ acao, tam, traco = 1.6 }: { acao: AcaoDaProva; tam: number; traco?: number }) {
   const Icone = ACAO[acao];
   return <Icone size={tam} strokeWidth={traco} aria-hidden="true" />;
+}
+/** O que a arma gasta, com o mesmo desenho do inventário: balas, flechas e virotes ou célula de energia. */
+export function IconeDaMunicao({ o, tam }: { o: Pick<Opcao, "golpe">; tam: number }) {
+  const { usesAmmunition, municaoCompativelSlug: de, slug } = o.golpe?.modelo ?? {};
+  return <FilledIcon className="mui" size={tam} icon={/flecha|virote/.test(de ?? "") ? "arrows" : de?.startsWith("celula") || (!usesAmmunition && slug !== ESPECTRO) ? "energy cell" : "bullets"} />;
 }
 export function IconeDaOpcao({ o, tam, tamArma = tam, traco }: { o: Pick<Opcao, "icone">; tam: number; tamArma?: number; traco: number }) {
   const { arma, desarmado, magia, vertente, item } = o.icone;

@@ -155,7 +155,7 @@ export function useTramasDaCena({ campaignId, sceneId, versao, onErro }: {
   [campaignId, sceneId, confirmar, enfileirar, semPedido]);
 
   const recusar = useCallback<DadosDasTramas["recusar"]>(async (p) => {
-    const r = await tirarPedidoAction({ campaignId, pedidoId: p.id }).catch(() => FALHA);
+    const r = await tirarPedidoAction({ campaignId, pedidoId: p.id, ...(p.pagos ? { pagos: p.pagos } : {}) }).catch(() => FALHA);
     if (r.ok) semPedido(p.id); else void relerRef.current();
     return r;
   }, [campaignId, semPedido]);

@@ -6,16 +6,19 @@
  * Cada passo é uma linha do registro com a prova inteira; vale o maior.
  */
 
+import { DADO_DO_REPARO, PA_DE_REPARAR, quantoRepara, type OQueRepara } from "./reparo";
 import type { TableLogEntry } from "@/lib/table";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import { metrosEntre } from "./area";
 import { ajustesDeQuemAtaca, ajustesDeQuemDefende, ajustesDoTeste, marcasDe, type EstadoDoCorpo, type Marca } from "./estado";
 import type { Deslocamento } from "./modelo";
 import type { Efeito } from "./efeitos";
-import { desfecho, somar, type Lutador, type Parcela, type ReacaoNaAcao } from "./troca";
+import type { CobrancaDeSobrecarga } from "@/lib/character/sobrecargaCobranca";
+import type { DadoDeSobrecarga } from "./dadoDeSobrecarga";
+import { CD_SEM_DEFESA, desfecho, nomeDaMargem, somar, type Lutador, type Parcela, type ReacaoNaAcao } from "./troca";
 
 export type AcaoDaProva =
-  | "mirar" | "fintar" | "pericia" | "agarrar" | "derrubar" | "empurrar" | "desarmar" | "estrangular" | "escapar" | "manobrar" | "saltar" | "esconder";
+  | "mirar" | "fintar" | "pericia" | "agarrar" | "derrubar" | "empurrar" | "desarmar" | "estrangular" | "escapar" | "manobrar" | "saltar" | "esconder" | "fingir" | "reparar";
 export type Manobra = "agarrar" | "derrubar" | "desarmar" | "empurrar" | "estrangular";
 
 interface Definicao {
@@ -52,7 +55,9 @@ export const PROVAS: Record<AcaoDaProva, Definicao> = {
   escapar: { nome: "Escapar", pa: 2, atributo: "corpo", pericia: "luta", contra: RESISTIR, reacao: true },
   manobrar: { nome: "Manobrar", pa: 1, atributo: "corpo", pericia: "mobilidade", contra: [] },
   saltar: { nome: "Saltar", pa: 1, atributo: "corpo", pericia: "mobilidade", contra: [] },
+  fingir: { nome: "Fingir-se de morto", pa: 0, atributo: "corpo", pericia: "furtividade", contra: ["percepcao"] },
   esconder: { nome: "Esconder-se", pa: 1, atributo: "corpo", pericia: "furtividade", contra: ["percepcao"] },
+  reparar: { nome: "Reparar", pa: PA_DE_REPARAR, atributo: "mente", pericia: "engenharia", contra: [] },
 };
 export const MANOBRAS: readonly Manobra[] = ["agarrar", "derrubar", "desarmar", "empurrar"];
 export const ehManobra = (a: AcaoDaProva): a is Manobra => a === "estrangular" || (MANOBRAS as readonly string[]).includes(a);
@@ -60,6 +65,9 @@ export const ehManobra = (a: AcaoDaProva): a is Manobra => a === "estrangular" |
 export const ehOfensiva = (a: AcaoDaProva): boolean => a === "fintar" || ehManobra(a);
 /** Mexe com o token: o caminho vem junto. */
 export const ehMovimento = (a: AcaoDaProva) => a === "manobrar" || a === "saltar" || a === "esconder";
+
+/** Um teste só contra a Percepção de cada um que possa ver. */
+export const contraVarios = (a: AcaoDaProva) => a === "esconder" || a === "fingir";
 
 /** As dificuldades do livro, para o narrador escolher. */
 export const CDS: readonly (readonly [string, readonly number[]])[] = [
@@ -71,6 +79,8 @@ export const cdValida = (n: unknown): n is number => typeof n === "number" && CD
 export interface Muda { tipo: "cena" | "mais" | "menos"; quem: string | null }
 export const NA_CENA: Muda = { tipo: "cena", quem: null };
 
+/** O segundo d10 do magista. `cobranca`: o ponto que a troca custou. */
+type DadoDaProva = DadoDeSobrecarga & { cobranca?: CobrancaDeSobrecarga };
 export interface Rival {
   quem: Lutador;
   resposta: RespostaDaProva | null;
@@ -80,6 +90,7 @@ export interface Rival {
   total: number | null;
   respondeu: boolean;
   reacao: boolean;
+  sobrecarga?: DadoDaProva;
 }
 export interface FimDaProva {
   /** Metros que o alvo recua. */
@@ -90,6 +101,8 @@ export interface FimDaProva {
   oculto: string[];
   /** O bônus que ficou guardado. */
   bonus: number;
+  /** Reparar: MIT ou PD que voltou. */
+  reparo?: number;
 }
 export interface Prova {
   id: string;
@@ -102,8 +115,10 @@ export interface Prova {
   /** O nome do teste na faixa: a ação, ou a Perícia escolhida. */
   nome: string;
   dado: number;
+  sobrecarga?: DadoDaProva;
   parcelas: Parcela[];
   total: number;
+  /** A do narrador; contra quem não respondeu, `null` = a inicial. */
   cd: number | null;
   rivais: Rival[];
   /** Desarmar: a arma. */
@@ -122,26 +137,41 @@ export interface Prova {
   /** Faltou o PA do Pacote: a ação falhou. */ engasgou?: true;
   /** Quantas vezes já foi reaberta depois disso. */ vez?: number;
   /** A ação saiu de graça: o Último Ciclo como estava antes. */ ciclo?: Efeito;
+  /** Teste feito num Ponto de Interesse (Investigação). */ ponto?: PontoDaProva;
+  /** Reparar: o kit gasto (como estava antes do uso) e o que ele conserta em quem recebe. */ reparo?: { kit: { id: string; nome: string; antes: unknown }; oQue: OQueRepara };
 }
+export interface PontoDaProva { id: string; nome: string; faz: "investigar" | "arrombar" }
+/** Arrombar custa 2 PA; Investigar, o da Perícia. */
+export const PA_DE_ARROMBAR = 2;
+/** Como a porta se chama quando é ela o alvo de Arrombar. */
+export const NOME_DA_PORTA = "Porta";
+export const NOME_NO_PONTO: Record<PontoDaProva["faz"], string> = { investigar: "Investigar", arrombar: "Arrombar" };
 export interface ProvaLida extends Prova { logId: string; em: number; mudou: number }
-export type FaseDaProva = "resposta" | "cd" | "liberar" | "dano" | "aplicar" | "fim" | "cancelada";
+export type FaseDaProva = "resposta" | "cd" | "liberar" | "sobrecarga" | "dano" | "aplicar" | "fim" | "cancelada";
 
 // ── Contas ──────────────────────────────────────────────────────────
 
 /** Contra a CD, contra a resposta, ou contra quem não pôde responder. O empate é de quem age. */
-export function margemContra(p: Prova, r: Rival): number { return desfecho(p.total, r.total === null ? null : { tipo: "esquivar", total: r.total }).margem; }
+export function margemContra(p: Prova, r: Rival): number { return desfecho(p.total, r.total === null ? null : { tipo: "esquivar", total: r.total }, false, { cd: p.cd ?? CD_SEM_DEFESA, podeErrar: false }).margem; }
 export function margemDe(p: Prova): number | null {
   if (p.engasgou) return null;
-  if (!PROVAS[p.acao].contra.length || !p.rivais.length) return p.cd === null || p.acao === "esconder" ? null : p.total - p.cd;
-  if (p.acao === "esconder" || !p.rivais[0].respondeu) return null;
+  if (!PROVAS[p.acao].contra.length || !p.rivais.length) return p.cd === null || contraVarios(p.acao) ? null : p.total - p.cd;
+  if (contraVarios(p.acao) || !p.rivais[0].respondeu) return null;
   return margemContra(p, p.rivais[0]);
 }
 export const conseguiu = (p: Prova): boolean => { const m = margemDe(p); return m !== null && m >= 0; };
 /** Só o narrador escolhe a dificuldade. */
-export const pedeCd = (p: Prova) => p.acao !== "esconder" && !p.rivais.length;
-/** Quem perdeu de vista quem se escondeu. */
+export const pedeCd = (p: Prova) => !contraVarios(p.acao) && p.acao !== "reparar" && !p.rivais.length;
+/** O outro lado não respondeu: vale a CD do narrador, que ele muda até liberar. */
+export const semResposta = (p: Prova) => !p.engasgou && !contraVarios(p.acao) && p.rivais.length === 1 && p.rivais[0].respondeu && p.rivais[0].total === null;
+/** Quem perdeu de vista quem se escondeu, ou acredita em quem se finge de morto. */
 export const perderamDeVista = (p: Prova) => p.rivais.filter((r) => r.respondeu && margemContra(p, r) >= 0);
 export const dadosDoEstrangular = (m: number): number => (m >= 7 ? 2 : m >= 3 ? 1 : 0);
+/** Os dados que quem agiu rola depois do teste: o dano de Estrangular, ou o que o Reparar recupera (também em falha). */
+export function dadosDaProva(p: Prova): { n: number; lados: number } {
+  if (p.acao === "reparar") return { n: 1, lados: DADO_DO_REPARO };
+  return { n: p.acao === "estrangular" && conseguiu(p) ? dadosDoEstrangular(margemDe(p)!) : 0, lados: 4 };
+}
 export const recuo = (m: number) => (m < 3 ? 1 : Math.min(5, m));
 
 export function faseDaProva(p: Prova): FaseDaProva {
@@ -150,7 +180,8 @@ export function faseDaProva(p: Prova): FaseDaProva {
   if (p.rivais.some((r) => !r.respondeu)) return "resposta";
   if (pedeCd(p) && p.cd === null) return "cd";
   if (!p.liberada) return "liberar";
-  if (p.acao === "estrangular" && conseguiu(p) && p.dados.length < dadosDoEstrangular(margemDe(p)!)) return "dano";
+  if (quemEscolheODado(p)) return "sobrecarga";
+  if (p.dados.length < dadosDaProva(p).n) return "dano";
   return "aplicar";
 }
 
@@ -159,11 +190,41 @@ export function fimDe(p: Prova): FimDaProva {
   const m = margemDe(p) ?? -1, ok = conseguiu(p);
   return {
     metros: p.acao === "empurrar" && ok ? recuo(m) : 0,
-    dano: p.dados.length ? p.dados.reduce((a, b) => a + b, 0) : null,
+    dano: p.acao !== "reparar" && p.dados.length ? p.dados.reduce((a, b) => a + b, 0) : null,
     rodadas: p.acao === "estrangular" && ok ? (m >= 7 ? 5 : m >= 3 ? Math.min(4, m) : 1) : 0,
     oculto: p.acao === "esconder" ? perderamDeVista(p).map((r) => r.quem.tokenId) : [],
     bonus: ok && (p.acao === "mirar" || p.acao === "fintar") ? (p.acao === "mirar" && m >= 7 ? 2 : 1) : 0,
+    ...(p.acao === "reparar" && p.dados.length ? { reparo: quantoRepara(p.dados[0], ok) } : {}),
   };
+}
+
+// ── Dado de Sobrecarga ──────────────────────────────────────────────
+
+const trocar = <T extends { dado: number | null; total: number | null; sobrecarga?: DadoDaProva }>(x: T, cobranca?: CobrancaDeSobrecarga): T =>
+  ({ ...x, dado: x.sobrecarga!.dado, total: x.total! - x.dado! + x.sobrecarga!.dado, sobrecarga: { ...x.sobrecarga!, estado: "usada", ...(cobranca ? { cobranca } : {}) } });
+/** A mesma ação com o Dado de Sobrecarga desta pessoa no lugar do Normal. */
+export const comODado = (p: Prova, tokenId: string, cobranca?: CobrancaDeSobrecarga): Prova =>
+  (p.de.tokenId === tokenId ? trocar(p, cobranca) : { ...p, rivais: p.rivais.map((r) => (r.quem.tokenId === tokenId ? trocar(r, cobranca) : r)) });
+/** Ficou com o Dado Normal. */
+export const semODado = (p: Prova, tokenId: string): Prova => {
+  const fica = <T extends { sobrecarga?: DadoDaProva }>(x: T): T => ({ ...x, sobrecarga: { ...x.sobrecarga!, estado: "normal" } });
+  return p.de.tokenId === tokenId ? fica(p) : { ...p, rivais: p.rivais.map((r) => (r.quem.tokenId === tokenId ? fica(r) : r)) };
+};
+/** Tudo o que o resultado decide. */
+const efeito = (p: Prova) => { const m = margemDe(p); return JSON.stringify([m === null ? null : nomeDaMargem(m, false).nome, fimDe(p), perderamDeVista(p).map((r) => r.quem.tokenId)]); };
+/** De quem é a vez de escolher o dado, com o resultado à vista. Quem agiu decide primeiro (cap. 11). Se a troca não muda nada, ninguém é perguntado. */
+export function quemEscolheODado(p: Prova): Lutador | null {
+  const melhora = (x: { dado: number | null; sobrecarga?: DadoDaProva }) => x.dado !== null && x.sobrecarga?.estado === "pendente" && x.sobrecarga.dado > x.dado;
+  if (p.engasgou) return null;
+  const muda = (id: string) => efeito(comODado(p, id)) !== efeito(p), outros = p.rivais.filter(melhora), passou = p.rivais.some((r) => r.sobrecarga && r.sobrecarga.estado !== "pendente");
+  if (!passou && melhora(p) && (muda(p.de.tokenId) || outros.some((r) => muda(r.quem.tokenId)))) return p.de;
+  return outros.find((r) => muda(r.quem.tokenId))?.quem ?? null;
+}
+
+/** A ação espera uma decisão desta tela. */
+export function provaEspera(p: Prova, narrador: boolean, meu: (l: Lutador) => boolean): boolean {
+  const f = faseDaProva(p);
+  return f === "cd" || f === "liberar" ? narrador : f === "resposta" ? p.rivais.some((r) => !r.respondeu && meu(r.quem)) : f === "sobrecarga" ? meu(quemEscolheODado(p)!) : f === "dano" && meu(p.de);
 }
 
 const lista = (l: readonly string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
@@ -176,12 +237,18 @@ export function textoDaProva(p: Prova): { valor: string | null; texto: string } 
     case "mirar": return ok ? { valor: `+${f.bonus}`, texto: `no próximo ataque à distância contra ${x}` } : { valor: null, texto: `${p.de.nome} não acertou a mira` };
     case "fintar": return ok ? { valor: "+1", texto: "no teste e no dano do próximo golpe" } : { valor: null, texto: `${x} não caiu na finta` };
     case "pericia": return { valor: null, texto: ok ? "Conseguiu" : "Não conseguiu" };
+    case "reparar": return f.reparo === undefined ? { valor: null, texto: ok ? "Conseguiu" : "Falhou: recupera a metade" }
+      : { valor: `+${f.reparo}`, texto: `${p.reparo?.oQue === "pd" ? "PD no escudo" : "MIT na armadura"} de ${x}` };
     case "manobrar": return { valor: null, texto: ok ? "Chega aonde queria" : `Avança só ${p.caminho?.ate ?? 0} m` };
     case "saltar": return { valor: null, texto: ok ? "Passa um metro além do limite" : "Cai na metade do salto" };
     case "escapar": return { valor: null, texto: ok ? "Não está mais Agarrado" : "Continua Agarrado" };
     case "esconder": {
       const v = perderamDeVista(p);
       return { valor: null, texto: v.length === p.rivais.length ? "Fica Oculto para todos" : v.length ? `Fica Oculto para ${lista(v.map((r) => r.quem.nome))}` : "Continua à vista" };
+    }
+    case "fingir": {
+      const v = perderamDeVista(p);
+      return { valor: null, texto: v.length === p.rivais.length ? "Todos acreditam" : v.length ? `${lista(v.map((r) => r.quem.nome))} ${v.length > 1 ? "acreditam" : "acredita"}` : "Ninguém acredita" };
     }
     default: break;
   }

@@ -116,7 +116,7 @@ async function principal() {
     await abrir("Íris"); await tile(/^Condições/).click(); await cartao.getByRole("button", { name: "Sangrando 2" }).click();
     registrar("P1 (com ficha, o nível vai para a ficha)", await esperarAte(async () => (await nivelNaFicha("sangrando")) === 2), await nivelNaFicha("sangrando")); await p.waitForTimeout(900); await foto("8-pj-condicoes");
     { const c = await centro("Íris"); await p.keyboard.press("Escape"); await cartao.waitFor({ state: "detached" }); registrar("P1b (o botão direito não abre os recursos)", (await p.locator('[data-testid="combate-recursos"]').count()) === 0); await p.mouse.click(c.x, c.y); await p.locator('[data-testid="combate-recursos"]').waitFor(); await abrir("Íris"); await tile(/^Condições/).click(); }
-    registrar("P2 (e aparece no cartão de recursos)", await esperarAte(async () => /Sangrando 2/.test(await p.locator('[data-testid="combate-recursos"]').innerText())));
+    registrar("P2 (e aparece no cartão de recursos)", await esperarAte(async () => (await p.locator('[data-testid="combate-recursos"] .ch', { hasText: "Sangrando" }).getByRole("img", { name: "Nível 2 de 3" }).count()) === 1));
     await p.locator('[data-testid="combate-recursos"]').getByRole("button", { name: /^PV:/ }).click(); await p.keyboard.type("-4"); await p.keyboard.press("Enter");
     registrar("P3 (conta no PV, e o cartão continua aberto)", await esperarAte(async () => { const { payload } = (await certo(admin.from("characters").select("payload").eq("id", iris).single())) as { payload: { recursos_atuais: { pv: number } } }; return payload.recursos_atuais.pv === 5; }) && (await cartao.count()) === 1);
     await p.getByRole("button", { name: "Voltar" }).click(); await p.waitForTimeout(300); await foto("9-pj");

@@ -9,7 +9,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Undo2 } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
-import { estaForaDeAcao, nomeDaQueda, segmentos } from "./Colapso";
+import { segmentos } from "./Colapso";
+import { estaForaDeAcao, nomeDaQueda } from "./estado";
 import type { EstadoTrilha, Lado, Participante } from "./modelo";
 import { encerrouTurno, guardouPa, segmentosDaPlaca, surpreso } from "./modelo";
 import { corDoLado, corDosTracos, estiloVar, fundo } from "./pecas";
@@ -34,7 +35,7 @@ export function LinhaDaRodada({ trilha, narrador, onAvancar, onVoltar }: {
       {narrador && (!tregua || onVoltar) && (
         <div className="lnj">
           {!tregua && (
-            <button type="button" className="u bt" onClick={onAvancar} data-testid="combate-avancar">
+            <button type="button" className="botao botao--neutro botao--p" onClick={onAvancar} data-testid="combate-avancar">
               {/* A emboscada é uma rodada só de até 2 PA: não há lentos. */}
               {lentos || trilha.modo === "emboscada" ? `Rodada ${trilha.rodada + 1}` : "Passar para os lentos"}
               <ChevronRight size={12} strokeWidth={2.4} aria-hidden="true" />

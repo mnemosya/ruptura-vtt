@@ -38,6 +38,16 @@ export function CabecalhoDoItem({ icone, nome, sub, dano }: { icone: ReactNode; 
   );
 }
 
+/** A linha do que se escolhe para agir — arma, magia, item, ação ou perícia: caixinha com o ícone, nome, uma frase, o valor à direita e o custo. `on`: escolhida, é o topo do cartão. */
+export function LinhaDeAcao({ icone, nome, sub, valor, custo, on, tipo = "", children, ...botao }: {
+  icone: ReactNode; nome: string; /** Já dentro de `<small>`. */ sub?: ReactNode; /** O dano, ou quanto se soma no teste. */ valor?: ReactNode; /** Sem isto, a coluna do custo não existe. */ custo?: ReactNode;
+  on?: boolean; tipo?: string; /** O que fica embaixo ou por cima da linha. */ children?: ReactNode;
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "className" | "children">) {
+  const classe = custo ? "u atk" : "u atk sp";
+  const dentro = <><span className="ibx">{icone}</span><span className="nm"><b>{nome}</b>{sub}</span>{valor}{custo && <span className="pav">{custo}</span>}</>;
+  return <div className={`atw${on ? " on" : ""}${tipo && ` ${tipo}`}`}>{botao.onClick ? <button type="button" className={classe} {...botao}>{dentro}</button> : <span className={classe}>{dentro}</span>}{children}</div>;
+}
+
 /** A linha de todo cartão e menu da mesa: ícone, nome, uma frase embaixo e, à direita, o custo ou o `fim`. */
 export function Linha({ icone, nome, sub, pa = null, mana, falta, reacao, fim, tipo = "", quebra, desligada, onPassar, onLer, href, ...botao }: {
   /** Botão direito: abre a descrição. */ onLer?: () => void; /** No lugar do custo em PA. */ fim?: ReactNode; /** A frase pode ocupar mais de uma linha. */ quebra?: boolean;

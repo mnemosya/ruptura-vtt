@@ -16,7 +16,7 @@ import { atualizarTrilha, carregarTrilha, type TrilhaPersistida } from "@/lib/vt
 import { ESTADO_LIMPO, espelhar, espelhoDaFicha, espelhoDoToken } from "../combate/estado";
 import type { Efeito } from "../combate/efeitos";
 import { MAGIA_FORA, type Corpos, sobrou, cenaSemCombate, corposQueMudaram, ehFora, mudancaFora, somarMudancas } from "../combate/fora";
-import { gastosParaFicha, paDaFicha, type EstadoTrilha, type QuemEntra } from "../combate/modelo";
+import { gastosParaFicha, incapazPor, paDaFicha, type EstadoTrilha, type QuemEntra } from "../combate/modelo";
 import { trilhaDeJson, trilhaParaJson } from "../combate/serializacao";
 import { diffTrilha, paraComparavel, payloadDoEvento } from "../painel/feed/eventosCombate";
 
@@ -71,15 +71,15 @@ export async function quemEntra(tokens: readonly LinhaToken[]): Promise<QuemEntr
   }
   const r = ids.length > 0 ? await regras() : null;
   return tokens.map((t) => {
-    const base: QuemEntra = {
+    const doToken = espelhar(ESTADO_LIMPO, espelhoDoToken(t.condicoes), t.lado === "pj", 1).estado, base: QuemEntra = {
       id: t.id, nome: t.nome, lado: t.lado,
-      incapaz: t.condicoes?.includes("inconsciente") ? { motivo: "Inconsciente" } : null, estado: espelhar(ESTADO_LIMPO, espelhoDoToken(t.condicoes), t.lado === "pj", 1, false).estado,
+      incapaz: incapazPor(doToken), estado: doToken,
     };
     const payload = t.character_id ? fichas.get(t.character_id) : undefined;
     if (!payload) return base;
     try {
-      const x = recursosDaFicha(payload, r), f = x.trilha, estado = espelhar(ESTADO_LIMPO, espelhoDaFicha(x.character, x.derived.pe_max), t.lado === "pj", 1, false).estado;
-      return { ...base, estado, incapaz: estado.queda || estado.cond.inconsciente ? { motivo: "Inconsciente" } : base.incapaz, paTotal: f.paTotal, paGasto: f.paGasto, reacoesTotal: f.reacoesTotal, desloc: f.desloc };
+      const x = recursosDaFicha(payload, r), f = x.trilha, estado = espelhar(ESTADO_LIMPO, espelhoDaFicha(x.character, x.derived.pe_max), t.lado === "pj", 1, 0).estado;
+      return { ...base, estado, incapaz: incapazPor(estado), paTotal: f.paTotal, paGasto: f.paGasto, reacoesTotal: f.reacoesTotal, desloc: f.desloc };
     } catch { return base; }
   });
 }

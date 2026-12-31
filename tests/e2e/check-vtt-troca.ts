@@ -446,16 +446,27 @@ async function main(): Promise<void> {
     await arma(n, /Metralhadora/).click();
     await rolar(n, t(n, "combate-atacar"));
     await n.waitForTimeout(500);
+    // Depois da entrada; a faixa mais alta (a de escolher o dado) encosta no mesmo topo.
+    await esperarAte(async () => Math.abs((await caixa()).y - presa.y) < 2, 5000);
     const outra = await caixa();
-    registrar("5a0 (a faixa da troca seguinte nasce onde ele deixou)", Math.abs(outra.x - presa.x) < 2 && Math.abs(outra.y + outra.height - presa.y - presa.height) < 2, JSON.stringify(outra));
+    registrar("5a0 (a faixa da troca seguinte nasce onde ele deixou)", Math.abs(outra.x - presa.x) < 2 && Math.abs(outra.y - presa.y) < 2, JSON.stringify(outra));
     await n.mouse.dblclick(outra.x + outra.width / 2, outra.y + 60);
     registrar("5a1 (dois cliques devolvem ao centro)", Math.abs((await caixa()).x - nasceu.x) < 2, JSON.stringify(await caixa()));
     registrar("5a (o ataque do PN pede a defesa ao jogador)", (await esperarAte(async () => (await t(j, "troca-esquivar").count()) > 0, 15000)) !== null, "");
     await j.waitForTimeout(600);
     await foto("5-defesa", j); await foto("5-defesa-narrador", n);
     registrar("5b (o aliado com escudo pode bloquear)", (await t(j, "troca-proteger").count()) === 1, `${await t(j, "troca-proteger").count()}`);
+    // PROTEGER=1: quem entra na frente falha com o Dado Normal, fica com ele, e a defesa volta ao alvo.
+    if (process.env.PROTEGER) {
+      await j.route("**/mesas/**", (r) => { const b = r.request().method() === "POST" ? r.request().postData() ?? "" : ""; return /"dadoSobrecarga":\d+/.test(b) ? r.fallback({ postData: b.replace(/"dado":\d+/, '"dado":1').replace(/"dadoSobrecarga":\d+/, '"dadoSobrecarga":10') }) : r.fallback(); });
+      await rolar(j, t(j, "troca-proteger"));
+      registrar("5p (quem protege escolhe o dado antes de falhar)", (await esperarAte(async () => (await t(j, "defesa-sobrecarga").count()) === 1, 20000)) !== null && (await t(j, "troca-esquivar").count()) === 0, (await t(j, "combate-troca").innerText()).replace(/\s+/g, " ")); await foto("5p-protege", j);
+      await t(j, "defesa-ficar").click();
+      registrar("5q (ficou e falhou: o alvo se defende, e ninguém mais entra na frente)", (await esperarAte(async () => (await t(j, "troca-esquivar").count()) > 0, 20000)) !== null && (await t(j, "troca-proteger").count()) === 0, (await t(j, "combate-troca").innerText()).replace(/\s+/g, " ")); await foto("5q-alvo", j);
+    }
     await rolar(j, t(j, "troca-esquivar"));
-    const respondeu = await esperarAte(async () => (await faixa(n, "regiao").count()) + (await faixa(n, "fim").count()) > 0, 15000);
+    // O Corvo é magista: se o outro dado muda o resultado, ele escolhe antes.
+    const respondeu = await esperarAte(async () => { if ((await t(j, "defesa-ficar").count()) > 0) await t(j, "defesa-ficar").click().catch(() => {}); return (await faixa(n, "regiao").count()) + (await faixa(n, "fim").count()) > 0; }, 15000);
     registrar("5c (a defesa chega ao narrador)", respondeu !== null, `${respondeu}ms`);
     registrar("5d (a defesa gastou a Reação)", (await no("Corvo"))?.reacoesGastas === 1, JSON.stringify(await no("Corvo")));
     if ((await faixa(n, "regiao").count()) > 0) { await t(n, "troca-regiao-tronco").click(); await rolar(n, t(n, "troca-rolar-dano")); registrar("5e (o dano do PN entra)", (await entrou()) !== null, ""); await foto("5-fim", j); }

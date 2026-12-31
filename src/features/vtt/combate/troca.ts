@@ -7,11 +7,13 @@
  * em mais de um alvo é um teste só, então os ataques dividem o `grupoId`.
  */
 
+import type { DadoDeSobrecarga } from "./dadoDeSobrecarga";
+import { armaduraDoRegistro, type ArmaduraNoRegistro } from "@/lib/vtt/armadura";
 import { type Substituida, substituidaDeJson } from "./substituir";
 import { resolveMarginBand, type BodyRegion } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
 import { comDispersao, type Dispersao } from "@/lib/character/weaponRange";
-import { ajusteDaCobertura, grauValido, type Grau } from "./cobertura";
+import { acertaCobertura, ajusteDaCobertura, grauValido, type Grau } from "./cobertura";
 import { criticoDeJson, ehCritico, empurraoDeJson, propriedadesDoCritico, type Critico, type EmpurraoDoCritico, type PropriedadeDeCritico } from "./criticos";
 import type { Ferimento, Parte, TipoDeFerimento } from "./estado";
 import { type HabilidadeDoGolpe, habilidadeDeJson } from "./familias";
@@ -27,10 +29,11 @@ export interface ArmaUsada { slug: string; /** A categoria no catálogo. */ subt
 
 /** O nome gravado quando o alvo não se defende. */
 export const SEM_DEFESA = "Sem defesa";
-/** Sem defesa, a margem é contra uma CD do narrador (cap. 21), que começa daqui. */
-export const CD_SEM_DEFESA = 9;
-const CD_MAXIMA = 30;
-export const cdDoAtaqueValida = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= CD_MAXIMA;
+/** Sem defesa, a margem é contra uma CD do narrador (cap. 21), que começa daqui: Trivial (cap. 11). */
+export const CD_SEM_DEFESA = 4;
+/** A CD pode ser negativa. */
+const CD_MINIMA = -30, CD_MAXIMA = 30;
+export const cdDoAtaqueValida = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= CD_MINIMA && n <= CD_MAXIMA;
 /** `cd`: já com a cobertura. `podeErrar`: ataque à distância; o corpo a corpo acerta com margem mínima 0. */
 export interface ContraACd { cd: number; podeErrar: boolean }
 /** Correr atrapalha os ataques à distância do mesmo turno (cap. 21). */
@@ -76,11 +79,8 @@ export function desfecho(totalAtaque: number, defesa: { tipo: TipoDeDefesa; tota
   return { margem, acertou: !segura, bloqueou: segura && defesa?.tipo === "bloquear", faixa: f.band, regioes: f.allowedRegions };
 }
 
-/** O menor número no dado que defende. `null` = nem o 10 alcança. */
-export function minimoNoDado(totalAtaque: number, tipo: TipoDeDefesa, bonus: number, reacao: boolean): number | null {
-  const n = Math.max(1, totalAtaque + (tipo === "bloquear" ? 0 : 1) - bonus - (reacao ? 0 : SEM_REACAO));
-  return n > 10 ? null : n;
-}
+/** Tudo o que se soma ao dado da defesa. */
+export const modificadorDaDefesa = (bonus: number, reacao: boolean): number => bonus + (reacao ? 0 : SEM_REACAO);
 
 /** O nome desta defesa na tela. */
 export const nomeDaDefesa = (o: Pick<OpcaoDeDefesa, "tipo" | "nome">): string => o.nome ?? NOME_DA_DEFESA[o.tipo];
@@ -144,8 +144,8 @@ export function repartir(atual: Readonly<Record<string, number>>, id: string, qu
 // ── Leitura do registro ─────────────────────────────────────────────
 
 export interface Lutador { tokenId: string; characterId: string | null; nome: string; pn: boolean }
-/** `sobrecarga`: ninguém foi atingido, e quem atacou ainda pode trocar o dado. */
-export type FaseDaTroca = "sobrecarga" | "defesa" | "regiao" | "dano" | "ferimento" | "fim" | "cancelada";
+/** `sobrecarga`: quem atacou ainda pode trocar o dado, porque ninguém foi atingido ou porque alguém espera por ele para trocar o da defesa. `escolha`: é a vez de quem se defendeu. */
+export type FaseDaTroca = "sobrecarga" | "escolha" | "defesa" | "regiao" | "dano" | "ferimento" | "fim" | "cancelada";
 
 export interface DefesaFeita {
   /** `null` = não se defendeu. */
@@ -206,7 +206,7 @@ export interface DadoExtra { nome: string; sinal: 1 | -1; mod: number; efeitoId:
 /** Um projétil que não vai em linha reta. */
 export interface Quique { ponto: { q: number; r: number }; por: "ricochete" | "cama" }
 /** `aberto`: passou no teste e ainda não disse para onde sai. */
-export interface Sobressalto { por: Lutador; dado: number; total: number; passou: boolean; aberto: boolean; destino: { q: number; r: number } | null }
+export interface Sobressalto { por: Lutador; dado: number; /** `dado` é o de Sobrecarga. */ sobrecarga?: true; total: number; passou: boolean; aberto: boolean; destino: { q: number; r: number } | null }
 export interface Defletir { por: Lutador; dado: number; total: number }
 export interface AlvoDaTroca {
   workflowId: string;
@@ -231,12 +231,16 @@ export interface AlvoDaTroca {
   /** Só na tela do narrador: a defesa automática já rolada. */
   proposta: { tipo: TipoDeDefesa; dado: number; reacao: boolean } | null;
   defesa: DefesaFeita | null;
+  /** O Dado de Sobrecarga que caiu com a defesa. */ sobrecarga: DadoDeSobrecarga | null;
+  /** Trocar o dado muda o resultado, e quem se defendeu ainda não disse. */ escolhe: boolean;
   /** A CD que vale se ele não se defender, sem a cobertura. */ cd: number;
   /** Sem defesa, este ataque ainda pode errar. */ podeErrar: boolean;
   margem: number | null;
   acertou: boolean;
   bloqueou: boolean;
   regioes: BodyRegion[];
+  /** O que o alvo veste em cada Região. Do PN, só onde há armadura. */ armadura: ArmaduraNoRegistro | null;
+  /** O tipo e o subtipo do dano como o livro grava: "fisico", "perfurante". */ danoCru: { tipo: string | null; subtipo: string | null };
   regiao: BodyRegion | null;
   /** Rolado, já com o ajuste da margem. */
   dano: number | null;
@@ -299,7 +303,7 @@ export interface Troca {
   parcelas: Parcela[];
   total: number;
   /** O Dado de Sobrecarga rolado junto e o que foi feito dele. */
-  sobrecarga: { dado: number; estado: "pendente" | "normal" | "usada" } | null;
+  sobrecarga: DadoDeSobrecarga | null;
   /** O dado que caiu primeiro, quando foi trocado. */
   dadoNormal: number;
   pa: number;
@@ -309,6 +313,7 @@ export interface Troca {
   /** Faltou o PA do Pacote: nada saiu da arma. */ engasgou: boolean;
   alvos: AlvoDaTroca[];
   fase: FaseDaTroca;
+  /** A Região ou o dano de alguém espera. */ prende: boolean;
 }
 
 type P = Record<string, unknown>;
@@ -417,6 +422,29 @@ export const cdDoAtaque = (p: P): number => (cdDoAtaqueValida(p.cdDoAtaque) ? p.
 /** Área, segundo impacto e o que só se resiste pegam quem não se defende; o tiro e o arremesso podem errar. */
 export const erraSemDefesa = (p: P): boolean => p.corpoACorpo !== true && p.emArea !== true && p.metade !== true && p.resiste !== true;
 
+/** Errou por pouco: o que protegia e ficou com o golpe. */
+export function cobriuOGolpe(r: Pick<Desfecho, "acertou" | "bloqueou" | "margem">, ajustes: readonly Parcela[], grau: Grau, objeto: { id: string; nome: string; grande: boolean } | null): NaCobertura | null {
+  const nome = r.acertou || r.bloqueou ? undefined : ajustes.find((x) => x.nome === "Cobertura" || x.nome === "Escudo")?.nome;
+  return nome === "Escudo" && acertaCobertura(r.margem, 1, false) ? { id: null, nome: "escudo" }
+    : nome === "Cobertura" && objeto && acertaCobertura(r.margem, grau, objeto.grande === true) ? { id: objeto.id, nome: String(objeto.nome).slice(0, 80) } : null;
+}
+
+/** O Dado de Sobrecarga da defesa, como foi gravado. */
+export function dadoDaDefesa(p: P): DadoDeSobrecarga | null {
+  const s = (p.defesaSobrecarga ?? {}) as P, dado = num(s, "dado"), { estado } = s;
+  return dado !== null && (estado === "pendente" || estado === "normal" || estado === "usada") ? { dado, estado } : null;
+}
+/** Quem se defendeu tem um dado maior guardado, e ele muda o resultado. */
+export function trocaDaDefesaMuda(p: P): boolean {
+  const s = dadoDaDefesa(p), tipo = tipoDeDefesa(p.defesaTipo), dado = (p.dadosDefesa as number[] | undefined)?.[0], total = num(p, "totalDefesa"), ataque = num(p, "totalAtaque");
+  if (s?.estado !== "pendente" || !tipo || dado === undefined || total === null || ataque === null || s.dado <= dado) return false;
+  const dela = (p.daDefesa ?? {}) as P, com = (defesa: number) => {
+    const r = desfecho(ataque, { tipo, total: defesa }, p.metade === true);
+    return JSON.stringify([r.acertou, r.bloqueou, r.faixa, !!cobriuOGolpe(r, parcelas(p.ajustesDefesa), grauValido(dela.grau), (dela.objeto ?? null) as { id: string; nome: string; grande: boolean } | null), r.margem <= -7 && p.defesaNome !== RESISTIR]);
+  };
+  return com(total) !== com(total - dado + s.dado);
+}
+
 /** O golpe acertou alguém e o projétil pode seguir: a Trajetória Serpentina, uma vez por disparo. */
 export const atingiu = (p: P): boolean => p.acertou === true && p.bloqueou !== true && !p.naCobertura;
 export const podeSeguir = (p: P): boolean => Array.isArray(p.danosDoDesvio) && !Array.isArray(p.segundos) && !habilidadeDeJson(p.habilidade)?.desvioDe && atingiu(p);
@@ -447,7 +475,7 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
   const guardado = logs.find((l) => l.type === "attack_damage_snapshot")?.payload as P | undefined;
   const fonte = guardado ?? p, prot = fonte.protecao as P | undefined;
   const tipo = tipoDeDefesa(p.defesaTipo), tipoProposto = tipoDeDefesa(proposto?.defesa), dadoProposto = proposto ? num(proposto, "dado") : null;
-  const tempos = logs.map((l) => Date.parse(l.created_at));
+  const tempos = logs.map((l) => Date.parse(l.created_at)), daDefesa = dadoDaDefesa(p);
   return {
     p, em: Math.min(...tempos), mudou: Math.max(...tempos), fechado,
     a: {
@@ -455,7 +483,7 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
       bloqueioFalhou: lutador(p.bloqueioFalhou),
       chave: chaveDaDefesa(p), sozinha: fase === "defesa" && (p.defesaSozinha === "rola" || p.defesaSozinha === "nada") ? p.defesaSozinha : null,
       correcao: feita && p.defesaNome !== SEM_PA_DO_PACOTE && num(feita, "dado") !== null ? {
-        opcoes: opcoesDeJson(feita.opcoes), escudo: feita.escudo === 1 || feita.escudo === 2 ? feita.escudo : 0, dado: num(feita, "dado")!, tipo: tipoDeDefesa(p.defesaTipo), era: { tipo: tipoDeDefesa(feita.defesa), reacao: feita.reacao === true },
+        opcoes: opcoesDeJson(feita.opcoes), escudo: feita.escudo === 1 || feita.escudo === 2 ? feita.escudo : 0, dado: daDefesa?.estado === "usada" ? daDefesa.dado : num(feita, "dado")!, tipo: tipoDeDefesa(p.defesaTipo), era: { tipo: tipoDeDefesa(feita.defesa), reacao: feita.reacao === true },
         ajuste: parcelas(p.ajustesDefesa).find((x) => x.nome === "Ajuste")?.valor ?? 0, grau: p.defesaNome === COBERTURA_TOTAL ? 3 : grauValido((p.daDefesa as P | undefined)?.grau),
       } : null,
       proposta: tipoProposto && dadoProposto !== null ? { tipo: tipoProposto, dado: dadoProposto, reacao: proposto!.reacao === true } : null,
@@ -464,8 +492,10 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
         parcelas: [...parcelas(p.parcelasDefesa), ...parcelas(p.ajustesDefesa)], total: num(p, "totalDefesa"), reacao: p.usouReacao === true, por: lutador(p.bloqueadoPor),
         arma: tipo === "aparar" ? armaUsadaDe(p.armaDaDefesa) : null,
       },
+      sobrecarga: daDefesa, escolhe: atual.type === "attack_defended" && !fechado && trocaDaDefesaMuda(p),
       total: num(p, "totalAtaque") ?? 0, parcelas: [...parcelas(p.parcelasAtaque), ...parcelas(p.ajustesAtaque)],
       cd: cdDoAtaque(p), podeErrar: erraSemDefesa(p), margem, acertou, bloqueou, regioes: Array.isArray(p.regioesPermitidas) ? p.regioesPermitidas.filter(ehRegiao) : [],
+      armadura: armaduraDoRegistro(p.armaduraDoAlvo), danoCru: { tipo: txt(p, "tipoDano"), subtipo: txt(p, "subtipoDano") },
       regiao: ehRegiao(p.regiao) ? p.regiao : null, dano,
       naCobertura, duas: p.duas === true, massivo, ferimento, critico: ehCritico(p), propriedades: propriedadesDoCritico(p), doCritico: aplicado ? criticoDeJson(p.critico) : null, empurrao: empurraoDeJson(logs.find((l) => l.type === "attack_pushed")?.payload.empurrao),
       extras: extrasDe(p), dispersao: p.dispersao === "perto" || p.dispersao === "longe" ? p.dispersao : null, habilidade: habilidadeDeJson(p.habilidade), desvia: fase === "regiao" && podeSeguir(p), segue: Array.isArray(p.danosDoDesvio) && Array.isArray(p.segundos) && atingiu(p) ? (p.segundos as P[]).flatMap((s) => { const l = lutador(s.alvo), n = num(s, "disparos"); return l && n ? [{ tokenId: l.tokenId, disparos: n }] : []; }) : null, sobressalto: sobressaltoDe(p.sobressalto), defletir: defletirDe(p.defletir), tipoDano: txt(p, "tipoDano"), nomeDoTipo: tipoDaArma(p), partes: dano === null ? [] : partesDoDano(p, dano), toxina: !!p.toxina,
@@ -481,6 +511,14 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
 
 /** O resultado saiu e o dano não: quem atacou ainda pode trocar o dado. */
 export const podeTrocarODado = (t: Troca): boolean => t.sobrecarga?.estado === "pendente" && (t.fase === "sobrecarga" || t.fase === "regiao");
+
+/** Quem se defendeu com o próprio corpo ou entrou na frente. */
+export const quemDefendeu = (a: AlvoDaTroca): Lutador => a.defesa?.por ?? a.alvo;
+/** De quem é a decisão depois da defesa. */
+export const quemDecide = (t: Troca): Lutador[] => (t.fase === "escolha" ? t.alvos.filter((a) => a.escolhe).map(quemDefendeu) : [t.atacante]);
+/** O dado podia ser trocado, nada esperava por isso e a mesa seguiu: vale o que saiu. */
+export const largouODado = (t: Troca, trocas: readonly Troca[]): boolean => !t.prende && (t.fase === "sobrecarga" || t.fase === "escolha")
+  && trocas.some((x) => x.em > t.em && x.fase !== "cancelada" && (t.fase === "escolha" || x.atacante.tokenId === t.atacante.tokenId));
 
 /** Esquivou com folga de 7 ou mais: pode dar um passo. */
 export const esquivouComFolga = (a: AlvoDaTroca): boolean => a.defesa?.tipo === "esquivar" && a.defesa.nome !== RESISTIR && a.fase === "fim" && (a.margem ?? 0) <= -7;
@@ -526,15 +564,18 @@ export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troc
     let fase: FaseDaTroca = (["cancelada", "defesa", "regiao", "dano", "ferimento"] as const).find(tem) ?? "fim";
     // Rolado o dano, vale o Dado Normal. Antes disso a troca segue aberta, mesmo se todos escaparam.
     // Na Cobertura Total, outro dado não muda nada.
-    const estado = p.sobrecarga === "pendente" && (encerrada || alvos.some((a) => a.dano !== null || a.aplicado) || alvos.every((a) => semDefesaPossivel(a.defesa?.nome))) ? "normal" : p.sobrecarga;
-    if (fase === "fim" && so !== null && estado === "pendente") fase = "sobrecarga";
+    // Quem se defendeu já escolheu o dado dele: quem atacou tinha escolhido antes.
+    const guardado = xs.find((x) => x.p.sobrecarga !== "pendente")?.p.sobrecarga ?? p.sobrecarga, estado = guardado === "pendente" && (encerrada || alvos.some((a) => a.dano !== null || a.aplicado) || alvos.every((a) => semDefesaPossivel(a.defesa?.nome))) ? "normal" : guardado;
+    const prende = tem("regiao"), aberto = so !== null && estado === "pendente", escolhem = (fase === "regiao" || fase === "fim") && alvos.some((a) => a.escolhe);
+    if (escolhem) fase = aberto && so > dado ? "sobrecarga" : "escolha";
+    else if (fase === "fim" && aberto) fase = "sobrecarga";
     return [{
       grupoId, sceneId, rodada: num(p, "rodada"), em: Math.min(...xs.map((x) => x.em)), mudou: Math.max(...xs.map((x) => x.mudou)),
       atacante, arma: txt(p, "armaNome") ?? "Ataque", armaUsada: armaUsadaDe(p.armaUsada), elemento: num((p.rajadaElemental ?? {}) as P, "escolha"), esferasId: txt(p, "esferasId"), discreta: p.discreta === true, corpoACorpo: p.corpoACorpo === true, projetil: ehProjetil(p), quique: quiqueDe(p.quique), dado,
       parcelas: alvos[0].parcelas, total,
       sobrecarga: so !== null && (estado === "pendente" || estado === "normal" || estado === "usada") ? { dado: so, estado } : null,
       dadoNormal: num(p, "dadoNormal") ?? dado, pa: num(p, "paGasto") ?? PA_DO_ATAQUE, municao: num(p, "municaoDoGrupo") ?? 0,
-      reacoes: reacoesDeJson(p.reacoes), substituida: fase === "cancelada" ? substituidaDeJson(p.substituida) : null, desfez: fase === "cancelada" ? null : substituidaDeJson(p.desfez), engasgou: p.defesaNome === SEM_PA_DO_PACOTE, alvos, fase, encerrada,
+      reacoes: reacoesDeJson(p.reacoes), substituida: fase === "cancelada" ? substituidaDeJson(p.substituida) : null, desfez: fase === "cancelada" ? null : substituidaDeJson(p.desfez), engasgou: p.defesaNome === SEM_PA_DO_PACOTE, alvos, fase, prende, encerrada,
     }];
   });
   return trocas.sort((a, b) => b.em - a.em);
@@ -544,6 +585,7 @@ export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troc
 export function oQueFaltaNaTroca(t: Troca): string {
   const faltam = t.alvos.filter((a) => a.fase === "defesa");
   if (t.fase === "sobrecarga") return `${t.atacante.nome} escolhe o dado`;
+  if (t.fase === "escolha") return `${quemDecide(t)[0].nome} escolhe o dado`;
   if (t.fase === "ferimento") return `${t.atacante.nome} escolhe o Ferimento`;
   if (t.fase === "regiao" && t.alvos.some((a) => a.desvia)) return `${t.atacante.nome} escolhe para onde desvia`;
   if (t.fase === "defesa") return faltam.length > 1 ? `${faltam.length} alvos se defendem` : `${faltam[0]?.alvo.nome ?? t.alvos[0].alvo.nome} se defende`;

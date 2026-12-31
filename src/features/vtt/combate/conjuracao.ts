@@ -30,6 +30,7 @@ export interface RespostaAoTeste {
   /** `null`: quem diz é o narrador (o sensor tem a CD do sistema). */
   passou: boolean | null;
   reacao: boolean;
+  /** `dado` é o de Sobrecarga. */ sobrecarga?: true;
 }
 export interface CustoDaMagia { pa: number; abriu: boolean; mana: number; temporaria: number; reacao: boolean; /** A energia absorvida que baixou o custo. */ carga?: Efeito; /** A ação de graça do Último Ciclo que esta magia usou. */ ciclo?: Efeito; /** A aura de Nublar que esta magia tirou de quem conjurou. */ aura?: string; /** O explosivo que se usou, como estava antes. */ item?: ItemGasto; /** A carga ou a flecha do disparo. */ municao?: { instanceId: string; flechaSlug: string | null; quantidade: number } }
 export interface ItemGasto { id: string; antes: Record<string, unknown> }
@@ -99,6 +100,7 @@ export interface Conjuracao {
   sobressalto: Sobressalto | null;
   /** Surto de Desequilíbrio: o resultado que o alvo tinha e o que o Surto cobrou. */
   desequilibrio?: { antes: RespostaAoTeste; surto: SurtoCobrado };
+  /** Os recibos dos Dados de Sobrecarga usados nos testes daqui: voltam com a magia. */ pagos?: string[];
   /** O que os Surtos anunciados ao conjurar cobraram, um por ponto. */
   surtos?: SurtoCobrado[];
   /** Surto de Impacto: os dados a mais ficam no fim de `dados`. */
@@ -115,7 +117,7 @@ export interface Conjuracao {
   /** Mina e carga: só quem instalou e o narrador recebem. */ escondida?: true;
   /** O dano que a magia cobra depois de posta, e se a Vertente soma nele. */ depois?: { dado: string; soma: boolean };
   /** Véu: quem sente que esta pessoa foi atingida. */ sentem?: string[];
-  /** Pacote: o teste de quem operava o sistema. */ contra?: { dado: number; parcelas: Parcela[]; total: number };
+  /** Pacote: o teste de quem operava o sistema. */ contra?: { dado: number; parcelas: Parcela[]; total: number; sobrecarga?: true };
 }
 export interface ConjuracaoLida extends Conjuracao { logId: string; em: number; mudou: number }
 
@@ -155,6 +157,11 @@ export function partesDoGolpe(c: Conjuracao): { tipo: TipoDeDano; valor: number 
   return [{ tipo: g.tipo, valor: fica(primeiro) }, ...(g.mais ? [{ tipo: g.mais.tipo, valor: fica(segundo) }] : [])].filter((x) => x.valor > 0);
 }
 export const danoDoGolpe = (c: Conjuracao): number => partesDoGolpe(c).reduce((s, x) => s + x.valor, 0);
+/** O que este total decide: passou, falhou ou falhou por 7 ou mais, quando a magia faz diferença entre os dois. */
+export function desfechoDoTeste(magia: string, cd: number, total: number): "passou" | "falhou" | "grave" {
+  const m = magiaDoCombate(magia);
+  return total >= cd ? "passou" : cd - total >= 7 && (m?.grave || m?.condicao?.critica) ? "grave" : "falhou";
+}
 /** Quanto faltou para o alvo passar. */
 export const margemDaFalha = (c: Conjuracao): number => (c.resposta?.total === null || !c.resposta ? 0 : alvoDoTeste(c, c.testada) - c.resposta.total);
 

@@ -106,7 +106,7 @@ async function main() {
     await page.getByRole("button", { name: /^Pôr retrato/ }).click();
     const janela = page.locator(".ev-jan");
     await janela.locator('input[type="file"]').setInputFiles({ name: "retrato.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
-    await janela.locator(".ev-fj-primario").click();
+    await janela.locator(".ev-acoes .botao >> nth=-1").click();
     await janela.waitFor({ state: "detached", timeout: 20000 });
     registrar("1 (a janela fecha quando a imagem entra)", true, "fechou");
     const comImagem = await esperar((t) => t.retrato_image_id !== null);

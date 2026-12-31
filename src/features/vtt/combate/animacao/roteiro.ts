@@ -12,7 +12,7 @@ import { deMetros, emMetros, type PM } from "../area";
 import { type ObjetoDaCena, objetoEntre } from "../cobertura";
 import { type ConjuracaoLida, faseDe, funcionou } from "../conjuracao";
 import { CONDICAO_DA_PROPRIEDADE, condicoesDe } from "../criticos";
-import { type AlvoDaTroca, COBERTURA_TOTAL, RESISTIR, type Troca } from "../troca";
+import { type AlvoDaTroca, COBERTURA_TOTAL, RESISTIR, largouODado, type Troca } from "../troca";
 import { cenaDaArma, pecaDe } from "./armas";
 import { type DaMesa, familiaDaTroca } from "./familias/qual";
 import { VELADA, derrubam } from "../familias";
@@ -86,7 +86,7 @@ const mudouDe = (t: Troca, testes?: Testes): number => Math.max(t.mudou, ...test
 function esperaDe(t: Troca, trocas: readonly Troca[], mesa: NaMesa): number | null {
   // O teste de Vigor só existe depois que o dano entra: com a conexão lenta, a cena não pode sair antes dele.
   if (t.fase === "dano") return t.alvos.some((a) => a.fase === "dano" && mesa.decidindo(a)) ? null : !mesa.narrador ? ESPERA_MS : t.alvos.some(pedeTeste) ? TESTE_MS : APLICAR_MS;
-  const largou = t.fase === "sobrecarga" && trocas.some((x) => x.em > t.em && x.fase !== "cancelada" && x.atacante.tokenId === t.atacante.tokenId);
+  const largou = largouODado(t, trocas);
   if (t.fase !== "fim" && !largou) return null;
   if (emTeste(t, mesa.testes)) return null;
   if (faltaTeste(t, mesa.testes)) return TESTE_MS;

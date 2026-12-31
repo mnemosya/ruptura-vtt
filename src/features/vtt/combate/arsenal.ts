@@ -3,7 +3,8 @@
  * para a barra e para os cartões. Puro — não gasta nem rola nada.
  */
 
-import { itemDisplayName } from "@/lib/character/itemDisplayName";
+import { PA_DE_REPARAR, USOS_DO_KIT, ehKitDeReparo } from "./reparo";
+import { itemDisplayName, semArmaBase } from "@/lib/character/itemDisplayName";
 import { pecasNaMao, pecasNoChao } from "./arremessadas";
 import { ARPAO_NO_PONTO, CONES, DANO_DA_EXPLOSIVA, DA_FLECHA, type Flecha, VERTENTE_DO_ARSENAL, ehExplosivo, flechaDe, paDeTirar, paDoSaque } from "./arsenalNoMapa";
 import { type MagiaDoCombate, ESFERAS, cdDaVertente, cdDe, magiaDoCombate, noNivel, pedePainel, serveAoAliado, textoDe } from "./magias";
@@ -117,8 +118,11 @@ export interface Opcao {
   itemSlug?: string;
 }
 export interface Valor { id: string; nome: string; valor: number }
-export interface Arsenal { atributos: (Valor & { id: AtributoId })[]; pericias: Valor[]; magista: boolean; /** O que uma arma na mão faz no mapa em vez de disparar: um cone, um arpão numa superfície. */ noLugarDoDisparo: Opcao[]; /** Além de Esquivar: pede escudo inteiro ou arma de aparar na mão. */ defesas: ("bloquear" | "aparar")[]; armas: Opcao[]; desarmado: Opcao; magias: Opcao[]; acessoRapido: Opcao[]; mochila: Opcao[]; vertentes: string;
+/** Com o atributo de sempre dela; o jogador pode trocar. */
+export type PericiaDaFicha = Valor & { atributo: AtributoId };
+export interface Arsenal { atributos: (Valor & { id: AtributoId })[]; pericias: PericiaDaFicha[]; magista: boolean; /** O que uma arma na mão faz no mapa em vez de disparar: um cone, um arpão numa superfície. */ noLugarDoDisparo: Opcao[]; /** Além de Esquivar: pede escudo inteiro ou arma de aparar na mão. */ defesas: ("bloquear" | "aparar")[]; armas: Opcao[]; desarmado: Opcao; magias: Opcao[]; acessoRapido: Opcao[]; mochila: Opcao[]; vertentes: string;
   /** A ordem escolhida para a barra; vazia = automática. */ ordem: readonly string[];
+  /** O Kit de Reparo que a pessoa carrega: usos que restam e o PA de Reparar, já com o de sacar. */ kitDeReparo?: { id: string; usos: number; pa: number } | null;
   /** O que está à mão ou guardado, com o lugar; armas primeiro. */ objetos: Objeto[];
   /** Armas que caíram. */ noChao: { id: string; nome: string }[]; paraSacar: Record<"rapido" | "mochila", NaBolsa[]>; /** Armas que não estão cheias e têm munição. */ recargas: Recarga[]; /** As que não estão cheias e não têm com o que recarregar, com o motivo. */ semRecarga: Record<string, string> }
 /** Uma linha de Sacar ou trocar. */
@@ -128,6 +132,9 @@ export interface Objeto { id: string; nome: string; icone: Opcao["icone"]; onde:
 export interface Recarga { id: string; nome: string; atual: number; max: number; pa: number; /** "da cartucheira", "do Acesso Rápido", "da mochila". */ origem: string; icone: Opcao["icone"] }
 
 const ATRIBUTOS: [AtributoId, string][] = [["corpo", "Corpo"], ["mente", "Mente"], ["animo", "Ânimo"]];
+const comSinal = (n: number) => `${n < 0 ? "–" : "+"}${Math.abs(n)}`;
+/** O que a arma soma no teste, Atributo + Perícia, sem dizer quais: "+3". */
+export const testeDaArma = (atributo: Pick<Valor, "valor">, pericia: Pick<Valor, "valor">): string => comSinal(atributo.valor + pericia.valor);
 /** Quem tem Vertente rola também o Dado de Sobrecarga. */
 export const ehMagista = (c: Pick<Character, "niveis_vertente" | "magias_aprendidas">) =>
   Object.values(c.niveis_vertente ?? {}).some((n) => typeof n === "number" && n > 0) || (c.magias_aprendidas?.length ?? 0) > 0;
@@ -178,13 +185,14 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
   const caidas = corpo?.caidas ?? [], naMao = corpo?.naMao ?? [], porSlug = new Map(cat.items.map((i) => [i.slug, i]));
   const atacar = cat.combatActions.find((a) => a.slug === "atacar" || a.id === "atacar");
   const custoDoAtaque = (atacar && getActionCost(atacar).pa) ?? 2;
-  const pericia = (id: string | null) => {
+  const partes = (id: string | null) => {
     if (!id) return null;
     const def = cat.regras?.pericias.find((p) => p.id === id);
     const atributo = (def?.atributo_primario ?? "corpo") as keyof Character["atributos"];
-    const total = (c.atributos[atributo] ?? 0) + (c.pericias?.[id] ?? 0);
-    return `${def?.nome ?? maiuscula(id)} ${total < 0 ? "–" : "+"}${Math.abs(total)}`;
+    return { atributo: { valor: Math.trunc(c.atributos[atributo] ?? 0) }, pericia: { nome: def?.nome ?? maiuscula(id), valor: Math.trunc(c.pericias?.[id] ?? 0) } };
   };
+  const daArma = (id: string | null) => { const x = partes(id); return x && testeDaArma(x.atributo, x.pericia); };
+  const pericia = (id: string | null) => { const x = partes(id); return x && `${x.pericia.nome} ${comSinal(x.atributo.valor + x.pericia.valor)}`; };
 
   const ataques = getAttackWeaponCandidates(c, cat.items).filter((x) => { const i = x.instanceId && c.inventario?.find((y) => y.id === x.instanceId); return !i || pecasNaMao(caidas, i) > 0; }).map((x): Opcao => {
     const modelo = cat.items.find((i) => i.slug === x.itemSlug) ?? null, [principal, segundo] = modelo?.modosAtaque ?? [];
@@ -198,10 +206,10 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
       const flecha = !perto && modelo?.usesAmmunition && x.instanceId ? flechaDe(consumeAttackAmmo(c, [modelo], { weaponInstanceId: x.instanceId }).consumedFlechaSlug) : null;
       return {
         chave: `arma:${x.instanceId ?? "desarmado"}`, categoria: "atacar", opcaoId: x.instanceId ?? "__desarmado__",
-        nome: modelo ? x.nome : "Desarmado", pa: custoDoAtaque, mana: null,
+        nome: modelo ? semArmaBase(x.nome) : "Desarmado", pa: custoDoAtaque, mana: null,
         alcance: perto ? (a?.estendidoM && a.estendidoM > 1 ? `${a.estendidoM} m` : "Adjacente")
           : [a?.eficazM, a?.maxM].filter((n, i, l) => n != null && l.indexOf(n) === i).join("/") + (a?.eficazM ?? a?.maxM ? " m" : ""),
-        teste: pericia(r?.skill ?? null), dano: flecha === "explosiva" ? DANO_DA_EXPLOSIVA : r?.danoBase ?? null,
+        teste: daArma(r?.skill ?? null), dano: flecha === "explosiva" ? DANO_DA_EXPLOSIVA : r?.danoBase ?? null,
         municao: autonomia !== null ? { atual: autonomia, max: espectro ? PROJETEIS_FANTASMA : AUTONOMIA_MAX } : tiros !== null && modelo?.municaoMax ? { atual: tiros, max: modelo.municaoMax } : null,
         tipo: null, itemSlug: modelo?.slug, icone: modelo ? { arma: x.nome } : { desarmado: true }, apoio: false, pessoal: false, corpoACorpo: perto, efeito: null,
         cabeA: (m) => (modelo ? weaponRangeAt(modelo, m, modo).allowed : m <= 1),
@@ -249,6 +257,8 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
     };
   });
 
+  const kit = (c.inventario ?? []).find((i) => ehKitDeReparo(i.itemSlug) && i.quantidade > 0 && i.estado !== "abrigo");
+  const kitDeReparo = kit ? { id: kit.id, usos: kit.cargasAtual ?? USOS_DO_KIT, pa: PA_DE_REPARAR + paDoSaque(kit.estado, naMao.includes(kit.id), PA_DE_REPARAR) } : null;
   const itens = (c.inventario ?? []).flatMap((i): (Opcao & { rapido: boolean })[] => {
     const m = cat.items.find((x) => x.slug === i.itemSlug), uso = m && deriveItemUseKind(m);
     if (!m || !uso || i.quantidade <= 0 || i.estado === "abrigo") return [];
@@ -271,13 +281,13 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
     const m = porSlug.get(i.itemSlug), mao = m?.categoria === "arma" || m?.categoria === "escudo", opcao = itens.find((x) => x.opcaoId === i.id) ?? null;
     if (i.estado !== de || !m || i.quantidade <= 0 || naMao.includes(i.id) || !(mao || opcao)) return [];
     const nome = itemDisplayName(i, m), emSi = !mao && opcao!.apoio && opcao!.pa !== null && opcao!.pa - (opcao!.saque ?? 0) === 1 && !opcao!.estabiliza;
-    return [{ id: i.id, nome, icone: m.categoria === "arma" ? { arma: nome } : { item: { nome, categoria: m.categoria } }, pa: paDeSacar(de), faz: mao ? (trocaDeMao(c, i.id, porSlug) ? "troca" : "mao") : emSi ? "usar" : "mao", opcao: emSi ? opcao : null, ordem: mao ? 0 : 1 }];
+    return [{ id: i.id, nome: semArmaBase(nome), icone: m.categoria === "arma" ? { arma: nome } : { item: { nome, categoria: m.categoria } }, pa: paDeSacar(de), faz: mao ? (trocaDeMao(c, i.id, porSlug) ? "troca" : "mao") : emSi ? "usar" : "mao", opcao: emSi ? opcao : null, ordem: mao ? 0 : 1 }];
   }).sort((a, b) => a.ordem - b.ordem).map(({ ordem: _ordem, ...x }) => x);
   const objetos = (c.inventario ?? []).flatMap((i): (Objeto & { ordem: number })[] => {
     const m = porSlug.get(i.itemSlug), lugar = naMao.includes(i.id) ? 0 : ["empunhado", "acesso_rapido", "mochila"].indexOf(i.estado);
     if (!m || lugar < 0 || i.quantidade <= 0 || caidas.includes(i.id)) return [];
     const nome = itemDisplayName(i, m), arma = m.categoria === "arma";
-    return [{ id: i.id, nome, icone: arma ? { arma: nome } : { item: { nome, categoria: m.categoria } }, onde: ["Na mão", "Acesso Rápido", "Mochila"][lugar], naMao: lugar === 0, atinge: arma ? !m.subtipo || ehDeArremesso(m.subtipo) : m.categoria === "municao" && m.subtipo !== "Célula", quantidade: i.quantidade, ordem: lugar + (arma ? 0 : m.categoria === "municao" ? 3 : 6) }];
+    return [{ id: i.id, nome: semArmaBase(nome), icone: arma ? { arma: nome } : { item: { nome, categoria: m.categoria } }, onde: ["Na mão", "Acesso Rápido", "Mochila"][lugar], naMao: lugar === 0, atinge: arma ? !m.subtipo || ehDeArremesso(m.subtipo) : m.categoria === "municao" && m.subtipo !== "Célula", quantidade: i.quantidade, ordem: lugar + (arma ? 0 : m.categoria === "municao" ? 3 : 6) }];
   }).concat(municoesDe(c).flatMap((x) => {
     // Só arma que usa munição; a carga de uma arma de energia sai como feixe, sem o que revestir.
     const i = c.inventario!.find((y) => y.id === x.doItem)!, m = porSlug.get(i.itemSlug);
@@ -299,7 +309,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
   });
   return {
     atributos: ATRIBUTOS.map(([id, nome]) => ({ id, nome, valor: Math.trunc(c.atributos[id] ?? 0) })),
-    pericias: (cat.regras?.pericias ?? []).map((p) => ({ id: p.id, nome: p.nome, valor: Math.trunc(c.pericias?.[p.id] ?? 0) })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+    pericias: (cat.regras?.pericias ?? []).map((p) => ({ id: p.id, nome: p.nome, valor: Math.trunc(c.pericias?.[p.id] ?? 0), atributo: ATRIBUTOS.find(([a]) => a === p.atributo_primario)?.[0] ?? "corpo" })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     magista: ehMagista(c), noLugarDoDisparo,
     defesas: [
       ...((getEquippedDefenseProfile(c, cat.items).escudo?.pdAtual ?? 0) > 0 ? ["bloquear" as const] : []),
@@ -307,7 +317,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
     ],
     armas: ataques.filter((x) => !x.icone.desarmado), desarmado: ataques.find((x) => x.icone.desarmado)!, magias,
     acessoRapido: itens.filter((x) => x.rapido), mochila: itens.filter((x) => !x.rapido), vertentes: nomes.length <= 2 ? nomes.join(" · ") : "",
-    ordem: c.atalhos_combate ?? [], objetos,
+    ordem: c.atalhos_combate ?? [], objetos, kitDeReparo,
     noChao: (c.inventario ?? []).filter((i) => i.estado === "empunhado").flatMap((i) => { const x = caidas.includes(i.id) ? i.id : pecasNoChao(caidas, i.id)[0]; return x ? [{ i, x }] : []; }).map(({ i, x }) => ({ id: x, nome: itemDisplayName(i, porSlug.get(i.itemSlug)) })),
     paraSacar: { rapido: paraSacar("acesso_rapido"), mochila: paraSacar("mochila") }, recargas, semRecarga,
   };
@@ -351,6 +361,13 @@ export function noAlcance({ outro, ...um }: Opcao, metros: number): Opcao {
   const [a = um, b] = [um, ...(outro ? [outro] : [])].filter((x) => x.cabeA(metros)).sort((x, y) => Number(y.corpoACorpo) - Number(x.corpoACorpo));
   return b ? { ...a, outro: b } : a;
 }
+/** Até quantos metros o golpe vai sem penalidade; `null` = a esta distância ainda não há. */
+export function fimDoEficaz(g: Pick<Golpe, "distancia"> | null | undefined, metros: number): number | null {
+  if (!g || !(g.distancia(metros) < 0)) return null;
+  let m = Math.ceil(metros) - 1;
+  while (m > 0 && g.distancia(m) < 0) m--;
+  return m;
+}
 /** A mesma opção no jeito escolhido no cartão. */
 export function noModo(o: Opcao, modo: string | null): Opcao {
   const { outro, ...um } = o;
@@ -387,10 +404,10 @@ export function daMateria(e: Efeito | null, corpo: number, luta: number, pontari
   const a = armaDoArsenal(e);
   if (!e || !a) return [];
   const uma = (arremesso: boolean): Opcao => {
-    const longe = arremesso ? a.arremesso! : null, max = longe?.max ?? a.metros, total = corpo + (arremesso ? pontaria : luta);
+    const longe = arremesso ? a.arremesso! : null, max = longe?.max ?? a.metros;
     return {
       chave: "materia", categoria: "atacar", opcaoId: `${ARSENAL}:${e.id}`, nome: a.nome, pa: 2, mana: null, alcance: longe ? `${longe.eficaz}/${longe.max} m` : a.metros > 1 ? `${a.metros} m` : "Adjacente",
-      teste: `${arremesso ? "Pontaria" : "Luta"} ${total < 0 ? "–" : "+"}${Math.abs(total)}`, dano: maisNoDano(a.dado, corpo), municao: null, tipo: null, icone: { magia: ARSENAL, vertente: "material" }, apoio: false, pessoal: false, corpoACorpo: !arremesso, efeito: null, cabeA: (m) => m <= max,
+      teste: testeDaArma({ valor: corpo }, { valor: arremesso ? pontaria : luta }), dano: maisNoDano(a.dado, corpo), municao: null, tipo: null, icone: { magia: ARSENAL, vertente: "material" }, apoio: false, pessoal: false, corpoACorpo: !arremesso, efeito: null, cabeA: (m) => m <= max,
       golpe: {
         armaInstanceId: null, modo: arremesso ? "arremesso" : "corpo_a_corpo", atributo: "corpo", pericia: arremesso ? "pontaria" : "luta", corpoACorpo: !arremesso, temRajada: false, disparosMax: 1, municaoPorDisparo: 1, danoSemCorpo: a.dado, leve: false, subtipo: arremesso ? "ARMAS BRANCAS" : null, tipoDano: a.subtipo,
         distancia: (m) => (longe && m > longe.eficaz ? -2 : 0), rajada: () => SEM_EFEITO, dano: () => maisNoDano(a.dado, corpo), materia: { efeitoId: e.id, arremesso },

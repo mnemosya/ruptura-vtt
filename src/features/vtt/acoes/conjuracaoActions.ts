@@ -8,6 +8,9 @@
  * muda na ficha dos outros o servidor grava como a mesa (`concluir`).
  */
 
+import { type ComEscolha, type ParDoTeste, aEscolher, pedirEscolha } from "../combate/dadoDeSobrecarga";
+import { devolverDados, recibosValidos } from "./dadoServidor";
+import { consertar } from "./reparoServidor";
 import "server-only";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import {
@@ -15,13 +18,14 @@ import {
   setItemMitAtual, setItemPdAtual, type Character, type ItemContent,
 } from "@/lib/character";
 import { getCharacterForCampaign, updateCharacterSheetPayload } from "@/lib/character/storage";
+import { semArmaBase } from "@/lib/character/itemDisplayName";
 import { mudancasDaFicha } from "@/lib/character/desfazerDano";
 import { addLog } from "@/lib/table/storage";
 import { comoMesa } from "@/lib/vtt/comoMesa";
 import { readSelectedTokenHud } from "@/lib/vtt/hudStorage";
 import type { TableLogEntry } from "@/lib/table";
 import {
-  alcanceDoEmpurrao, alvoDoTeste, buscaNoMapa, chaveDaVez, dadosDepois, faseDe, funcionou, partesDoGolpe, sofreu, lerConjuracao, machuca, quemEscolhe, podeDesequilibrar, podeEncerrar, somaDosDados, type Conjuracao, type ConjuracaoLida, type Testada,
+  alcanceDoEmpurrao, alvoDoTeste, desfechoDoTeste, buscaNoMapa, chaveDaVez, dadosDepois, faseDe, funcionou, partesDoGolpe, sofreu, lerConjuracao, machuca, quemEscolhe, podeDesequilibrar, podeEncerrar, somaDosDados, type Conjuracao, type ConjuracaoLida, type Testada,
 } from "../combate/conjuracao";
 import { criticoDeJson } from "../combate/criticos";
 import {
@@ -37,7 +41,7 @@ import {
   type PericiaDoTeste,
 } from "../combate/magias";
 import { aplicarComando, type ComandoCombate, type EstadoTrilha } from "../combate/modelo";
-import { SEM_REACAO, naoAgiu, saldoDePa } from "../combate/modelo";
+import { SEM_REACAO, naoAgiu } from "../combate/modelo";
 import { conjuracaoDe, contraMagia, noMesmoVeu, oQueEncerra, psiquicoEm, revelar, velar, cobraDeQuemIgnorou, comResposta, respostasAoSusto, semResposta, somaCognitiva } from "../combate/mente";
 import { impactoNaMagia, pontosDos, somaComImpacto, surtosDeJson, urgenciaMaxima, type SurtosAoConjurar } from "../combate/surtos";
 import { somar, type Lutador, type Parcela } from "../combate/troca";
@@ -149,8 +153,9 @@ async function devolver(campaignId: string, c: Conjuracao): Promise<void> {
   if (g.ok && g.depois.participantes.some((p) => p.id === de.tokenId)) await espelharNasFichas(campaignId, g.antes, g.depois, mana ? { tokenId: de.tokenId, mudar } : undefined);
   else if (mana && de.characterId) await mudarFicha(campaignId, de.characterId, mudar);
 }
-/** Os Surtos usados nesta conjuração voltam do último para o primeiro. */
+/** O Dado de Sobrecarga e os Surtos usados nesta conjuração voltam, do último para o primeiro. */
 async function devolverSurtos(campaignId: string, c: Conjuracao): Promise<void> {
+  await devolverDados(campaignId, c.pagos);
   const surtos = [...(c.surtos ?? []), ...(c.desequilibrio ? [c.desequilibrio.surto] : [])];
   if (!surtos.length) return;
   const de = c.de.characterId ? c.de : (await comFichas(c.sceneId, [c.de]))(c.de);
@@ -187,6 +192,7 @@ export interface PedidoDeConjuracao {
   atingidos?: string[];
   /** Tecnomagia de quem conjura, contra um sistema protegido. */
   teste?: number | null;
+  /** O Dado de Sobrecarga que caiu junto, e o recibo de quem trocou. */ outro?: number | null; pago?: string | null;
   /** Gasta a energia absorvida: 1 PA a menos numa magia de Energética. */
   carga?: boolean;
   /** Os Surtos anunciados ao conjurar e os dados que eles rolaram. */
@@ -208,7 +214,7 @@ async function doArsenal(ficha: Character, eu: { id: string; nome: string }, m: 
     if (!i || !modeloDele) return nao(`${eu.nome} não tem mais ${m.nome}.`);
     if (!consumeItemCharge(ficha, i.id, modeloDele)) return nao(`${eu.nome} não tem mais ${m.nome}.`);
     return {
-      ok: true, pa: m.pa + paDeTirar(i.estado, meu.naMao.includes(i.id)), nome: i.itemNome, gastar: (c) => consumeItemCharge(c, i.id, modeloDele)?.character ?? c, custo: { item: { id: i.id, antes: { ...i } } },
+      ok: true, pa: m.pa + paDeTirar(i.estado, meu.naMao.includes(i.id)), nome: semArmaBase(i.itemNome), gastar: (c) => consumeItemCharge(c, i.id, modeloDele)?.character ?? c, custo: { item: { id: i.id, antes: { ...i } } },
       parcelas: m.arremesso ? [...parcelasDe(ficha, "corpo", "pontaria"), ...ajustesDoTeste(meu, { pericia: "pontaria", rodada }), ...daMagia(trilha.efeitos, eu.id, "pontaria"), ...dela] : [],
     };
   }
@@ -218,7 +224,7 @@ async function doArsenal(ficha: Character, eu: { id: string; nome: string }, m: 
     const e = trilha.efeitos.find((x) => x.id === pedido.quem && x.de === eu.id && x.magia === (m.slug === SORVER ? COLHEITA : CONDUCAO)), arma = e?.arma && ficha.inventario?.find((x) => x.id === e.arma!.id && x.estado === "empunhado" && !meu.caidas.includes(x.id));
     if (!e || !arma) return nao(m.slug === SORVER ? "A arma não guarda Vitalidade." : "A Condução Contínua pede um acerto com a lança neste turno.");
     if (m.slug === SORVER ? Math.trunc(pedido.escolha) !== (e.esferas ?? 0) - 1 || pedido.paraTokenId !== eu.id : pedido.paraTokenId !== e.em) return nao("Alvo indisponível.");
-    return { ok: true, pa: m.pa, nome: arma.itemNome, custo: {}, parcelas: [], usa: e, ...(m.slug === CONDUCAO ? { cd: e.nivel } : {}) };
+    return { ok: true, pa: m.pa, nome: semArmaBase(arma.itemNome), custo: {}, parcelas: [], usa: e, ...(m.slug === CONDUCAO ? { cd: e.nivel } : {}) };
   }
   const slugDaArma = ARMA_DO_CONE[m.slug], i = ficha.inventario?.find((x) => x.id === pedido.arma && x.estado === "empunhado" && !meu.caidas.includes(x.id)), item = i ? await modelo(i.itemSlug) : null;
   if (!i || !item || (slugDaArma && i.itemSlug !== slugDaArma)) return nao("Esta arma não está na mão.");
@@ -227,7 +233,7 @@ async function doArsenal(ficha: Character, eu: { id: string; nome: string }, m: 
   if (!slugDaArma && flechaDe(gasto.consumedFlechaSlug) !== "arpao") return nao("A flecha escolhida não é a Arpão.");
   const corpo = ajustesDoGolpe(meu, [], { pericia: "pontaria", perto: false, quemId: eu.id, rodada, atributo: "corpo" });
   return {
-    ok: true, pa: m.pa, nome: i.itemNome, gastar: (c) => consumeAttackAmmo(c, [item], { weaponInstanceId: i.id, quantidade: cargas }).character,
+    ok: true, pa: m.pa, nome: semArmaBase(i.itemNome), gastar: (c) => consumeAttackAmmo(c, [item], { weaponInstanceId: i.id, quantidade: cargas }).character,
     custo: { municao: { instanceId: gasto.consumedFromInstanceId, flechaSlug: gasto.consumedFlechaSlug, quantidade: cargas } },
     parcelas: m.pontaria ? [...parcelasDe(ficha, "corpo", "pontaria"), ...corpo.ajustes, ...daMagia(trilha.efeitos, eu.id, "pontaria"), ...doLaplace(trilha.efeitos, eu.id), ...dela] : [],
   };
@@ -245,7 +251,7 @@ export async function envenenarAction(p: { campaignId: string; sceneId: string; 
     if (!arma) return nao("Arma não encontrada no inventário.");
     const g = await gravarNaCena(p.sceneId, [], (x) => {
       const pagou = aplicarComando(x, { t: "acao", id: t.id, pa: 1 }), dose = aplicarComando(pagou, { t: "mudarEfeito", efeitoId: e.id, mudar: { pd: (e.pd ?? 1) - 1 } });
-      return aplicarComando(dose, { t: "porEfeito", efeito: efeitoNovo({ id: crypto.randomUUID(), magia: PECONHA, de: e.de, em: t.id, nivel: e.nivel, vertente: e.vertente, texto: e.texto, ate: e.ate, arma: { id: arma.id, nome: arma.itemNome } }) });
+      return aplicarComando(dose, { t: "porEfeito", efeito: efeitoNovo({ id: crypto.randomUUID(), magia: PECONHA, de: e.de, em: t.id, nivel: e.nivel, vertente: e.vertente, texto: e.texto, ate: e.ate, arma: { id: arma.id, nome: semArmaBase(arma.itemNome) } }) });
     });
     if (!g.ok) return g;
     await espelharNasFichas(p.campaignId, g.antes, g.depois).catch(() => undefined);
@@ -255,8 +261,8 @@ export async function envenenarAction(p: { campaignId: string; sceneId: string; 
   }
 }
 
-export async function conjurarAction(pedido: PedidoDeConjuracao): Promise<Resposta & { precisaD4?: number }> {
-  const { campaignId, sceneId } = pedido;
+export async function conjurarAction(pedido: PedidoDeConjuracao): Promise<Resposta & ComEscolha> {
+  const { campaignId, sceneId } = pedido, brasa = recibosValidos([pedido.pago]).length ? { sobrecarga: true as const } : {};
   try {
     const v = await quemPede(campaignId);
     if (!v.ok) return v;
@@ -275,7 +281,7 @@ export async function conjurarAction(pedido: PedidoDeConjuracao): Promise<Respos
     if (uso && !uso.ok) return uso;
     if (m.arremesso && (!face(pedido.teste, 10) || !face(pedido.direcao, 6))) return nao("Role 1d10 e 1d6 na mesa.");
     if ((m.pontaria || m.slug === PUXAR) && !face(pedido.teste, 10)) return nao("O ataque rola 1d10.");
-    const jogada: Jogada | null = uso && (m.arremesso || m.pontaria || m.slug === PUXAR) ? { dado: pedido.teste!, parcelas: uso.parcelas, total: pedido.teste! + somar(uso.parcelas) } : null;
+    const jogada: Jogada | null = uso && (m.arremesso || m.pontaria || m.slug === PUXAR) ? { dado: pedido.teste!, parcelas: uso.parcelas, total: pedido.teste! + somar(uso.parcelas), ...brasa } : null;
 
     const vertente = arsenal ? 0 : Math.max(1, getVertenteLevel(ficha, m.vertente) ?? 1), nivel = m.niveis ? Math.trunc(pedido.nivel) : 1;
     if (m.niveis && !(nivel >= 1 && nivel <= Math.min(m.niveis.length, vertente))) return nao("Nível indisponível para esta Vertente.");
@@ -349,20 +355,25 @@ export async function conjurarAction(pedido: PedidoDeConjuracao): Promise<Respos
       if (!mover && esferas === null) return e;
       return aplicarComando(e, { t: "porEfeito", efeito: efeitoNovo({ id, magia: m.slug, de: eu.id, em: eu.id, nivel, vertente, ...prazoDe(m.slug, e), ...(m.slug === EMBALO ? { ate: { rodada: e.rodada, janela: e.janela } } : {}), esferas, usadoEm: mover ? e.rodada : null, ...(impacto && esferas !== null ? { impacto: impacto.dados } : {}), ...(surtos.discricao ? { discreta: true as const } : {}) }) });
     };
+    if (face(pedido.teste, 10) && (jogada || testa === "Tecnomagia")) {
+      const e = aEscolher({ dado: pedido.teste, outro: pedido.outro }, { quem: { tokenId: eu.id, nome: eu.nome }, soma: somar(jogada?.parcelas ?? parcelas), ...(jogada ? (m.arremesso ? { muda: desvioDoArremesso } : {}) : cdDoSistema === null ? {} : { muda: (t: number) => t >= cdDoSistema }) });
+      if (e) return pedirEscolha(e);
+    }
     const pago = await cobrar(campaignId, sceneId, de, { pa: efeito ? 1 : (uso?.pa ?? m.pa) - (absorvida ? 1 : 0) - surtos.urgencia, mana: efeito ? 0 : linha.mana + (m.quantidade?.de === "mana" ? quantidade : 0), reacao: pagaReacao(m) }, junto, uso?.gastar);
     if (!pago.ok) return pago;
 
     const base: Conjuracao = {
       id, passo: 0, sceneId, rodada: pago.trilha.rodada, tipo: efeito ? "avancar" : "conjurar", de, para, magia: m.slug, escolha, nivel, vertente, cd: cdDoSistema ?? uso?.cd ?? (jogada && !m.arremesso ? jogada.total : cdDe(m, vertente)), esferas,
-      arma: arma || doAlvo ? { id: (arma ?? doAlvo)!.id, nome: (arma ?? doAlvo)!.itemNome } : null, emObjeto, lugar, alvo: pedido.alvo?.slice(0, 80) ?? null,
+      arma: arma || doAlvo ? { id: (arma ?? doAlvo)!.id, nome: semArmaBase((arma ?? doAlvo)!.itemNome) } : null, emObjeto, lugar, alvo: pedido.alvo?.slice(0, 80) ?? null,
       porta: pedido.porta && typeof pedido.porta.id === "string" ? { id: pedido.porta.id, abrir: pedido.porta.abrir === true } : null, protegido: pedido.protegido === true, metros, destino: null,
       origem: efeito?.id ?? null, teste: testa, testada: testa === null || testa === "Resistir" ? null : testa,
-      resposta: testa === "Tecnomagia" ? { dado: pedido.teste!, parcelas, total: pedido.teste! + somar(parcelas), passou: cdDoSistema === null ? null : pedido.teste! + somar(parcelas) >= cdDoSistema, reacao: false } : null,
+      resposta: testa === "Tecnomagia" ? { dado: pedido.teste!, parcelas, total: pedido.teste! + somar(parcelas), passou: cdDoSistema === null ? null : pedido.teste! + somar(parcelas) >= cdDoSistema, reacao: false, ...brasa } : null,
       freio: 0, liberada: false, dados, custo: { ...pago.custo, ...uso?.custo, ...(absorvida ?? uso?.usa ? { carga: absorvida ?? uso!.usa! } : {}) }, dispositivos: [], fim: null, cancelada: false, desfeita: false, sobressalto: null, ...(atingidos.length ? { atingidos } : {}), ...(juntos.length ? { juntos } : {}), ...(m.emVolta && pedido.emVolta ? { emVolta: true as const } : {}), ...(m.presenca && pedido.quem && ladoDe(pedido.quem) === (eu.lado === "pj") ? { quem: pedido.quem, alvo: tokens.find((t) => t.id === pedido.quem)?.nome ?? null } : {}), ...(quantidade ? { quantidade } : {}),
       ...(impacto ? { impacto: impacto.dados } : {}), ...(surtos.discricao ? { discreta: true as const } : {}),
       ...(jogada ? { jogada } : {}), ...(m.pontaria ? { contraAtaque: true as const } : {}), ...(escondida ? { escondida: true as const } : {}), ...(filamento ? { origem: filamento.id } : {}),
       ...(m.slug === ANCORAR && lugar ? { destino: lugar.c, metros: Math.min(m.metros!, Math.max(0, Math.trunc(pedido.metros ?? 0))) } : {}),
     };
+    if (recibosValidos([pedido.pago]).length) base.pagos = recibosValidos([pedido.pago]);
     // Sem teste do alvo, vale na hora. A Varredura espera o que só o mapa do narrador sabe.
     if ((m.foco || m.fonte) && pedido.quem && pedido.quem !== para?.tokenId) {
       const foco = tokens.find((t) => t.id === pedido.quem);
@@ -490,7 +501,7 @@ export async function escolherTesteAction(p: { campaignId: string; id: string; t
 }
 
 /** `dado: null` = não se defende. */
-export async function responderConjuracaoAction(p: { campaignId: string; id: string; testada: Testada; dado: number | null; reacao: boolean; ajuste: number }): Promise<Resposta> {
+export async function responderConjuracaoAction(p: { campaignId: string; id: string; testada: Testada; dado: number | null; reacao: boolean; ajuste: number } & Partial<Omit<ParDoTeste, "dado">>): Promise<Resposta & ComEscolha> {
   const { campaignId } = p;
   try {
     const v = await quemPede(campaignId);
@@ -503,14 +514,16 @@ export async function responderConjuracaoAction(p: { campaignId: string; id: str
     const op = (await testesDoAlvo(campaignId, c)).find((t) => t.testada === p.testada), defende = c.teste === "Esquivar";
     if (p.dado !== null && !op) return nao(`${para.nome} não pode fazer este teste agora.`);
     const trilha = await trilhaOuLivre(c.sceneId, [para.tokenId]), reacao = defende && p.dado !== null && p.reacao && reacoesDe(trilha, para.tokenId) > 0;
+    const parcelas = p.dado === null ? [] : [...op!.parcelas, ...[{ nome: "Ajuste", valor: Math.trunc(p.ajuste) }, { nome: "Sem Reação", valor: defende && !reacao ? SEM_REACAO : 0 }].filter((x) => x.valor !== 0)];
+    const cd = alvoDoTeste(c, p.testada), pagos = recibosValidos([p.pago]), e = p.dado === null ? null : aEscolher({ dado: p.dado, outro: p.outro }, { quem: para, soma: somar(parcelas), muda: (t) => desfechoDoTeste(c.magia, cd, t) });
+    if (e) return pedirEscolha(e);
     if (!(await travarPasso(campaignId, c.id, "defesa", u.c.logId, { dado: p.dado }))) return nao("O teste já foi feito.");
     if (reacao) {
       const g = await gravarOuCalcular(c.sceneId, trilha, (e) => aplicarComando(e, { t: "reagir", id: para.tokenId }));
       if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
     }
-    const parcelas = p.dado === null ? [] : [...op!.parcelas, ...[{ nome: "Ajuste", valor: Math.trunc(p.ajuste) }, { nome: "Sem Reação", valor: defende && !reacao ? SEM_REACAO : 0 }].filter((x) => x.valor !== 0)];
     const total = p.dado === null ? null : p.dado + somar(parcelas);
-    const nova: Conjuracao = { ...c, testada: p.testada, resposta: { dado: p.dado, parcelas, total, passou: total !== null && total >= alvoDoTeste(c, p.testada), reacao }, liberada: true };
+    const nova: Conjuracao = { ...c, testada: p.testada, resposta: { dado: p.dado, parcelas, total, passou: total !== null && total >= cd, reacao, ...(pagos.length ? { sobrecarga: true as const } : {}) }, ...(pagos.length ? { pagos: [...(c.pagos ?? []), ...pagos] } : {}), liberada: true };
     return await seguir(campaignId, v.quem, u.visibility, nova);
   } catch (e) {
     return nao(mensagemDeErro(e, "Falha ao testar."));
@@ -518,7 +531,7 @@ export async function responderConjuracaoAction(p: { campaignId: string; id: str
 }
 
 /** Surto de Desequilíbrio: o alvo que passou rola de novo, e vale o novo resultado. */
-export async function desequilibrarAction(p: { campaignId: string; id: string; dado: number; faces: FacesDosSurtos }): Promise<Resposta & { precisaD4?: number }> {
+export async function desequilibrarAction(p: { campaignId: string; id: string; faces: FacesDosSurtos } & ParDoTeste): Promise<Resposta & ComEscolha> {
   const { campaignId } = p;
   try {
     const v = await quemPede(campaignId);
@@ -530,10 +543,12 @@ export async function desequilibrarAction(p: { campaignId: string; id: string; d
     if (!face(p.dado, 10)) return nao("O teste rola 1d10.");
     const s = await prepararSurtos(campaignId, de.characterId, ["Surto de Desequilíbrio"], p.faces);
     if (!s.ok) return s;
+    const e = aEscolher(p, { quem: c.para!, soma: somar(r.parcelas), muda: (t) => desfechoDoTeste(c.magia, c.cd, t) }), pagos = recibosValidos([p.pago]);
+    if (e) return pedirEscolha(e);
     if (!(await travarPasso(campaignId, `${c.id}:desequilibrio`, "defesa", u.c.logId, { dado: p.dado }))) return nao("Este teste já foi refeito.");
     await pagarSurtos(campaignId, u.visibility, s.prontos);
     const total = p.dado + somar(r.parcelas);
-    const nova: Conjuracao = { ...c, resposta: { ...r, dado: p.dado, total, passou: total >= c.cd }, desequilibrio: { antes: r, surto: s.prontos.surtos[0] } };
+    const nova: Conjuracao = { ...c, resposta: { ...r, dado: p.dado, total, passou: total >= c.cd, sobrecarga: pagos.length ? true : undefined }, ...(pagos.length ? { pagos: [...(c.pagos ?? []), ...pagos] } : {}), desequilibrio: { antes: r, surto: s.prontos.surtos[0] } };
     // Passou de novo e já tinha acabado: fica como estava.
     if (nova.resposta!.passou && c.fim) return { ok: true, dados: await escrever(campaignId, v.quem, u.visibility, { ...nova, passo: nova.passo + 1 }) };
     // Na mesma área, o dano rolado para os outros vale para este também.
@@ -617,34 +632,6 @@ export async function aplicarConjuracaoAction(p: { campaignId: string; id: strin
 }
 
 // ── 4. O que a magia faz ────────────────────────────────────────────
-
-/** PD no escudo; MIT dividida entre as Regiões danificadas, sem passar do máximo. */
-async function consertar(campaignId: string, l: Lutador, quanto: number, oQue: "pd" | "mit"): Promise<Volta | null> {
-  const registro = l.characterId ? await getCharacterForCampaign(campaignId, l.characterId) : null;
-  if (!registro) return null;
-  let c = normalizeCharacter(registro.payload);
-  const itens = (await Promise.all([...new Set((c.inventario ?? []).filter((i) => i.equipadoDefensivo).map((i) => i.itemSlug))].map(modelo))).filter((i): i is ItemContent => !!i);
-  const perfil = getEquippedDefenseProfile(c, itens), volta: NonNullable<Volta["item"]> = [];
-  if (oQue === "pd") {
-    const e = perfil.escudo;
-    if (!e) return null;
-    volta.push({ id: e.instance.id, tipo: "pd", valor: e.pdAtual });
-    c = setItemPdAtual(c, e.instance.id, Math.min(e.pdMax, e.pdAtual + quanto));
-  } else {
-    const partes = perfil.armaduras.flatMap((a) => {
-      const regioes = regioesComMitPropria(a.item);
-      return (regioes.length ? regioes : [undefined]).map((regiao) => ({ id: a.instance.id, regiao, antes: getItemMitAtual(a.instance, a.item, undefined, regiao), max: a.mitMax, mais: 0 }));
-    });
-    for (let i = 0; i < quanto; i++) {
-      const pior = partes.filter((x) => x.antes + x.mais < x.max).sort((a, b) => (b.max - b.antes - b.mais) - (a.max - a.antes - a.mais))[0];
-      if (!pior) break;
-      pior.mais++;
-    }
-    for (const x of partes.filter((q) => q.mais > 0)) { volta.push({ id: x.id, tipo: "mit", regiao: x.regiao, valor: x.antes }); c = setItemMitAtual(c, x.id, x.antes + x.mais, null, x.regiao); }
-  }
-  if (volta.length) await updateCharacterSheetPayload(registro.id, c);
-  return volta.length ? { tokenId: l.tokenId, item: volta } : null;
-}
 
 /** Quanto se espera antes de achar que uma tentativa caiu no meio. */
 const CAIU_MS = 5000;
@@ -1049,7 +1036,7 @@ export async function assustarAction(p: { campaignId: string; sceneId: string; e
     if (!manda(q, dono(e.em))) return nao("Só quem controla o alvo (ou o narrador) responde.");
     if (!respostasAoSusto(e, trilha.rodada, true).includes(resposta)) return nao(FORA);
     const quem = trilha.participantes.find((x) => x.id === e.em);
-    if (resposta !== "ignorar" && (!quem || saldoDePa(trilha, quem) < 1)) return nao("Falta PA.");
+    if (resposta !== "ignorar" && !quem) return nao(FORA);
     const onde = resposta === "fugir" && Number.isFinite(p.onde?.q) && Number.isFinite(p.onde?.r) ? { c: { q: p.onde!.q, r: p.onde!.r } } : {};
     const c = resposta === "confrontar" ? await contraASombra(p.sceneId, e, trilha.rodada) : null;
     if (resposta === "confrontar" && !c) return nao(FORA);
@@ -1172,18 +1159,21 @@ export async function soltarAction(p: { campaignId: string; tokenId: string }): 
 }
 
 /** Sobressalto contra uma magia ou armadilha: Reflexos contra a CD. */
-export async function sobressaltoNaMagiaAction(p: { campaignId: string; id: string; tokenId: string; dado: number }): Promise<Resposta> {
+export async function sobressaltoNaMagiaAction(p: { campaignId: string; id: string; tokenId: string } & ParDoTeste): Promise<Resposta & ComEscolha> {
   try {
     const v = await quemPede(p.campaignId);
     if (!v.ok) return v;
     const u = await lerAberta(p.campaignId, p.id);
     if (!u?.c.para || u.c.resposta || u.c.sobressalto || u.c.cancelada || u.c.fim) return nao(FORA);
     if (!face(p.dado, 10)) return nao("O Sobressalto rola 1d10.");
-    if (!(await travarPasso(p.campaignId, `${p.id}:sobressalto`, "defesa", u.c.logId, { dado: p.dado }))) return nao("Esta magia já teve um Sobressalto.");
-    const r = await reagirCom(p.campaignId, v.quem, u.c.sceneId, p.tokenId, u.c.para.tokenId, SOBRESSALTO);
+    const { cd, logId } = u.c, pagos = recibosValidos([p.pago]);
+    const r = await reagirCom(p.campaignId, v.quem, u.c.sceneId, p.tokenId, u.c.para.tokenId, SOBRESSALTO, {
+      escolher: (f, quem) => aEscolher(p, { quem, soma: Math.trunc(f.atributos.corpo ?? 0) + Math.trunc(f.pericias.reflexos ?? 0), muda: (t) => t >= cd }),
+      pegar: () => travarPasso(p.campaignId, `${p.id}:sobressalto`, "defesa", logId, { dado: p.dado }), erro: "Esta magia já teve um Sobressalto.",
+    });
     if (!r.ok) return r;
     const total = p.dado + Math.trunc(r.ficha.atributos.corpo ?? 0) + Math.trunc(r.ficha.pericias.reflexos ?? 0), passou = total >= u.c.cd;
-    return await seguir(p.campaignId, v.quem, u.visibility, { ...limpa(u.c), sobressalto: { por: { tokenId: p.tokenId, characterId: null, nome: r.nome, pn: false }, dado: p.dado, total, passou, aberto: passou, destino: null } });
+    return await seguir(p.campaignId, v.quem, u.visibility, { ...limpa(u.c), ...(pagos.length ? { pagos: [...(u.c.pagos ?? []), ...pagos] } : {}), sobressalto: { por: { tokenId: p.tokenId, characterId: null, nome: r.nome, pn: false }, dado: p.dado, ...(pagos.length ? { sobrecarga: true as const } : {}), total, passou, aberto: passou, destino: null } });
   } catch (e) {
     return nao(mensagemDeErro(e, "Falha ao usar o Sobressalto."));
   }

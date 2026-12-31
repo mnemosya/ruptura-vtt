@@ -25,6 +25,7 @@ import { type EstadoTrilha, encerrouTurno, reacoesRestantes } from "./modelo";
 import { pontosDos } from "./surtos";
 import type { Lutador } from "./troca";
 import type { MesaDaTela } from "./useTroca";
+import { type ParDoTeste, dadosDoTeste, paresDe } from "./dadoDeSobrecarga";
 
 const RESULTADO_MS = 9000, CONTAR_MS = 30000, ESPERA_MS = 8000;
 /** Já decidida: nada nela espera uma pessoa. */
@@ -44,6 +45,7 @@ export interface ConjuracaoNaTela {
   /** O PN rola sozinho nesta conjuração. */
   sozinho: (c: ConjuracaoLida) => boolean;
   reagem: readonly QuemReage[];
+  /** Rola os dois dados. */ magista: (tokenId: string) => boolean;
   /** Devolve o id da conjuração, ou `null` se não saiu. */
   conjurar: (p: PedidoDaMagia, forca: number) => Promise<string | null>;
   escolherTeste: (c: ConjuracaoLida, t: "Vigor" | "Mobilidade") => Promise<void>;
@@ -85,7 +87,7 @@ export function useConjuracao(p: {
   onErro: (e: string) => void; onAviso: (e: string) => void;
 }): ConjuracaoNaTela {
   const { campaignId, sceneId, trilha, narrador, mesa, meu } = p;
-  const { registro, receber, reler, fazer, lancar, surtos } = mesa;
+  const { registro, receber, reler, fazer, lancar, surtos, testar, escolha } = mesa;
   const ref = useRef(p);
   ref.current = p;
   // Hesitação e Pacote aparecem na faixa da ação em que entraram.
@@ -174,8 +176,11 @@ export function useConjuracao(p: {
       if (!sceneId || !m) return "Cena indisponível.";
       const daMagia = dadosDaConjuracao(m, pedido.escolha, pedido.emObjeto === true), lados = [...daMagia, ...Array.from({ length: daMagia.length ? impacto?.dados ?? 0 : 0 }, () => impacto!.lados)], lado = (id?: string | null) => ref.current.tokenPorId.get(id ?? "")?.lado === "pj", testa = testaTecnomagia(m, pedido.protegido === true, !!pedido.paraTokenId && lado(pedido.paraTokenId) !== lado(pedido.deTokenId));
       const pontos = pedido.surtos ? pontosDos(pedido.surtos).length : 0, uso = testa ? [10] : dadosDoUso(m);
-      const r = await surtos({ tokenId: pedido.deTokenId, forca, dados: [...lados, ...uso].map((l) => ({ lados: l })), cor: COR.magia, pontos, d4: d4DosSurtos }, (faces, facesDosSurtos) =>
-        conjurarAction({ ...pedido, campaignId, sceneId, dados: faces.slice(0, lados.length), teste: uso.length ? faces[lados.length] : null, ...(m.arremesso ? { direcao: faces[lados.length + 1], quedas: cair?.(faces[lados.length + 1]) } : {}), ...(pontos ? { facesDosSurtos } : {}) }));
+      // O d10 do teste de quem conjura ou usa; o de Sobrecarga dele fica no fim.
+      const magista = uso.length > 0 && (await escolha.saoMagistas([pedido.deTokenId]))[0], nBase = lados.length + uso.length;
+      let pares: ParDoTeste[] | null = null;
+      const r = await surtos({ tokenId: pedido.deTokenId, forca, dados: [...[...lados, ...uso].map((l) => ({ lados: l })), ...(magista ? [{ lados: 10, brasa: true as const }] : [])], cor: COR.magia, pontos, d4: d4DosSurtos }, (faces, facesDosSurtos) => escolha.escolher(pares ??= uso.length ? [{ dado: faces[lados.length], ...(magista ? { outro: faces[nBase] } : {}) }] : [], ([par]) =>
+        conjurarAction({ ...pedido, campaignId, sceneId, dados: faces.slice(0, lados.length), teste: par?.dado ?? null, ...(par?.outro ? { outro: par.outro } : {}), ...(par?.pago ? { pago: par.pago } : {}), ...(m.arremesso ? { direcao: faces[lados.length + 1], quedas: cair?.(faces[lados.length + 1]) } : {}), ...(pontos ? { facesDosSurtos } : {}) })));
       if (!r.ok) return erroDe(r);
       receber([r.dados ?? null]);
       // Os testes de quem foi atingido são outras linhas do registro.
@@ -184,12 +189,12 @@ export function useConjuracao(p: {
       return null;
     });
     return id;
-  }, [campaignId, sceneId, fazer, surtos, receber, reler]);
+  }, [campaignId, sceneId, fazer, surtos, escolha, receber, reler]);
   const escolherTeste = useCallback((c: ConjuracaoLida, testada: "Vigor" | "Mobilidade") => passo(() => escolherTesteAction({ campaignId, id: c.id, testada })), [campaignId, passo]);
   const responder = useCallback((c: ConjuracaoLida, r: { testada: Testada; reacao: boolean; ajuste: number; semDefesa?: boolean }, forca: number) => passo(async () => {
-    const dado = r.semDefesa ? null : (await lancar([{ lados: 10 }], COR.teste, forca, "public", { mao: c.para!.tokenId }))[0];
-    return responderConjuracaoAction({ campaignId, id: c.id, testada: r.testada, dado, reacao: r.reacao, ajuste: r.ajuste });
-  }), [campaignId, passo, lancar]);
+    const pedir = (par: ParDoTeste | null) => responderConjuracaoAction({ campaignId, id: c.id, testada: r.testada, reacao: r.reacao, ajuste: r.ajuste, dado: null, ...par });
+    return r.semDefesa ? pedir(null) : testar({ quem: [{ tokenId: c.para!.tokenId, cor: COR.teste }], forca, mao: c.para!.tokenId }, ([par]) => pedir(par));
+  }), [campaignId, passo, testar]);
   const liberar = useCallback((c: ConjuracaoLida, mais?: { passou?: boolean }) => passo(async () => {
     return liberarConjuracaoAction({ campaignId, id: c.id, ...mais });
   }), [campaignId, passo]);
@@ -225,10 +230,13 @@ export function useConjuracao(p: {
     return r;
   }), [campaignId, passo, todas, reler]);
   const desequilibrar = useCallback((c: ConjuracaoLida, forca: number, d4: number) => passo(async () => {
-    const r = await surtos({ tokenId: c.de.tokenId, forca, dados: [{ lados: 10 }], cor: COR.teste, pontos: 1, d4 }, ([dado], faces) => desequilibrarAction({ campaignId, id: c.id, dado, faces }));
+    // Quem rola de novo é o alvo: o Dado de Sobrecarga, se houver, é dele.
+    const [magista] = await escolha.saoMagistas([c.para!.tokenId]);
+    let pares: ParDoTeste[] | null = null;
+    const r = await surtos({ tokenId: c.de.tokenId, forca, dados: dadosDoTeste(magista), cor: COR.teste, pontos: 1, d4 }, (dados, faces) => escolha.escolher(pares ??= paresDe([magista], dados), ([par]) => desequilibrarAction({ campaignId, id: c.id, ...par, faces })));
     if (c.grupo) void reler();
     return r;
-  }), [campaignId, passo, surtos, reler]);
+  }), [campaignId, passo, surtos, escolha, reler]);
   const frear = useCallback((c: ConjuracaoLida, tokenId: string) => passo(() => frearAction({ campaignId, id: c.id, tokenId })), [campaignId, passo]);
   const soltar = useCallback((c: ConjuracaoLida) => passo(() => soltarEmpurraoAction({ campaignId, id: c.id })), [campaignId, passo]);
   const repetir = useCallback((efeitoId: string, tokenId: string) => passo(() => testarContraEfeitoAction({ campaignId, sceneId: sceneId!, efeitoId, tokenId, tipo: "repetir" })), [campaignId, sceneId, passo]);
@@ -252,9 +260,8 @@ export function useConjuracao(p: {
   }, [campaignId, sceneId, passo]);
   const ativar = useCallback((efeitoId: string, tokenId: string) => passo(() => testarContraEfeitoAction({ campaignId, sceneId: sceneId!, efeitoId, tokenId, tipo: "pisar", denovo: true })), [campaignId, sceneId, passo]);
   const sobressalto = useCallback((c: ConjuracaoLida, tokenId: string, forca: number) => passo(async () => {
-    const [dado] = await lancar([{ lados: 10 }], COR.teste, forca, "public", { mao: tokenId });
-    return sobressaltoNaMagiaAction({ campaignId, id: c.id, tokenId, dado });
-  }), [campaignId, passo, lancar]);
+    return testar({ quem: [{ tokenId, cor: COR.teste }], forca, mao: tokenId }, ([par]) => sobressaltoNaMagiaAction({ campaignId, id: c.id, tokenId, ...par }));
+  }), [campaignId, passo, testar]);
   const sair = useCallback((c: ConjuracaoLida, destino: PontoAxial | null, livre: boolean) => passo(() => sairDaMagiaAction({ campaignId, id: c.id, destino, livre })), [campaignId, passo]);
 
   // ── Quem pode reagir com magia ────────────────────────────────────
@@ -309,13 +316,13 @@ export function useConjuracao(p: {
         void (async () => {
           const testes = await lerTestes(c), quem = trilha.participantes.find((x) => x.id === c.para!.tokenId);
           const t = testes.find((x) => x.testada === (quem?.defesaPreferida === "bloquear" ? "Bloquear" : c.testada)) ?? testes.find((x) => x.testada === c.testada) ?? null;
-          const dado = t ? (await lancar([{ lados: 10 }], COR.teste, 0.35, "public"))[0] : null;
-          const r = await responderConjuracaoAction({ campaignId, id: c.id, testada: t?.testada ?? c.testada!, dado, reacao: quem ? reacoesRestantes(quem) > 0 : true, ajuste: 0 });
+          const pedir = (par: ParDoTeste | null) => responderConjuracaoAction({ campaignId, id: c.id, testada: t?.testada ?? c.testada!, reacao: quem ? reacoesRestantes(quem) > 0 : true, ajuste: 0, dado: null, ...par });
+          const r = await (t ? testar({ quem: [{ tokenId: c.para!.tokenId, cor: COR.teste }], forca: 0.35 }, ([par]) => pedir(par)) : pedir(null));
           if (r.ok) receber([r.dados ?? null]); else ref.current.onErro(erroDe(r));
         })().catch(() => { tentadas.current.delete(chave); });
       }
     }
-  }, [narrador, todas, sceneId, trilha, campaignId, receber, reler, lerTestes, lancar, denovo]);
+  }, [narrador, todas, sceneId, trilha, campaignId, receber, reler, lerTestes, testar, denovo]);
 
   // Febre: o 3º PA da rodada esquenta de novo.
   const febres = useRef(new Set<string>());
@@ -492,5 +499,5 @@ export function useConjuracao(p: {
     ondeEstavam.current = lugares; jaNoMapa.current = new Set(noMapaAgora.filter((e) => e.lugar || ehInstalado(e.magia)).map((e) => e.id)); encerrados.current = fecharam;
   }, [narrador, sceneId, trilha, escondidos, tokenPorId, campaignId, lancar, receber, reler]);
 
-  return { escondidos, detonar, mudarEscondido, atual, comoEsta, fechadas, limpar, meu, testes: (c) => lidos[chaveDoTeste(c)] ?? null, sozinho, reagem, conjurar, escolherTeste, responder, liberar, rolarDado, levar, soltarItem, cancelar, encerrar, desfazer, passaram, desequilibrar, aceitar, esperando: (c) => trocaEspera(c, todas), frear, soltar, repetir, assustar, responderSusto, desfazerSusto, ativar, sobressalto, sair };
+  return { escondidos, detonar, mudarEscondido, atual, comoEsta, fechadas, limpar, meu, testes: (c) => lidos[chaveDoTeste(c)] ?? null, magista: escolha.magista, sozinho, reagem, conjurar, escolherTeste, responder, liberar, rolarDado, levar, soltarItem, cancelar, encerrar, desfazer, passaram, desequilibrar, aceitar, esperando: (c) => trocaEspera(c, todas), frear, soltar, repetir, assustar, responderSusto, desfazerSusto, ativar, sobressalto, sair };
 }

@@ -5,6 +5,7 @@
  */
 
 import type { Character } from "@/lib/character";
+import { semArmaBase } from "@/lib/character/itemDisplayName";
 import type { AmmoItemProfile } from "@/lib/character/ammunition";
 import { consumeAttackAmmo, reloadMagazineWeapon } from "@/lib/character/ammunition";
 import { occupiedEquipmentPositions } from "@/lib/character/equipmentPositions";
@@ -52,7 +53,7 @@ export const perfisDeMunicao = (itens: Iterable<ItemContent>): AmmoItemProfile[]
 export const municaoCarregada = (armaId: string) => `${armaId}:municao`;
 export interface Municao { id: string; nome: string; onde: string; quantidade: number; /** De que arma ou suporte. */ doItem: string }
 export const municoesDe = (c: Pick<Character, "inventario">): Municao[] => (c.inventario ?? []).flatMap((i): Municao[] => [
-  ...((i.municaoAtual ?? 0) > 0 ? [{ id: municaoCarregada(i.id), nome: `Munição de ${i.itemNome}`, onde: "Carregada", quantidade: i.municaoAtual!, doItem: i.id }] : []),
+  ...((i.municaoAtual ?? 0) > 0 ? [{ id: municaoCarregada(i.id), nome: `Munição de ${semArmaBase(i.itemNome)}`, onde: "Carregada", quantidade: i.municaoAtual!, doItem: i.id }] : []),
   ...(i.estado === "equipado" ? i.aljava?.stacks ?? [] : []).filter((s) => s.quantidade > 0).map((s) => ({ id: `${i.id}:${s.contentSlug}`, nome: s.nome, onde: i.itemNome, quantidade: s.quantidade, doItem: i.id })),
 ]);
 /** A munição que sai no próximo disparo desta arma. */

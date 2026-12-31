@@ -44,22 +44,6 @@ export function SeloMetadeDosPv({ y }: { y: number }) {
     </g>
   );
 }
-export const MetadeDosPvNoCartao = () => (
-  <div className="vt-cartao" role="group" aria-label="Caça Persistente">
-    <div className="vt-cl"><i><HeartCrack size={13} strokeWidth={2} /></i><span>Metade dos PV ou menos</span></div>
-  </div>
-);
-
-export function VisibilidadeNoCartao({ marcas }: { marcas: readonly MarcaVisibilidade[] }) {
-  return (
-    <div className="vt-cartao" role="group" aria-label="Visibilidade">
-      {marcas.map((marca) => (
-        <div key={marca} className="vt-cl"><i><IconeVisibilidade marca={marca} size={13} strokeWidth={2} /></i><span>{NOME_VISIBILIDADE[marca]}</span><b>{EFEITO_VISIBILIDADE[marca]}</b></div>
-      ))}
-    </div>
-  );
-}
-
 const comSinal = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 /** Linhas de `.pf-linhas`, acima do Modificador. Com valor, um clique tira ou põe. */

@@ -75,8 +75,8 @@ export function JanelaDoCombate(p: JanelaDoCombateProps) {
             })}
             {trilha ? (
               <div className="du">
-                <button type="button" className="u bt" onClick={() => p.onTregua(!tregua)} data-testid="combate-tregua"><Flag size={15} strokeWidth={1.9} />{tregua ? "Retomar" : "Trégua"}</button>
-                <button type="button" className="u bt" disabled={p.ocupado} onClick={p.onEncerrar} data-testid="combate-encerrar">Encerrar combate</button>
+                <button type="button" className="botao botao--neutro" onClick={() => p.onTregua(!tregua)} data-testid="combate-tregua"><Flag size={15} strokeWidth={1.9} />{tregua ? "Retomar" : "Trégua"}</button>
+                <button type="button" className="botao botao--neutro" disabled={p.ocupado} onClick={p.onEncerrar} data-testid="combate-encerrar">Encerrar combate</button>
               </div>
             ) : (
               <>
@@ -89,7 +89,7 @@ export function JanelaDoCombate(p: JanelaDoCombateProps) {
                     {LADOS.map(([l, rotulo]) => <button key={l} type="button" className="u" aria-pressed={surpreende === l} onClick={() => setSurpreende(l)}>{rotulo} surpreendem</button>)}
                   </div>
                 )}
-                <button type="button" className="u prim" disabled={p.ocupado || dentro.size === 0} onClick={() => p.onComecar([...dentro], emboscada ? surpreende : null, chaves)} data-testid="combate-comecar">Começar</button>
+                <button type="button" className="botao botao--solid botao--largo" disabled={p.ocupado || dentro.size === 0} onClick={() => p.onComecar([...dentro], emboscada ? surpreende : null, chaves)} data-testid="combate-comecar">Começar</button>
               </>
             )}
           </div>

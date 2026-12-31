@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolveAttackDetails } from "../../src/lib/character/attackWeapon";
 import { normalizeItemContent, purchaseItem } from "../../src/lib/character/inventory";
-import { itemDisplayName } from "../../src/lib/character/itemDisplayName";
+import { itemDisplayName, semArmaBase } from "../../src/lib/character/itemDisplayName";
 import { efeitoDaRajada, municaoPorDisparo, perfilDaRajada, reparteDaRajada } from "../../src/lib/character/rajada";
 import { weaponRangeAt } from "../../src/lib/character/weaponRange";
 import { type Catalogos, montarArsenal, noModo, opcoesContra } from "../../src/features/vtt/combate/arsenal";
@@ -85,4 +85,5 @@ assert.deepEqual(compraDe(pistola, 1, [vazia]).map((i) => i.municaoAtual), [0, p
 // Quem já tinha a arma a vê com o nome novo; nome dado pelo jogador fica.
 const nome = (slug: string, itemNome: string) => itemDisplayName({ itemSlug: `armas_${slug}`, itemNome }, de(slug));
 assert.deepEqual([nome("arco_curto", "Arco curto"), nome("as_762_redshift_rifle_de_assalto", "AS-762 Redshift (Rifle de assalto)"), nome("arco_curto", "Vento Frio"), nome("escopeta_curta", "Escopeta curta"), nome("escopeta_curta", "Escopeta Curta (da Mara)")], ["Arco Recurvo", "AS-762 Redshift (Fuzil de Assalto)", "Vento Frio", "Escopeta Curta", "Escopeta Curta (da Mara)"]);
+assert.deepEqual(["FL-5 Guillotine (Lâmina Pesada)", "Munição de SW-9 Ghostline (Pistola Pesada)", "Víbora (Faca de Combate)", "Munição de Espectro (Pistola)", "Escopeta Curta (da Mara)"].map(semArmaBase), ["FL-5 Guillotine", "Munição de SW-9 Ghostline", "Víbora", "Munição de Espectro", "Escopeta Curta (da Mara)"]);
 console.log("✓ Arsenal 1.5: 78 armas, Corpo no dano, alcances, munição por disparo, Rajadas, cristalídeo, compra e nomes");

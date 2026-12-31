@@ -191,7 +191,7 @@ export function sintonizar(efeitos: readonly Efeito[], x: { id: string; de: stri
   const atual = sintoniaDe(efeitos, x.de, x.fica.id), propria = x.golpeou === x.fica.id ? null : sintoniaDe(efeitos, x.de, x.golpeou), quebra = propria && propria.em !== x.alvo ? propria : null;
   if (atual?.em === x.alvo && !quebra) return null;
   const antes = [atual, quebra].filter((e): e is Efeito => !!e);
-  return efeitoNovo({ id: x.id, magia: SINTONIA, de: x.de, em: x.alvo, vertente: 0, arma: x.fica, feito: true, texto: "até acertar outra criatura ou encerrar um turno sem atacar esta", usadoEm: atual?.em === x.alvo ? atual.usadoEm : null, ...(antes.length ? { antes } : {}) });
+  return efeitoNovo({ id: x.id, magia: SINTONIA, de: x.de, em: x.alvo, vertente: 0, arma: x.fica, feito: true, usadoEm: atual?.em === x.alvo ? atual.usadoEm : null, ...(antes.length ? { antes } : {}) });
 }
 /** O golpe que a chamada das armas Revenant dá em quem está no caminho: a primeira faz o golpe, as outras somam o próprio dado. */
 export const extrasDaChamada = (outras: readonly Pick<ItemContent, "nome" | "danoBase">[]): DadoExtra[] =>

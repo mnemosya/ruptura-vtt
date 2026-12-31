@@ -92,6 +92,7 @@ export interface PedidoTrama {
   rota?: string[];
   ordem?: OrdemTrama;
   teste: TesteTramaV12 | null;
+  /** O recibo do Dado de Sobrecarga usado no teste: volta com a ação. */ pagos?: string[];
   mana?: number;
   /** Instalar Vírus: quando ele dispara. */
   texto?: string;

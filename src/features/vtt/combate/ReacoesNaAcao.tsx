@@ -25,12 +25,12 @@ export function ReacoesNaAcao({ feitas, podeDesfazer, ocupada, onDesfazer, podeE
       <b>{magiaDoCombate(r.magia)?.nome} de {r.por.nome}</b><small>{mudou(r)}</small><Vao />
       {r.laplace?.dados && <div className="seg sgr sgd" role="group" aria-label="Dado que vale">{r.laplace.dados.map((n, i) => (
         <button key={i} type="button" className="u" aria-pressed={r.laplace!.vale === i} disabled={ocupada || !podeEscolher?.(r)} onClick={() => onEscolher?.(r.id, i as 0 | 1)} data-testid={`desfecho-${i}`}>{i ? "Segundo" : "Primeiro"}<em>{n}</em></button>))}</div>}
-      {podeDesfazer(r) && <button type="button" className="u bt" style={{ height: 34 }} disabled={ocupada} onClick={() => onDesfazer(r.id)} data-testid="reacao-desfazer"><Undo2 size={15} strokeWidth={2} />Desfazer</button>}
+      {podeDesfazer(r) && <button type="button" className="botao botao--neutro botao--m" disabled={ocupada} onClick={() => onDesfazer(r.id)} data-testid="reacao-desfazer"><Undo2 size={15} strokeWidth={2} />Desfazer</button>}
     </div>,
     ...(!alvosDe?.(r).length && !(onSubstituir && podeSubstituir?.(r)) ? [] : [redireciona === r.id ? (
       <div key={`${r.id}:alvo`} className="inf"><span className="rot2">Novo alvo</span><div className="seg sgr" role="group" aria-label="Novo alvo">{alvosDe?.(r).map((a) => (
         <button key={a.id} type="button" className="u" disabled={ocupada} onClick={() => onAlvo?.(r.id, a.id)} data-testid="usurpacao-alvo">{a.nome}</button>))}</div><Vao />
-        <button type="button" className="u bt" onClick={() => setRedireciona(null)} data-testid="usurpacao-voltar">Voltar</button></div>
+        <button type="button" className="botao botao--neutro botao--outline" onClick={() => setRedireciona(null)} data-testid="usurpacao-voltar">Voltar</button></div>
     ) : (
       <div key={`${r.id}:escolha`} className="inf">
         <button type="button" className="u opc t" disabled={ocupada || !alvosDe?.(r).length} onClick={() => setRedireciona(r.id)} data-testid="usurpacao-redirecionar"><Crosshair size={19} strokeWidth={1.7} aria-hidden="true" />Redirecionar<small style={{ marginLeft: "auto" }}>outro alvo, o mesmo ataque</small></button>

@@ -402,7 +402,7 @@ async function main() {
     const dentroDaViewport = barraErroBox!.x >= 0 && barraErroBox!.x + barraErroBox!.width <= 1280;
     const textoErroVisivel = await page.locator('.rv-escolha-posicao [role="alert"]').isVisible();
     registrar("11 (erro de servidor: barra de erro visível, dentro da tela)", dentroDaViewport && textoErroVisivel, `dentroDaViewport=${dentroDaViewport}, textoVisivel=${textoErroVisivel}`);
-    await page.locator(".rv-btn", { hasText: "Voltar para editar" }).click();
+    await page.locator(".botao", { hasText: "Voltar para editar" }).click();
     await page.waitForSelector(".rv-gerenciador-token", { timeout: 3000 });
     const nomePreservado = await page.locator(".rv-gerenciador-token input[type=text]").first().inputValue();
     registrar("11b (rascunho preservado após o erro — nome não se perdeu)", nomePreservado === "Visual Erro Servidor", `nome="${nomePreservado}"`);

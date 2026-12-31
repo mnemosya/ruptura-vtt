@@ -23,7 +23,10 @@ import {
 } from "../dominio/tramaSessao";
 import { registrarRolagemPericiaAction } from "../painel/acoes/rolagemPainel";
 import { mutateSelectedTokenHudAction, readSelectedTokenHudAction } from "./hudActions";
+import { type Escolha, aEscolher, pedirEscolha } from "../combate/dadoDeSobrecarga";
+import { devolverDados, recibosValidos } from "./dadoServidor";
 import { semComunicacao } from "./reacaoServidor";
+import { classificarMargem } from "@/lib/dice";
 
 type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: string };
 export interface TramaDoNarrador extends Trama { revision: number; temDesfazer: boolean }
@@ -35,7 +38,7 @@ export type TramasDaCena =
   | { narrador: false; tramas: TramaDoJogador[]; pedidos: PedidoNaMesa[] };
 /** O que a mesa do narrador ainda precisa aplicar no mapa. `porta` é o estado em que a porta deve ficar. */
 export interface OrdemNoMapa { ordem: Exclude<OrdemTrama, { k: "ver" | "girar" | "unidade" }>; porta?: EstadoPorta }
-interface ForaDaTrama { token: string; pa: number; mana: number; dano: number; ordem?: OrdemNoMapa["ordem"] | null; porta?: EstadoPorta }
+interface ForaDaTrama { token: string; pa: number; mana: number; dano: number; ordem?: OrdemNoMapa["ordem"] | null; porta?: EstadoPorta; pagos?: string[] }
 interface Passo { nome: string; classe: ClasseTramaV12; malha: unknown; estado: unknown; fora?: ForaDaTrama }
 
 /** Isolar: quem está isolado só pode sair da Trama ou voltar atrás. A Sessão aberta fica onde está. */
@@ -137,6 +140,7 @@ export async function removerTramaAction(params: { campaignId: string; id: strin
 /** PA, Mana e PV na ficha. Com `volta`, devolve o que foi gasto. */
 async function naFicha(campaignId: string, f: ForaDaTrama, volta = false): Promise<string[]> {
   const avisos: string[] = [], sinal = volta ? -1 : 1;
+  if (volta) await devolverDados(campaignId, f.pagos).catch(() => { avisos.push("A Sobrecarga não voltou na ficha."); });
   const muda = (mutation: Parameters<typeof mutateSelectedTokenHudAction>[0]["mutation"]) =>
     mutateSelectedTokenHudAction({ campaignId, tokenId: f.token, mutation }).catch(() => ({ ok: false as const }));
   if (f.pa && !(await muda({ type: "pa", delta: f.pa * sinal })).ok) avisos.push(volta ? "Os PA não voltaram na ficha." : `Os ${f.pa} PA não foram gastos na ficha.`);
@@ -197,7 +201,7 @@ export async function liberarPedidoAction(params: {
     }
     const t: Trama = { id: antes.id, nome: antes.nome, classe: antes.classe, auto: antes.auto, malha: structuredClone(antes.malha), estado: structuredClone(antes.estado) };
     const c = resolver(t, pedido, params.rodada, rollDie);
-    const fora: ForaDaTrama = { token: p.token, pa: c.pa, mana: c.mana, dano: c.dano, ordem: c.ordem, ...(params.porta ? { porta: params.porta } : {}) };
+    const fora: ForaDaTrama = { token: p.token, pa: c.pa, mana: c.mana, dano: c.dano, ordem: c.ordem, ...(params.porta ? { porta: params.porta } : {}), ...(p.pagos?.length ? { pagos: p.pagos } : {}) };
     const { data, error } = await escrever(client, params.sceneId, t, antes.revision, { passo: foto(antes, fora), pedido: p.id });
     if (error) { if (mudouEmOutraTela(error)) continue; return { ok: false, erro: mensagem(error) }; }
     const avisos = await naFicha(params.campaignId, fora);
@@ -274,14 +278,14 @@ export interface AcaoDoOperador {
   acao: AcaoPedida; titulo: string; alvo?: string; rota?: string[]; ordem?: OrdemTrama; texto?: string;
   via?: InterfaceTramaV12["id"]; mana?: number;
   /** Face do d10 que caiu na mesa, a CD e a vantagem que a tela mostrou. `cd: null` = quem defende responde. */
-  dado?: number; cd?: number | null; contra?: string; vantagem?: number;
+  dado?: number; /** O de Sobrecarga que caiu junto, e o recibo de quem trocou. */ outro?: number | null; pago?: string | null; cd?: number | null; contra?: string; vantagem?: number;
 }
 
 /**
  * O operador pede uma ação. O teste é rolado e registrado agora; o efeito
  * e o custo só acontecem quando a mesa do narrador libera.
  */
-export async function pedirNaTramaAction(params: { campaignId: string; sceneId: string; tramaId: string; tokenId: string; pedido: AcaoDoOperador }): Promise<Resultado<PedidoNaMesa>> {
+export async function pedirNaTramaAction(params: { campaignId: string; sceneId: string; tramaId: string; tokenId: string; pedido: AcaoDoOperador }): Promise<Resultado<PedidoNaMesa> & { escolha?: Escolha }> {
   if ((await resolveCampaignAccess(params.campaignId)).kind !== "ok") return { ok: false, erro: "Sem acesso à campanha." };
   const { pedido: a, tokenId } = params, client = await getScopedTableClient();
   const op = await lerOperador(params.campaignId, tokenId);
@@ -316,6 +320,10 @@ export async function pedirNaTramaAction(params: { campaignId: string; sceneId: 
     if (!Number.isInteger(a.dado) || a.dado! < 1 || a.dado! > 10) return { ok: false, erro: "Dado inválido." };
     const vantagem = Math.max(0, Math.min(4, Math.trunc(a.vantagem ?? 0))), cd = a.cd === null ? null : Math.trunc(a.cd ?? CLASSES_TRAMA[vista.classe].cd);
     let teste: TesteTramaV12 = resolverTesteTrama({ dado: a.dado!, mente: op.mente, pericia: acao.pericia, nivel: op.pericias[acao.pericia] ?? 0, vantagem, cd, contra: a.contra?.slice(0, 60) });
+    // Contra quem defende, o alvo ainda não saiu: qualquer total maior conta.
+    const e = aEscolher({ dado: a.dado!, outro: a.outro }, { quem: { tokenId, nome: op.nome }, soma: teste.total - teste.dado, ...(cd === null ? {} : { muda: (t: number) => classificarMargem(t - cd) }) });
+    if (e) return pedirEscolha(e);
+    if (recibosValidos([a.pago]).length) dados.pagos = recibosValidos([a.pago]);
     if (op.personagem) {
       const log = await registrarRolagemPericiaAction({
         campaignId: params.campaignId, characterId: op.personagem, atributoId: "mente", periciaId: acao.pericia, modificador: vantagem, cd,
@@ -334,8 +342,9 @@ export async function pedirNaTramaAction(params: { campaignId: string; sceneId: 
 }
 
 /** Cancelar (quem pediu) ou recusar (narrador). Nada foi gasto. */
-export async function tirarPedidoAction(params: { campaignId: string; pedidoId: string }): Promise<Resultado<null>> {
+export async function tirarPedidoAction(params: { campaignId: string; pedidoId: string; pagos?: string[] }): Promise<Resultado<null>> {
   if ((await resolveCampaignAccess(params.campaignId)).kind !== "ok") return { ok: false, erro: "Sem acesso à campanha." };
   const { error } = await (await getScopedTableClient()).rpc("vtt_tirar_pedido_da_trama", { p_id: params.pedidoId });
+  if (!error) await devolverDados(params.campaignId, params.pagos).catch(() => undefined);
   return error ? { ok: false, erro: mensagem(error) } : { ok: true, dados: null };
 }

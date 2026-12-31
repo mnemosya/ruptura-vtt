@@ -42,7 +42,7 @@ export function MagiasNoMapa({ efeitos, desenhadas, dispositivos, donoDe, ve, na
   /** Quem conjurou é desta pessoa. */ donoDe: (e: Efeito) => boolean;
   /** Este token está na tela de quem olha. */ ve: (id: string) => boolean;
   naTela: NaTela; lugarDe: (id: string) => { centro: PontoAxial; raio: number } | null; nomesDos: readonly string[]; rodada: number;
-  /** Condições, Postura e turno preparado, por cima do token. */ sinaisDe: (id: string) => { chave: string; icone: ReactNode; nome: string }[]; quedaDe: (id: string) => Queda | null;
+  /** Condições, Postura e turno preparado, por cima do token. */ sinaisDe: (id: string) => { chave: string; icone: ReactNode; nome: string }[]; quedaDe: (id: string) => Queda[];
   /** Apontando uma magia: os marcadores saem do caminho, menos os dispositivos quando é um deles que se escolhe. */ mirando: "dispositivo" | "outro" | null;
   mirada: Mirada | null; /** Todos na área testam. */ todos?: boolean; escolhido: string | null; /** Até onde dá para ir ou alcançar. */ circulo: { c: PontoAxial; metros: number } | null; /** Mirando: até onde a magia chega. Só a linha, por cima da escuridão. */ alcance: { c: PontoAxial; metros: number } | null;
   marcado: Marcado | null; onMarcar: (m: Marcado | null) => void; onDispositivo: (d: Dispositivo) => void;
@@ -52,7 +52,7 @@ export function MagiasNoMapa({ efeitos, desenhadas, dispositivos, donoDe, ve, na
   // O símbolo da condição entra com a etiqueta dela.
   const semSelo = usePresos("selo"), sinaisVistos = useRef(new Map<string, ReturnType<typeof sinaisDe>>());
   const sinaisAgora = (id: string) => { if (semSelo.has(id)) return sinaisVistos.current.get(id) ?? []; const s = sinaisDe(id); sinaisVistos.current.set(id, s); return s; };
-  for (const id of nomesDos) if (!presos.has(id)) { if (quedaDe(id)) caidos.current.add(id); else caidos.current.delete(id); }
+  for (const id of nomesDos) if (!presos.has(id)) { if (quedaDe(id).length) caidos.current.add(id); else caidos.current.delete(id); }
   const areas = noMapa(efeitos).filter((e) => e.magia !== "sinaptica_sonda" && (e.magia !== "sinaptica_marca" || donoDe(e)));
   const pino = (chave: string, c: PontoAxial, icone: ReactNode, nome: string, classe: string, on: boolean, clicar: () => void, passa: boolean) => {
     const q = naTela(c);
@@ -92,12 +92,12 @@ export function MagiasNoMapa({ efeitos, desenhadas, dispositivos, donoDe, ve, na
       })}
       {dispositivos.map((d, i) => marcado?.dispositivoId !== d.id && etiqueta(`d${d.id}`, d.c, apertado(i) ? -43 : 31, [d.nome, d.estado].filter(Boolean).join(" · "), "met dv"))}
       {nomesDos.map((id) => {
-        const nele = efeitos.filter((e) => e.em === id && aVista(e)), sinais = sinaisAgora(id), queda = quedaDe(id), l = (nele.length || sinais.length || queda) && ve(id) ? lugarDe(id) : null, q = l && naTela({ q: l.centro.q, r: l.centro.r }), b = l && naTela({ q: l.centro.q + l.raio, r: l.centro.r });
+        const nele = efeitos.filter((e) => e.em === id && aVista(e)), sinais = sinaisAgora(id), queda = quedaDe(id), l = (nele.length || sinais.length || queda.length) && ve(id) ? lugarDe(id) : null, q = l && naTela({ q: l.centro.q, r: l.centro.r }), b = l && naTela({ q: l.centro.q + l.raio, r: l.centro.r });
         if (!q || !b) return null;
         const r = Math.hypot(b.x - q.x, b.y - q.y);
         return (
           <span key={id} style={{ display: "contents" }}>
-          {queda && (!presos.has(id) || caidos.current.has(id)) && <span className="tcl" data-corpo-de={id} style={{ left: q.x, top: q.y + r + 11 }}>{segmentos(queda).map((c, i) => <i key={i} className={c || undefined} />)}</span>}
+          {(!presos.has(id) || caidos.current.has(id)) && queda.map((x, n) => <span key={x.dim} className="tcl" data-corpo-de={id} style={{ left: q.x, top: q.y + r + 11 + n * 10 }}>{segmentos(x).map((c, i) => <i key={i} className={c || undefined} />)}</span>)}
           <span className="efs" data-corpo-de={id} style={{ left: q.x, top: q.y - r - 13 }}>
             {sinais.map((s) => <span key={s.chave} className="ef">{s.icone}<span className="bal">{s.nome}</span></span>)}
             {sinaisDosEfeitos(nele, rodada).map((s) => <span key={s.id} className="ef"><IconeDaMagia magia={s.magia} tam={12} traco={2} /><span className="bal">{s.dica}</span></span>)}

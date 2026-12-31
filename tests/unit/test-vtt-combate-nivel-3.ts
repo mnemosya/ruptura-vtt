@@ -76,12 +76,14 @@ igual("Fugir e Confrontar custam 1 PA; Ignorar, nada", [fugiu, encara, ignorou].
 igual("a resposta guarda o que o Desfazer precisa", [sombra(fugiu)?.volta?.c, sombra(encara)?.volta?.teste, sombra(ignorou)?.resposta], [{ q: 1, r: 2 }, "t1", "ignorar"]);
 igual("só se responde uma vez", comResposta(fugiu, "s", "ignorar") === fugiu, true);
 igual("desfeita, a sombra espera de novo, o PA e o turno voltam", [fugiu, encara, ignorou].map((e) => { const v = semResposta(e, "s"); return [sombra(v), de(v).paGasto, de(v).aberto]; }), Array.from({ length: 3 }, () => [{ rodada: 1, rumo: 315, resposta: null }, de(comSombra).paGasto, de(comSombra).aberto]));
+const zerada = faz(comSombra, { t: "pa", id: "a", gasto: de(comSombra).paTotal });
+igual("sem PA, Fugir e Confrontar valem, e o Desfazer não devolve o que não saiu", (["fugir", "confrontar"] as const).map((r) => { const e = comResposta(zerada, "s", r); return [sombra(e)?.resposta, de(e).paGasto, de(semResposta(e, "s")).paGasto]; }), (["fugir", "confrontar"] as const).map((r) => [r, de(zerada).paTotal, de(zerada).paTotal]));
 igual("de que lado ela vem", [0, 90, 180, 315, -45, 359].map(ladoDaSombra), ["do leste", "do sul", "do oeste", "do nordeste", "do nordeste", "do leste"]);
 igual("a volta vai e volta do banco", efeitoDeJson(JSON.parse(JSON.stringify(fugiu.efeitos.find((x) => x.id === "s"))))?.susto, sombra(fugiu));
 igual("foge só para longe, o Andar inteiro", [pontoDaFuga({ q: 0, r: 0 }, 180, 0, 6, []) !== null, pontoDaFuga({ q: 0, r: 0 }, 30, 0, 6, []), pontoDaFuga({ q: 0, r: 0 }, 90, 0, 6, [])], [true, null, null]);
 
 // ── Substituir
-const golpe = (mais: object) => ({ chave: "m", nome: "Metralhadora", pa: 2, alcance: "30/60 m", golpe: { armaInstanceId: "i1", corpoACorpo: false, disparosMax: 3 }, municao: { atual: 5, max: 20 }, ...mais });
+const golpe = (mais: object) => ({ chave: "m", nome: "Metralhadora", icone: { arma: "Metralhadora" }, pa: 2, alcance: "30/60 m", golpe: { armaInstanceId: "i1", corpoACorpo: false, disparosMax: 3 }, municao: { atual: 5, max: 20 }, ...mais });
 const arsenalDe = (...armas: object[]) => ({ armas }) as unknown as Arsenal;
 igual("a máquina com ficha: arma, Mirar e Andar, dentro do PA já pago", acoesDaMaquina(arsenalDe(golpe({})), de(base), 2).map((a) => [a.nome, a.sub, a.pa, a.ate]), [["Metralhadora", "Um disparo", 2, 60], ["Mirar", "Percepção", 1, null], ["Andar", `Até ${andarDe(de(base))} m`, 1, andarDe(de(base))]]);
 igual("com 1 PA, a arma de 2 fica fora; sem munição, também", [acoesDaMaquina(arsenalDe(golpe({})), de(base), 1).map((a) => a.nome), acoesDaMaquina(arsenalDe(golpe({ municao: { atual: 0, max: 20 } })), de(base), 2).map((a) => a.nome)], [["Mirar", "Andar"], ["Andar"]]);

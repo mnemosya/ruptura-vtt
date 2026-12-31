@@ -103,7 +103,7 @@ async function main() {
     inventario: montagem.armas.map(([slug, nome, mais]) => item(slug, nome, "empunhado", mais)),
   });
   await certo(admin.from("character_controllers").insert({ character_id: corvoId, campaign_id: campaignId, user_id: jogador.id }));
-  const sentinelaId = await ficha("Sentinela", narrador.id, { atributos: { corpo: 1 }, pericias: { reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [] });
+  const sentinelaId = await ficha("Sentinela", narrador.id, { niveis_vertente: {}, atributos: { corpo: 1 }, pericias: { reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [] });
   const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true };
   const ONDE: Record<string, [number, number]> = { Corvo: [4, 9], Sentinela: [10, 9], Vigia: [11, 9], Capanga: [17, 5], ...MONTAGEM[SO]?.onde };
   const tokens = await certo(admin.from("vtt_tokens").insert(Object.entries(ONDE).map(([nome, [q, r]]) => ({ ...comum, q, r, nome, sigla: nome.slice(0, 2).toUpperCase(), lado: nome === "Corvo" ? "pj" : "pn", character_id: nome === "Corvo" ? corvoId : nome === "Sentinela" ? sentinelaId : null, direcao: 0, condicoes: [], ...montagem.token?.[nome] }))).select("id, nome")) as { id: string; nome: string }[];

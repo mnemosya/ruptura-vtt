@@ -31,7 +31,7 @@ import { aplicarComando } from "../../combate/modelo";
 import type { Efeito } from "../../combate/efeitos";
 import { EMBALO } from "../../combate/magias";
 import { PECONHA } from "../../combate/noAtaque";
-import { type DadoExtra, dadosDosExtras, extrasDe, metadeDe, somaDosExtras } from "../../combate/troca";
+import { type DadoExtra, dadosDosExtras, extrasDe, metadeDe, somaDosExtras, trocaDaDefesaMuda } from "../../combate/troca";
 import { distanciaTokens } from "./distanciaTokens";
 import { somaCorpoNoDano, somarCorpoNoDano } from "@/lib/character/attackWeapon";
 import { danoDosDisparos, efeitoDaRajada, perfilDaRajada } from "@/lib/character/rajada";
@@ -297,6 +297,7 @@ export async function resolverDanoAction(params: {
     }
     const margem = num(p, "margem");
     if (margem == null) return { ok: false, erro: "A defesa ainda não foi registrada." };
+    if (p.troca === true && trocaDaDefesaMuda(p)) return { ok: false, erro: "Quem se defendeu ainda escolhe o dado." };
     const faixa = resolveMarginBand(margem);
     const { regiao } = params;
     const naCobertura = p.troca === true && !!p.naCobertura, noEscudo = p.troca === true && (p.bloqueou === true || naCobertura);

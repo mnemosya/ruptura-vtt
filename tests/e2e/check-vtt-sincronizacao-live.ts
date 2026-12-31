@@ -340,7 +340,7 @@ async function main() {
     const box = await tokenLocator.boundingBox();
     await narradorPage.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2, { button: "right" });
     await narradorPage.locator(".rv-menu-item", { hasText: "Remover" }).click();
-    await narradorPage.locator(".rv-modal--confirmar .rv-btn--perigo", { hasText: "Remover" }).click();
+    await narradorPage.locator(".rv-modal--confirmar .botao--vermelho", { hasText: "Remover" }).click();
     const sumiuNarrador = await esperarAte(async () => !(await contarSiglas(narradorPage)).includes("SS"), 5000);
     // 5s era apertado pra propagação de um DELETE até a outra sessão —
     // o critério reprovava com "jogador=false" de vez em quando, e isso

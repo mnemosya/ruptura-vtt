@@ -56,7 +56,7 @@ async function main() {
     inventario: [SO === "arpao" ? arpao : SO === "faca" ? item("armas_facas_de_arremesso", "Facas de Arremesso", "empunhado") : ofuscador, item("explosivos_granada_explosiva", "Granada Explosiva", "acesso_rapido", { quantidade: 2 }), item("explosivos_granada_de_fumaca", "Granada de Fumaça", "acesso_rapido"), item("explosivos_carga_explosiva_remota", "Carga Explosiva Remota", "acesso_rapido", { quantidade: 2 })],
   });
   await certo(admin.from("character_controllers").insert({ character_id: corvoId, campaign_id: campaignId, user_id: jogador.id }));
-  const sentinelaId = await ficha("Sentinela", narrador.id, { atributos: { corpo: 1 }, pericias: { reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [item("explosivos_mina_de_proximidade", "Mina de Proximidade", "acesso_rapido")] });
+  const sentinelaId = await ficha("Sentinela", narrador.id, { niveis_vertente: {}, atributos: { corpo: 1 }, pericias: { reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [item("explosivos_mina_de_proximidade", "Mina de Proximidade", "acesso_rapido")] });
   const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true };
   const ONDE: Record<string, [number, number]> = { Corvo: [4, 9], Sentinela: [SO === "cone" ? 7 : 10, 9], Vigia: [SO === "cone" ? 6 : 11, SO === "cone" ? 10 : 9], Capanga: [17, 5] };
   const tokens = await certo(admin.from("vtt_tokens").insert(Object.entries(ONDE).map(([nome, [q, r]]) => ({ ...comum, q, r, nome, sigla: nome.slice(0, 2).toUpperCase(), lado: nome === "Corvo" ? "pj" : "pn", character_id: nome === "Corvo" ? corvoId : nome === "Sentinela" ? sentinelaId : null }))).select("id, nome")) as { id: string; nome: string }[];

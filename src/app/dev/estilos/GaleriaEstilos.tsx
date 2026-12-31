@@ -29,7 +29,6 @@ import "@/features/vtt/combate/combate.css";
    montadas (`/dev/vtt-hud`). Ele entra na galeria REAPROVEITADO, não
    copiado: duas fixtures do mesmo HUD envelheceriam em ritmos
    diferentes, e a que ninguém abre é a que passa a mentir. */
-import { VitrineCartaoToken } from "./GaleriaCartaoToken";
 import { InventarioHudGaleria } from "./GaleriaInventarioHud";
 import { MercadoHud } from "./hud/MercadoHud";
 import { EquipamentoHud } from "./hud/EquipamentoHud";
@@ -340,14 +339,6 @@ function montarPecas(campaignId: string | null): Peca[] { return [
   { chave: "mapa-areas", grupo: "Mapa e HUD", rotulo: "Camada de áreas", render: () => (
     <Secao titulo="Camada de áreas" sub={<>Disco, setor e segmento sobre o mapa, com o realce das células que cumprem a regra dos 50% — desligável, para inspecionar só a forma. Use o botão <em>Áreas</em>. Componente: <code>_mapa/CamadaAreas.tsx</code>.</>}>
       <VitrineMapa />
-    </Secao>
-  ) },
-  { chave: "hud-token", grupo: "Mapa e HUD", rotulo: "Cartão do token", render: () => (
-    <Secao
-      titulo="Cartão do token"
-      sub={<>Os três estados do cartão que aparece ao parar o ponteiro sobre um token: sem permissão nenhuma (só o nome), podendo ver, e controlando. Quem decide é o servidor — a galeria usa <code>dadosFixos</code> e não chama action nenhuma. Componente: <code>_shell/CartaoTokenHover.tsx</code>.</>}
-    >
-      <VitrineCartaoToken />
     </Secao>
   ) },
   { chave: "mapa-token", grupo: "Mapa e HUD", rotulo: "Gerenciador de token", render: () => (

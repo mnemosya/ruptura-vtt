@@ -9,6 +9,8 @@ import "server-only";
  * dizendo de que ação ela faz parte: é dela que saem o cartão e a cena.
  */
 
+import { type Escolha, type ParDoTeste, aEscolher } from "../combate/dadoDeSobrecarga";
+import { devolverDados, recibosValidos } from "./dadoServidor";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { normalizeCharacter, type Character } from "@/lib/character";
 import { getCharacterForCampaign } from "@/lib/character/storage";
@@ -44,14 +46,14 @@ export interface PedidoDeReacao {
   tokenId: string;
   magia: string;
   /** Hesitação: o dado de Vontade do alvo. Pacote: o de quem reage e o de quem opera. */
-  dados: number[];
+  pares: ParDoTeste[];
   /** Antecipação de Laplace: quem age antes. */ para?: string;
 }
 export interface AcaoAberta { sceneId: string; rodada: number; visibility: TableLogEntry["visibility"]; quem: Lutador; naAcao: NaAcao; feitas: readonly ReacaoNaAcao[] }
 
 /** Cobra a Reação e resolve o teste. Quem chama põe o resultado na ação e grava com `gravarReacao`. */
-export async function reagirNaAcao(q: Quem, pedido: PedidoDeReacao, x: AcaoAberta): Promise<{ ok: true; c: Conjuracao; pegou: boolean } | { ok: false; erro: string }> {
-  const { campaignId, magia, dados } = pedido, m = magiaDoCombate(magia);
+export async function reagirNaAcao(q: Quem, pedido: PedidoDeReacao, x: AcaoAberta): Promise<{ ok: true; c: Conjuracao; pegou: boolean } | { ok: false; erro: string; escolha?: Escolha }> {
+  const { campaignId, magia, pares } = pedido, dados = pares.map((y) => y.dado), pagos = recibosValidos(pares.map((y) => y.pago)), m = magiaDoCombate(magia);
   if (magia === LAPLACE) {
     const r = await reagirComLaplace(campaignId, q, { sceneId: x.sceneId, rodada: x.rodada, tokenId: pedido.tokenId, para: pedido.para ?? pedido.tokenId, modo: "antecipa", age: x.quem.tokenId, naAcao: x.naAcao, vez: x.feitas.filter((f) => f.magia === LAPLACE).length });
     return r.ok ? { ...r, pegou: true } : r;
@@ -63,19 +65,26 @@ export async function reagirNaAcao(q: Quem, pedido: PedidoDeReacao, x: AcaoAbert
   if (dados.length !== (magia === HESITACAO || contraCd !== null ? 1 : 2) || !dados.every(face)) return nao("Role 1d10 na mesa.");
   if (pedido.tokenId === x.quem.tokenId) return nao("Escolha a ação de outra pessoa.");
   const chave = `${x.naAcao.id}:${magia}:${x.feitas.filter((r) => r.magia === magia).length}`;
-  const r = await reagirCom(campaignId, q, x.sceneId, pedido.tokenId, x.quem.tokenId, magia, { pegar: () => travarPasso(campaignId, chave, "reacao", null, {}), erro: `Esta ação já recebeu ${m.nome}.` });
-  if (!r.ok) return r;
-  const alvo = x.quem.characterId ? x.quem : (await comFichas(x.sceneId, [x.quem]))(x.quem), dele = await fichaDe(campaignId, alvo.characterId);
+  const alvo = x.quem.characterId ? x.quem : (await comFichas(x.sceneId, [x.quem]))(x.quem), dele = await fichaDe(campaignId, alvo.characterId), pacote = magia !== HESITACAO;
   const efeitos = (await trilhaDaCena(x.sceneId))?.efeitos ?? [];
   const conta = (ficha: Character | null, tokenId: string, atributo: string, pericia: string, dado: number) => {
     const parcelas = [...parcelasDe(ficha, atributo, pericia), ...daMagia(efeitos, tokenId, pericia)];
     return { dado, parcelas, total: dado + somar(parcelas) };
   };
-  const pacote = magia !== HESITACAO, minha = pacote ? conta(r.ficha, pedido.tokenId, "mente", "tecnomagia", dados[0]) : conta(dele, alvo.tokenId, ATRIBUTO_DO_TESTE.Vontade, PERICIA_DO_TESTE.Vontade, dados[0]);
-  const contra = pacote && contraCd === null ? conta(dele, alvo.tokenId, "mente", "tecnomagia", dados[1]) : null, cd = contra?.total ?? contraCd ?? cdDaVertente(r.vertente), passou = minha.total >= cd;
+  const operador = pacote && contraCd === null ? conta(dele, alvo.tokenId, "mente", "tecnomagia", dados[1]) : null;
+  /** Quem reagiu decide primeiro; quem opera o sistema responde ao que ficou. */
+  const escolher = (ficha: Character, eu: { tokenId: string; nome: string }, vertente: number): Escolha | null => {
+    const testa = pacote ? conta(ficha, eu.tokenId, "mente", "tecnomagia", dados[0]) : conta(dele, alvo.tokenId, ATRIBUTO_DO_TESTE.Vontade, PERICIA_DO_TESTE.Vontade, dados[0]), cd = operador?.total ?? contraCd ?? cdDaVertente(vertente);
+    return aEscolher(pares[0], { quem: pacote ? eu : alvo, soma: somar(testa.parcelas), muda: (t) => t >= cd })
+      ?? (operador ? aEscolher(pares[1], { vez: 1, quem: alvo, soma: somar(operador.parcelas), muda: (t) => testa.total >= t }) : null);
+  };
+  const r = await reagirCom(campaignId, q, x.sceneId, pedido.tokenId, x.quem.tokenId, magia, { escolher, pegar: () => travarPasso(campaignId, chave, "reacao", null, {}), erro: `Esta ação já recebeu ${m.nome}.` });
+  if (!r.ok) return r;
+  const minha = pacote ? conta(r.ficha, pedido.tokenId, "mente", "tecnomagia", dados[0]) : conta(dele, alvo.tokenId, ATRIBUTO_DO_TESTE.Vontade, PERICIA_DO_TESTE.Vontade, dados[0]);
+  const contra = operador && { ...operador, ...(pares[1].pago ? { sobrecarga: true as const } : {}) }, cd = contra?.total ?? contraCd ?? cdDaVertente(r.vertente), passou = minha.total >= cd;
   const c: Conjuracao = {
     id: crypto.randomUUID(), passo: 0, sceneId: x.sceneId, rodada: x.rodada, tipo: "conjurar", de: r.por, para: alvo, magia, escolha: 0, nivel: 1, vertente: r.vertente, cd, esferas: null, arma: null, emObjeto: false, lugar: null, alvo: null, porta: null,
-    protegido: false, metros: null, destino: null, origem: null, teste: pacote ? "Tecnomagia" : "Vontade", testada: pacote ? "Tecnomagia" : "Vontade", resposta: { ...minha, passou, reacao: false }, ...(contra ? { contra } : {}),
+    protegido: false, metros: null, destino: null, origem: null, teste: pacote ? "Tecnomagia" : "Vontade", testada: pacote ? "Tecnomagia" : "Vontade", resposta: { ...minha, passou, reacao: false, ...(pares[0].pago ? { sobrecarga: true as const } : {}) }, ...(pagos.length ? { pagos } : {}), ...(contra ? { contra } : {}),
     freio: 0, liberada: true, dados: [], custo: r.custo, dispositivos: [], fim: { dano: null, feito: [], metros: null }, cancelada: false, desfeita: false, sobressalto: null, naAcao: x.naAcao,
   };
   return { ok: true, c, pegou: pacote ? passou : !passou };
@@ -182,6 +191,7 @@ export async function voltarReacao(campaignId: string, q: Quem, id: string): Pro
     const vale = laplace ? laplaceDe(x.efeitos, de.tokenId) : null, y = laplace ? aplicarComando(x, { t: "tirarEfeito", efeitoId: `${c.id}:antecipa` }) : x;
     return vale?.usadoEm === c.rodada ? aplicarComando(y, { t: "mudarEfeito", efeitoId: vale.id, mudar: { usadoEm: laplace!.usadoEm } }) : y;
   });
+  await devolverDados(campaignId, c.pagos).catch(() => undefined);
   const mudar = (f: Character) => porMana(f, custo.mana, custo.temporaria), mana = custo.mana + custo.temporaria > 0;
   if (g.ok && g.depois.participantes.some((p) => p.id === de.tokenId)) await espelharNasFichas(campaignId, g.antes, g.depois, mana ? { tokenId: de.tokenId, mudar } : undefined).catch(() => undefined);
   else if (mana && de.characterId) await mudarFicha(campaignId, de.characterId, mudar);

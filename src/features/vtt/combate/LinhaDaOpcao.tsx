@@ -4,6 +4,7 @@
 
 import type { ButtonHTMLAttributes } from "react";
 import type { Opcao } from "./arsenal";
+import { LinhaDeAcao } from "./Cartao";
 import { IconeDaOpcao } from "./icones";
 import { pagaReacao } from "./magias";
 import { Custo } from "./pecas";
@@ -18,11 +19,8 @@ export function LinhaDaOpcao({ o, lendo, custo, ...botao }: {
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "className" | "children">) {
   const tipo = danoDaOpcao(o);
   return (
-    <div className={`atw${lendo ? " lndo" : ""}`}><button type="button" className="u atk" {...botao}>
-      <span className="ibx"><IconeDaOpcao o={o} tam={21} tamArma={22} traco={1.6} /></span>
-      <span className="nm"><b>{o.nome}</b><small>{[o.tipo, o.alcance].filter(Boolean).join(" · ")}</small></span>
-      {o.dano && <span className="dnc"><span className="dnv"><b>{o.dano}</b>{tipo ? nomeDoDano(tipo) : "dano"}</span></span>}
-      <span className="pav"><Custo {...(custo ?? { pa: o.pa, mana: o.mana })} reacao={!!o.magia && pagaReacao(o.magia)} /></span>
-    </button></div>
+    <LinhaDeAcao {...botao} tipo={lendo ? "lndo" : ""} icone={<IconeDaOpcao o={o} tam={21} tamArma={22} traco={1.6} />} nome={o.nome} sub={<small>{[o.tipo, o.alcance].filter(Boolean).join(" · ")}</small>}
+      valor={o.dano && <span className="dnc"><span className="dnv"><b>{o.dano}</b>{tipo ? nomeDoDano(tipo) : "dano"}</span></span>}
+      custo={<Custo {...(custo ?? { pa: o.pa, mana: o.mana })} reacao={!!o.magia && pagaReacao(o.magia)} />} />
   );
 }

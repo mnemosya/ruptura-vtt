@@ -32,7 +32,7 @@ igual("soma dos extras", somaDosExtras(extras, [5, 3, 2]), 12);
 igual("dano da Rajada", [0, 1, 2].map((i) => danoDaRajada(i, 2)), ["2d8+2", "1d10+2", "1d10+2"]);
 igual("balas –1, flechas e arremessos –2, energia passa", ["ARMAS DE FOGO", "ARMAS DE DISPARO", "ARMAS BRANCAS", "ARMAS DE ENERGIA"].map(penalidadeDoGiro), [-1, -2, -2, 0]);
 igual("feixe não é projétil", [ehProjetilFisico("ARMAS DE ENERGIA"), ehProjetilFisico("ARMAS DE FOGO")], [false, true]);
-igual("a Lança do Arsenal também se arremessa", daMateria(ef("material_arsenal", { escolha: 1 }), 2, 1, 0).flatMap((o) => [o, o.outro!]).map((o) => [o.nome, o.dano, o.teste, o.cabeA(15)]), [["Lança", "1d6+2", "Luta +3", false], ["Lança", "1d6+2", "Pontaria +2", true]]);
+igual("a Lança do Arsenal também se arremessa", daMateria(ef("material_arsenal", { escolha: 1 }), 2, 1, 0).flatMap((o) => [o, o.outro!]).map((o) => [o.nome, o.dano, o.teste, o.cabeA(15)]), [["Lança", "1d6+2", "+3", false], ["Lança", "1d6+2", "+2", true]]);
 igual("escudo e munição não atacam", [6, 7].map((escolha) => armaDoArsenal(ef("material_arsenal", { escolha }))), [null, null]);
 
 // ── No dano

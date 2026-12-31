@@ -222,9 +222,9 @@ async function main() {
         const lista = await mirar("Sentinela", /Facas de Arremesso/), mao = t(j, "combate-modo-corpo_a_corpo"), solta = t(j, "combate-modo-arremesso");
         registrar("O1 (ao lado, a faca é uma linha só)", lista.match(/Facas de Arremesso/gi)?.length === 1 && !/, (arremesso|corpo a corpo)/i.test(lista), lista.slice(0, 300));
         const linha = () => texto(cartao.locator(".atw.on .atk"));
-        registrar("O2 (abre no corpo a corpo: Luta, 1d4+3, sem Rajada)", (await mao.getAttribute("aria-pressed")) === "true" && /Luta \+6/.test(await linha()) && /1d4\+3/.test(await linha()) && (await t(j, "combate-rajada").count()) === 0, await linha()); await foto("o2-mao", j);
+        registrar("O2 (abre no corpo a corpo: Luta, 1d4+3, sem Rajada)", (await mao.getAttribute("aria-pressed")) === "true" && /Arremesso \+6 /.test(await linha()) && !/Corpo|Luta/.test(await linha()) && /1d4\+3/.test(await linha()) && (await t(j, "combate-rajada").count()) === 0, await linha()); await foto("o2-mao", j);
         await solta.click();
-        registrar("O3 (Arremesso: Pontaria, 1d6+3 e a Rajada)", (await solta.getAttribute("aria-pressed")) === "true" && /Pontaria \+6/.test(await linha()) && /1d6\+3/.test(await linha()) && (await t(j, "combate-rajada").count()) === 1, await linha()); await foto("o3-arremesso", j);
+        registrar("O3 (Arremesso: Pontaria, 1d6+3 e a Rajada)", (await solta.getAttribute("aria-pressed")) === "true" && /Arremesso \+6 /.test(await linha()) && !/Corpo|Pontaria/.test(await linha()) && /1d6\+3/.test(await linha()) && (await t(j, "combate-rajada").count()) === 1, await linha()); await foto("o3-arremesso", j);
         const longe = await atacar(); registrar("O4 (o servidor grava o arremesso)", longe.corpoACorpo === false && longe.projetil === true && longe.danoFormula === "1d6+3" && longe.periciaAtaque === "Pontaria", [longe.danoFormula, longe.periciaAtaque, longe.projetil]); await recusar();
         await vez(); await mirar("Sentinela", /Facas de Arremesso/); const perto = await atacar();
         registrar("O5 (e o corpo a corpo)", perto.corpoACorpo === true && perto.danoFormula === "1d4+3" && perto.periciaAtaque === "Luta", [perto.danoFormula, perto.periciaAtaque]); await recusar();

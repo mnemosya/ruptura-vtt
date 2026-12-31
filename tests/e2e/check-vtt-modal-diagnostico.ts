@@ -390,7 +390,7 @@ async function main() {
   {
     await abrirPorBotaoBarra();
     await continuarParaPosicionar(page, "Volta Editar Fecha");
-    const semVoltar = (await page.locator(".rv-btn", { hasText: "Voltar para editar" }).count()) === 0;
+    const semVoltar = (await page.locator(".botao", { hasText: "Voltar para editar" }).count()) === 0;
     registrar(
       "G1 (posicionando: a única saída hoje é Esc — TOK-06 é a decisão pendente)",
       semVoltar,
@@ -524,7 +524,7 @@ async function main() {
     const abortou = await pararDeAbortar();
     registrar("N1 (falha de rede ao criar: fase vira 'erro', nunca fica presa em 'enviando')", abortou && virouErro, `abortou=${abortou}, virouErro=${virouErro}`);
 
-    const cancelarHabilitado = !(await page.locator(".rv-btn", { hasText: "Cancelar (Esc)" }).isDisabled());
+    const cancelarHabilitado = !(await page.locator(".botao", { hasText: "Cancelar (Esc)" }).isDisabled());
     registrar("N2 (depois da falha de rede, 'Cancelar' volta a ficar habilitado)", cancelarHabilitado, `habilitado=${cancelarHabilitado}`);
 
     await page.keyboard.press("Escape");

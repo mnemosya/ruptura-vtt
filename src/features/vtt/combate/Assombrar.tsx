@@ -96,7 +96,7 @@ export function useAssombrar(x: {
     const c = x.centroDe(oLado.em), q = x.lugarNoPalco(oLado.em), rumo = c && ponteiro ? rumoEntre(c, ponteiro) : null, largar = () => { setPedido(null); setDepois((s) => new Set(s).add(chaveDe(oLado))); };
     return {
       linhas, mirando: true,
-      faixa: <Moldura testid="assombrar-lado" livre={x.livreEm(oLado.em)}><div className="inf"><Espera>Assombrar: clique de que lado a sombra vem</Espera><Vao /><button type="button" className="u bt" onClick={largar} data-testid="assombrar-depois">Depois</button></div></Moldura>,
+      faixa: <Moldura testid="assombrar-lado" livre={x.livreEm(oLado.em)}><div className="inf"><Espera>Assombrar: clique de que lado a sombra vem</Espera><Vao /><button type="button" className="botao botao--neutro botao--outline" onClick={largar} data-testid="assombrar-depois">Depois</button></div></Moldura>,
       mira: <MiraDoMovimento onApontar={(a, b) => setPonteiro(x.paraPonto(a, b))} onSair={() => setPonteiro(null)} onLargar={largar} onConfirmar={(a, b) => {
         const onde = x.paraPonto(a, b);
         if (!c || !onde || x.ocupada) return;
@@ -105,7 +105,7 @@ export function useAssombrar(x: {
       desenho: q && <SombraEmVolta em={q} rumo={rumo} />,
     };
   }
-  if (faltaOLado) return { ...nada, faixa: <Moldura testid="assombrar-espera"><div className="inf p"><Espera>{deQuem(faltaOLado.de).nome} escolhe o lado da sombra</Espera><Vao /><button type="button" className="u bt" style={{ height: 34 }} onClick={() => setPor(chaveDe(faltaOLado))} data-testid="assombrar-por">Escolher por {deQuem(faltaOLado.de).nome}</button></div></Moldura> };
+  if (faltaOLado) return { ...nada, faixa: <Moldura testid="assombrar-espera"><div className="inf p"><Espera>{deQuem(faltaOLado.de).nome} escolhe o lado da sombra</Espera><Vao /><button type="button" className="botao botao--neutro botao--m" onClick={() => setPor(chaveDe(faltaOLado))} data-testid="assombrar-por">Escolher por {deQuem(faltaOLado.de).nome}</button></div></Moldura> };
   if (!dela || !quem || !emAcao || (respondida && !minha)) return nada;
 
   const { rumo } = dela.susto!, c = x.centroDe(dela.em), metros = andarDe(emAcao), soma = somaCognitiva(dela, rodada) ? dela.vertente ?? 0 : 0, dadoDoSusto = `1d6${soma ? `+${soma}` : ""}`;
@@ -120,20 +120,20 @@ export function useAssombrar(x: {
     const fugiu = respondida.susto!.resposta === "fugir", { volta } = respondida.susto!;
     return { ...nada, faixa: <Moldura testid="assombrar-feito">{topo(fugiu ? "Fugir" : "Ignorar")}
       <div className="inf p rna">{fugiu ? <Footprints size={18} strokeWidth={1.7} aria-hidden="true" /> : <EyeOff size={18} strokeWidth={1.7} aria-hidden="true" />}
-        <b>{quem.nome} {fugiu ? "foge da sombra" : "ignora a sombra"}</b><small>{fugiu ? `1 PA, ${metros} m para longe` : `${dadoDoSusto} no fim do turno, sem Reações`}</small><Vao />
-        <button type="button" className="u bt" style={{ height: 34 }} disabled={x.ocupada} data-testid="assombrar-desfazer" onClick={() => void conj.desfazerSusto(respondida.id).then((foi) => { if (foi && volta?.c) x.pousar(respondida.em, volta.c); })}><Undo2 size={15} strokeWidth={2} />Desfazer</button>
+        <b>{quem.nome} {fugiu ? "foge da sombra" : "ignora a sombra"}</b><small>{fugiu ? `${volta?.pago === 0 ? "" : "1 PA, "}${metros} m para longe` : `${dadoDoSusto} no fim do turno, sem Reações`}</small><Vao />
+        <button type="button" className="botao botao--neutro botao--m" disabled={x.ocupada} data-testid="assombrar-desfazer" onClick={() => void conj.desfazerSusto(respondida.id).then((foi) => { if (foi && volta?.c) x.pousar(respondida.em, volta.c); })}><Undo2 size={15} strokeWidth={2} />Desfazer</button>
       </div></Moldura> };
   }
-  if (!minha) return !x.narrador ? nada : { ...nada, faixa: <Moldura testid="assombrar-espera">{topo(`A sombra vem ${ladoDaSombra(rumo)}`)}<div className="inf p"><Espera>{quem.nome} responde à sombra</Espera><Vao /><button type="button" className="u bt" style={{ height: 34 }} onClick={() => setPor(`r:${chaveDe(dela)}`)} data-testid="assombrar-por">Responder por {quem.nome}</button></div></Moldura> };
+  if (!minha) return !x.narrador ? nada : { ...nada, faixa: <Moldura testid="assombrar-espera">{topo(`A sombra vem ${ladoDaSombra(rumo)}`)}<div className="inf p"><Espera>{quem.nome} responde à sombra</Espera><Vao /><button type="button" className="botao botao--neutro botao--m" onClick={() => setPor(`r:${chaveDe(dela)}`)} data-testid="assombrar-por">Responder por {quem.nome}</button></div></Moldura> };
 
-  const saldo = saldoDePa(trilha, emAcao), daPara = !!c && saldo >= 1 && Array.from({ length: 24 }, (_, i) => i * 15).some((d) => pontoDaFuga(c, d, rumo, metros, x.segmentos));
+  const custo = saldoDePa(trilha, emAcao) < 1 ? <s>1 PA</s> : "1 PA", daPara = !!c && Array.from({ length: 24 }, (_, i) => i * 15).some((d) => pontoDaFuga(c, d, rumo, metros, x.segmentos));
   const podem = respostasAoSusto(dela, rodada, daPara), n = teste?.chave === chaveDe(dela) ? Math.max(1, teste.cd - teste.bonus) : null;
   const destino = (p: PontoAxial | null) => (c && p ? pontoDaFuga(c, rumoEntre(c, p), rumo, metros, x.segmentos) : null);
   if (fugindo === dela.id && podem.includes("fugir")) {
     const fimDaqui = destino(ponteiro), para = fimDaqui && x.planejar(dela.em, fimDaqui) ? fimDaqui : null, a = c && x.noPalco(c), b = para && x.noPalco(para), raio = x.lugarNoPalco(dela.em)?.raio ?? 30, s = x.lugarNoPalco(dela.em);
     return {
       linhas, mirando: true,
-      faixa: <Moldura testid="assombrar-fuga" livre={x.livreEm(dela.em)}><div className="inf"><Espera>Fugir: clique para onde, {metros} m para longe da sombra</Espera><Vao /><button type="button" className="u bt" onClick={() => setFugindo(null)} data-testid="assombrar-voltar">Voltar</button></div></Moldura>,
+      faixa: <Moldura testid="assombrar-fuga" livre={x.livreEm(dela.em)}><div className="inf"><Espera>Fugir: clique para onde, {metros} m para longe da sombra</Espera><Vao /><button type="button" className="botao botao--neutro botao--outline" onClick={() => setFugindo(null)} data-testid="assombrar-voltar">Voltar</button></div></Moldura>,
       mira: <MiraDoMovimento onApontar={(q, r) => setPonteiro(x.paraPonto(q, r))} onSair={() => setPonteiro(null)} onLargar={() => setFugindo(null)} onConfirmar={(q, r) => {
         const fim = destino(x.paraPonto(q, r)), plano = fim && x.planejar(dela.em, fim);
         if (!c || !plano || x.ocupada) return;
@@ -146,8 +146,8 @@ export function useAssombrar(x: {
   }
   return { ...nada, faixa: <Moldura testid="assombrar-resposta">{topo(`A sombra vem ${ladoDaSombra(rumo)}`)}
     <div className="inf">
-      <button type="button" className="u opc t" disabled={x.ocupada || !podem.includes("fugir")} onClick={() => setFugindo(dela.id)} data-testid="assombrar-fugir"><Footprints size={19} strokeWidth={1.7} aria-hidden="true" />Fugir<em>1 PA</em><small>anda para longe</small></button>
-      <BotaoDeRolar className="u opc t" disabled={x.ocupada || saldo < 1} mao={{ tokenId: dela.em, dados: [{ lados: 10, cor: "#9fb4c7" }] }} onRolar={(forca) => void conj.responderSusto(dela.id, "confrontar", { forca })} data-testid="assombrar-confrontar"><Swords size={19} strokeWidth={1.7} aria-hidden="true" />Confrontar<small className="cu">1 PA</small>{n !== null && <em>{n > 10 ? "–" : n === 10 ? "10" : `${n}+`}</em>}<small>Vontade</small></BotaoDeRolar>
+      <button type="button" className="u opc t" disabled={x.ocupada || !podem.includes("fugir")} onClick={() => setFugindo(dela.id)} data-testid="assombrar-fugir"><Footprints size={19} strokeWidth={1.7} aria-hidden="true" />Fugir<em>{custo}</em><small>anda para longe</small></button>
+      <BotaoDeRolar className="u opc t" disabled={x.ocupada} mao={{ tokenId: dela.em, dados: [{ lados: 10, cor: "#9fb4c7" }] }} onRolar={(forca) => void conj.responderSusto(dela.id, "confrontar", { forca })} data-testid="assombrar-confrontar"><Swords size={19} strokeWidth={1.7} aria-hidden="true" />Confrontar<small className="cu">{custo}</small>{n !== null && <em>{n > 10 ? "–" : n === 10 ? "10" : `${n}+`}</em>}<small>Vontade</small></BotaoDeRolar>
       <button type="button" className="u opc t" disabled={x.ocupada} onClick={() => void conj.responderSusto(dela.id, "ignorar")} data-testid="assombrar-ignorar"><EyeOff size={19} strokeWidth={1.7} aria-hidden="true" />Ignorar<em>{dadoDoSusto}</em><small>no fim do turno</small></button>
     </div></Moldura> };
 }

@@ -16,7 +16,7 @@ import { FANTASMA, FIO, IMPULSO, SINTONIA } from "./arsenalNoMapa";
 import { recuperaFantasma } from "./familias";
 import { type Efeito, type MudancaDeEfeito, efeitoNovo, por, semEfeito, vencer } from "./efeitos";
 import { GAIOLA, MANADA, MARIONETE, REDLINE, ULTIMO_CICLO } from "./magias";
-import { ESTADO_LIMPO, deslocamento, espelhar, marcaNova, nomeSemSentidos, type Maquina, type Espelho, type EstadoDoCorpo, type Marca, type MudancaDeEstado, type Pedido, type Postura, type Queda, type ResultadoDoFim } from "./estado";
+import { ESTADO_LIMPO, comQueda, deslocamento, espelhar, estaForaDeAcao, marcaNova, movimentoDaQueda, nomeDaQueda, type Maquina, type Espelho, type EstadoDoCorpo, type Marca, type MudancaDeEstado, type Pedido, type Postura, type Queda, type ResultadoDoFim } from "./estado";
 import { type ItemSolto, desvencer, reabrirPrazos, vencerPrazos } from "./prazos";
 
 /** O alvo pode tentar de novo, com vantagem ou por causa disto, se sofreu dano. */
@@ -142,7 +142,7 @@ export type ComandoCombate =
   | { t: "abrirFim" } | { t: "fecharFim" }
   /** Só o servidor: a ficha mudou, alguém testou o Colapso, um pedido foi atendido. */
   | { t: "espelhar"; id: string; espelho: Espelho }
-  | { t: "queda"; id: string; queda: Queda | null }
+  | { t: "queda"; id: string; queda: Queda }
   /** Só o servidor: `por` causou dano em `id`, e talvez já uma condição. `nova`: ela não existia antes. `volta`: ela acaba no fim do próximo turno e volta a este nível. */
   | { t: "ferir"; id: string; por: string; condicao?: string; nova?: boolean; volta?: number }
   /** Só o servidor: sofreu dano, e uma magia que o prende pode ser testada de novo com vantagem. */
@@ -245,6 +245,9 @@ export const SEM_REACAO = -2;
 /** Metros de um Andar agora, com as condições. */
 export const andarDe = (p: Participante): number => deslocamento(p.estado, p.desloc);
 
+/** Quem caiu se move sem gastar PA. A máquina do Último Ciclo ainda usa a ação dela. */
+const caidoAndando = (p: Participante): boolean => estaForaDeAcao(p.estado) && !p.estado.maquina;
+
 export interface CustoDeMover {
   nome: string;
   pa: number;
@@ -258,12 +261,20 @@ export interface CustoDeMover {
   aviso?: string;
 }
 
+/** O motivo de quem não age. */
+export const incapazPor = (e: EstadoDoCorpo): { motivo: string } | null => (estaForaDeAcao(e) ? { motivo: nomeDaQueda(e) } : null);
+
 export const AVISO_CORRER = "–1 em ataques à distância neste turno";
 
 /** Arrastar o token: anda até onde dá, depois corre. A sobra do último deslocamento vem primeiro. */
 export function custoDeMover(p: Participante, metros: number): CustoDeMover {
   const n = Math.max(0, Math.round(metros));
   const a = andarDe(p);
+  if (caidoAndando(p)) {
+    // Quem caiu se move sem gastar PA nem abrir turno; quem é levado, também.
+    const como = movimentoDaQueda(p.estado), resta = p.mov?.sobra ?? a;
+    return { nome: como ?? "Deslocar", pa: 0, usos: 0, sobra: Math.max(0, resta - n), corre: false, ateSobra: como ? resta : Infinity, ateAndar: Infinity, ...(como && n > resta ? { aviso: `Até ${a} m por turno` } : {}) };
+  }
   const sobra = p.mov?.sobra ?? 0;
   const pa = 1 + (p.mov?.vezes ?? 0);
   const falta = n - sobra;
@@ -284,26 +295,28 @@ export interface OpcaoDeMover {
   pa: number;
   /** Longe demais para este jeito de se mover. */
   longe: boolean;
+  /** Por que não dá, com o alcance de quem se move. */
+  motivo?: string;
 }
 
-/** As linhas do menu do chão, para um ponto a `metros` de distância. */
-export function opcoesDeMover(p: Participante, metros: number): OpcaoDeMover[] {
-  const n = Math.round(metros);
+/** As linhas do menu do chão, para um ponto a `metros` de distância. `semTerreno`: os metros sem o custo do terreno difícil, que Manobrar e Saltar ignoram. */
+export function opcoesDeMover(p: Participante, metros: number, semTerreno = metros): OpcaoDeMover[] {
+  const n = Math.round(metros), direto = Math.round(semTerreno);
   const a = andarDe(p);
   const sobra = p.mov?.sobra ?? 0;
   const pa = 1 + (p.mov?.vezes ?? 0);
   const salto = SALTO[Math.min(SALTO.length - 1, Math.max(0, p.desloc - 10))];
   const livre = sobra > 0 && n <= sobra;
-  const op = (forma: FormaDeMover, nome: string, sub: string, custo: number, cabe: boolean): OpcaoDeMover =>
-    ({ forma, nome, sub, pa: custo, longe: !cabe || n < 1 });
+  const op = (forma: FormaDeMover, nome: string, sub: string, custo: number, cabe: boolean, alcance = ""): OpcaoDeMover =>
+    ({ forma, nome, sub, pa: custo, longe: !cabe || n < 1, ...(cabe ? {} : { motivo: a || forma === "saltar" ? `Longe demais: ${alcance}` : "Seu deslocamento está em 0" }) });
   return [
-    op("andar", "Andar", livre ? `Restam ${sobra} m do último` : `Até ${a} m`, livre ? 0 : pa, n <= a + sobra),
+    op("andar", "Andar", livre ? `Restam ${sobra} m do último` : `Até ${a} m`, livre ? 0 : pa, n <= a + sobra, `você anda até ${a + sobra} m`),
     n > 2 * a + sobra
-      ? op("correr", "Correr 2 vezes", "A segunda custa 1 PA a mais", 2 * pa + 1, n <= 4 * a + sobra)
+      ? op("correr", "Correr 2 vezes", "A segunda custa 1 PA a mais", 2 * pa + 1, n <= 4 * a + sobra, `você corre até ${4 * a + sobra} m`)
       : op("correr", "Correr", `Até ${2 * a} m, –1 nos tiros do turno`, pa, true),
-    op("manobrar", "Manobrar", `Até ${a} m, ignora terreno difícil`, pa, n <= a),
-    op("saltar", "Saltar", n === salto + 1 ? "Um metro além, com teste de Mobilidade" : `Até ${salto} m com impulso, metade parado`, pa, n <= salto + 1),
-    op("esconder", "Esconder-se", `Até ${Math.floor(a / 2)} m, fora da vista`, 1, n <= Math.floor(a / 2)),
+    op("manobrar", "Manobrar", `Até ${a} m, ignora terreno difícil`, pa, direto <= a, `você manobra até ${a} m`),
+    op("saltar", "Saltar", direto === salto + 1 ? "Um metro além, com teste de Mobilidade" : `Até ${salto} m com impulso, metade parado`, pa, direto <= salto + 1, `você salta até ${salto + 1} m, com teste`),
+    op("esconder", "Esconder-se", `Até ${Math.floor(a / 2)} m, fora da vista`, 1, n <= Math.floor(a / 2), `assim você anda até ${Math.floor(a / 2)} m`),
   ];
 }
 
@@ -313,6 +326,7 @@ function deslocar(p: Participante, metros: number, forma?: FormaDeMover): { pa: 
   const vezes = p.mov?.vezes ?? 0;
   const sobraAntes = p.mov?.sobra ?? 0;
   if (forma === "magia") return { pa: 0, mov: p.mov, correu: false };
+  if (caidoAndando(p)) return { pa: 0, mov: { vezes: 0, sobra: custoDeMover(p, metros).sobra, total: a, forma: "andar" }, correu: false };
   if (forma === "manobrar" || forma === "saltar") return { pa: 1 + vezes, mov: { vezes: vezes + 1, sobra: 0, total: a, forma: "andar" }, correu: false };
   if (forma === "esconder") return { pa: 1, mov: p.mov, correu: false };
   const c = custoDeMover(p, metros);
@@ -444,13 +458,13 @@ function mudar(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha {
     if (c.rodada !== e.rodada) return e;
     const n = trocar(e, id, (x) => ({ ...c.participante, nome: x.nome, lado: x.lado, incapaz: x.incapaz,
       // Condições, Colapso e Ferimentos são da ficha: o desfazer do turno não mexe neles.
-      estado: { ...c.participante.estado, ...desvencer(x.estado, c.participante.estado), ...juntarSoltos(x.estado, c.participante.estado), ferido: x.estado.ferido, queda: x.estado.queda, ferimentos: x.estado.ferimentos, pedidos: x.estado.pedidos, recarga: null } }));
+      estado: { ...c.participante.estado, ...desvencer(x.estado, c.participante.estado), ...juntarSoltos(x.estado, c.participante.estado), ferido: x.estado.ferido, queda: x.estado.queda, delirio: x.estado.delirio, ferimentos: x.estado.ferimentos, pedidos: x.estado.pedidos, recarga: null } }));
     const agindo = c.participante.aberto ? id : e.agindoId === id ? null : e.agindoId;
     return { ...n, agindoId: agindo ?? n.participantes.filter((x) => x.aberto).pop()?.id ?? null };
   }
   if (c.t === "maquina") return JSON.stringify(p.estado.maquina ?? null) === JSON.stringify(c.maquina) ? e : trocar(e, id, (x) => {
     const { maquina: _m, ...resto } = x.estado, estado: EstadoDoCorpo = c.maquina ? { ...resto, maquina: c.maquina } : resto;
-    return { ...x, estado, incapaz: x.incapaz ? { motivo: nomeSemSentidos(estado) } : null };
+    return { ...x, estado, incapaz: x.incapaz ? { motivo: nomeDaQueda(estado) } : null };
   });
   if (c.t === "preferida") return p.defesaPreferida === c.defesa ? e : trocar(e, id, (x) => ({ ...x, defesaPreferida: c.defesa }));
   if (c.t === "reacoes") return trocar(e, id, (x) => ({ ...x, reacoesGastas: limitar(c.gastas, x.reacoesTotal) }));
@@ -484,15 +498,15 @@ function mudar(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha {
     };
   });
   if (c.t === "atendido") return noEstado(e, id, (x) => ({ pedidos: x.pedidos.filter((q) => q.id !== c.pedidoId) }));
-  if (c.t === "queda") return noEstado(e, id, () => ({ queda: c.queda }));
+  if (c.t === "queda") return trocar(e, id, (x) => { const estado = comQueda(x.estado, c.queda); return { ...x, estado, incapaz: incapazPor(estado) }; });
   if (c.t === "pedir" || c.t === "conter") {
     if (!e.participantes.some((x) => x.id === c.alvo)) return e;
     return gastarPa(noEstado(e, c.alvo, (x) => (c.t === "conter" ? { contido: e.rodada } : { pedidos: [...x.pedidos.filter((q) => q.id !== c.pedido.id), c.pedido] })), id, c.pa);
   }
   if (c.t === "espelhar") {
-    const { estado, acordou, caiu } = espelhar(p.estado, c.espelho, p.lado === "pj", e.rodada, !!e.fim);
-    const incapaz = estado.queda || estado.cond.inconsciente ? { motivo: nomeSemSentidos(estado) } : null;
-    let n = trocar(e, id, (x) => ({ ...x, estado, incapaz }));
+    const { estado, acordou, caiu } = espelhar(p.estado, c.espelho, p.lado === "pj", e.rodada);
+    // O que andou de pé não conta no que se arrasta, nem o contrário.
+    let n = trocar(e, id, (x) => ({ ...x, estado, incapaz: incapazPor(estado), ...(caiu || acordou ? { mov: null } : {}) }));
     if (caiu && p.aberto) n = fechar(n, id);
     // Quem caiu solta quem segurava; quem acorda só tem 1 PA até a rodada virar.
     if (acordou) n = trocar(n, id, (x) => ({ ...x, paGasto: 0, aberto: false, encerrou: false, estado: { ...x.estado, limite: 1 } }));
@@ -532,15 +546,15 @@ function mudar(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha {
   const deGraca = c.t === "acao" && !c.inteiro ? semCusto(e, id, c.pa) : null;
   if (deGraca) return deGraca;
   if (c.t === "acao") return abrir(trocar(e, id, (x) => ({ ...x, paGasto: limitar(x.paGasto + c.pa, x.paTotal) })), id);
-  const d = deslocar(p, c.metros, c.forma), contra = c.impulso ? e.efeitos.find((x) => x.id === c.impulso && x.em === id && x.magia === MANADA) : undefined;
+  const d = deslocar(p, c.metros, c.forma), caido = caidoAndando(p), contra = c.impulso && !caido ? e.efeitos.find((x) => x.id === c.impulso && x.em === id && x.magia === MANADA) : undefined;
   if (contra) {
     // O deslocamento custa 1 PA a mais; o dano, uma vez por rodada, quem rola é a mesa do narrador.
     d.pa += 1;
     if (contra.usadoEm !== e.rodada) e = { ...e, efeitos: e.efeitos.map((x) => (x === contra ? { ...x, usadoEm: e.rodada, deve: { rodada: e.rodada, dado: "1d4" } } : x)) };
   }
-  const andou = semCusto(e, id, d.pa);
+  const andou = caido ? null : semCusto(e, id, d.pa);
   if (andou) { e = andou; d.pa = 0; }
-  return (andou ? (x: EstadoTrilha) => x : (x: EstadoTrilha) => abrir(x, id))(trocar(e, id, (x) => ({
+  return (andou || caido ? (x: EstadoTrilha) => x : (x: EstadoTrilha) => abrir(x, id))(trocar(e, id, (x) => ({
     ...x, paGasto: limitar(x.paGasto + d.pa, x.paTotal), mov: d.mov, correu: x.correu || d.correu, andou: x.andou + Math.max(0, Math.round(c.metros)),
   })));
 }

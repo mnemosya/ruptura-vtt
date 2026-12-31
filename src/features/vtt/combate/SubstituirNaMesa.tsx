@@ -28,7 +28,7 @@ function Faixa({ testid, className = "fa", children }: { testid: string; classNa
   const lugar = useLugarDaFaixa();
   return <div {...lugar} className={className} role="dialog" aria-label="Usurpação" data-testid={testid}><div className="jb"><div className="ji">{children}</div></div></div>;
 }
-const icone = (a: AcaoDaMaquina) => (a.tipo === "arma" ? <IconeDaOpcao o={{ icone: a.arma?.nome ? { arma: a.arma.nome } : { desarmado: true } }} tam={18} tamArma={22} traco={1.7} />
+const icone = (a: AcaoDaMaquina) => (a.tipo === "arma" ? <IconeDaOpcao o={{ icone: a.arma?.nome ? { arma: a.arma.icone ?? a.arma.nome } : { desarmado: true } }} tam={18} tamArma={22} traco={1.7} />
   : a.tipo === "mirar" ? <Crosshair size={18} strokeWidth={1.7} aria-hidden="true" /> : <Footprints size={18} strokeWidth={1.7} aria-hidden="true" />);
 
 export function useSubstituir(x: {
@@ -85,7 +85,7 @@ export function useSubstituir(x: {
   })[0] ?? null;
   const linha = feito && (
     <div className="inf p rna" data-testid="substituir-feito"><IconeDaMagia magia={USURPACAO} tam={18} traco={1.7} /><b>Usurpação de {feito.r.por.nome}</b><small>O ataque de {feito.t.atacante.nome} deu lugar a {feito.s.nome}</small><Vao />
-      <button type="button" className="u bt" style={{ height: 34 }} disabled={tela.ocupada} onClick={() => void tela.desfazerSubstituir(feito.t)} data-testid="substituir-desfazer"><Undo2 size={15} strokeWidth={2} />Desfazer</button></div>
+      <button type="button" className="botao botao--neutro botao--m" disabled={tela.ocupada} onClick={() => void tela.desfazerSubstituir(feito.t)} data-testid="substituir-desfazer"><Undo2 size={15} strokeWidth={2} />Desfazer</button></div>
   );
   const feita = x.livre && linha ? <Faixa testid="substituir-faixa">{linha}</Faixa> : null, naNova = (grupoId: string) => (feito?.novo?.grupoId === grupoId ? linha : null);
   const nada = { naNova, abrir, mirando: false, faixa: null, feita, mira: null, cartao: null, desenho: null };
@@ -95,7 +95,7 @@ export function useSubstituir(x: {
   if (!acao) return { ...nada, cartao: ancora && (
     <Moldura ancora={ancora} folga={x.folgaDe(aberta.maquina)} tipo="sub" titulo={aberta.nome} sub={`No lugar do ataque · até ${aberta.pa} PA`} onFechar={() => setEscolha(null)}>
       <div className="ls">{aberta.acoes.map((a) => <Linha key={a.chave} icone={icone(a)} nome={a.nome} sub={a.sub} pa={a.pa} onClick={() => setEscolha({ ...aberta, acao: a })} />)}</div>
-      <div style={{ display: "flex", justifyContent: "flex-end" }}><button type="button" className="u bt" onClick={() => setEscolha(null)} data-testid="substituir-voltar">Voltar</button></div>
+      <div style={{ display: "flex", justifyContent: "flex-end" }}><button type="button" className="botao botao--neutro botao--outline botao--m" onClick={() => setEscolha(null)} data-testid="substituir-voltar">Voltar</button></div>
     </Moldura>
   ) };
 
@@ -105,7 +105,7 @@ export function useSubstituir(x: {
   const para = andar ? chegada(ponteiro?.ponto ?? null) : ponteiro?.alvo ? x.centroDe(ponteiro.alvo) : null, a = c && x.noPalco(c), b = para && x.noPalco(para), raio = x.folgaDe(andar ? aberta.maquina : ponteiro?.alvo ?? aberta.maquina);
   return {
     ...nada, mirando: true,
-    faixa: <Faixa testid="substituir-mira" className="fa mi"><div className="inf"><Espera>{acao.nome}: {andar ? `clique para onde, até ${ate} m` : `clique no alvo${ate === null ? "" : `, até ${ate} m`}`}</Espera><Vao /><button type="button" className="u bt" onClick={largar} data-testid="substituir-cancelar">Voltar</button></div></Faixa>,
+    faixa: <Faixa testid="substituir-mira" className="fa mi"><div className="inf"><Espera>{acao.nome}: {andar ? `clique para onde, até ${ate} m` : `clique no alvo${ate === null ? "" : `, até ${ate} m`}`}</Espera><Vao /><button type="button" className="botao botao--neutro botao--outline" onClick={largar} data-testid="substituir-cancelar">Voltar</button></div></Faixa>,
     mira: <MiraDoMovimento sobreAlvo={!!ponteiro?.alvo} onLargar={largar} onSair={() => setPonteiro(null)} onApontar={(q, r) => setPonteiro({ ponto: x.paraPonto(q, r), alvo: andar ? null : serve(x.tokenEm(q, r)) })} onConfirmar={(q, r) => {
       if (tela.ocupada || !c) return;
       const destino = andar ? chegada(x.paraPonto(q, r)) : null, alvo = andar ? null : serve(x.tokenEm(q, r));

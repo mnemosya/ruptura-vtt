@@ -46,7 +46,7 @@ export type PintorDoCombate = ReturnType<typeof criarPintorDoCombate>;
 const ENTRE_ETIQUETAS = 27;
 /** Se a cena não vier, o token não fica preso onde estava. */
 const PRESO_S = 20;
-const POR_CIMA = ".rv-token-pv, .rv-token-pe, .rv-token-nome, .rv-token-ja-agiu, .vt-selo, .tm-selo";
+const POR_CIMA = ".rv-token-pv, .rv-token-pe, .rv-token-nome, .rv-token-ja-agiu, .rv-token-riscado, .vt-selo, .tm-selo";
 /** Com símbolos sobre o token, a etiqueta sobe para não cobrir nenhum. */
 const SOBRE_OS_SIMBOLOS = 16;
 const COR_DO_ANEL = { ruim: "255,226,231", bom: "92,200,255" };

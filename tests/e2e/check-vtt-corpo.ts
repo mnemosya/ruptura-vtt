@@ -122,7 +122,7 @@ async function main(): Promise<void> {
     item("armas_armas_corpo_a_corpo_faca", "Faca", "arma"), item("armas_pistola_pesada", "Pistola pesada", "arma", { municaoAtual: 6 }), item("armas_espada_longa", "Espada longa", "arma", { estado: "mochila" }), item("armas_pistola", "Munição de pistola", "municao", { estado: "mochila", quantidade: 20 })] });
   const vesperaId = await ficha("Véspera", jogador.id, { atributos: { corpo: 1 }, pericias: { reflexos: 2 }, inventario: [
     item("farmacia_kit_de_estabilizacao_pv", "Kit de Estabilização", "farmacia", { estado: "acesso_rapido" }), item("farmacia_injetor_nanocurativo", "Injetor nanocurativo", "farmacia", { estado: "acesso_rapido" })] });
-  const capatazId = await ficha("Capataz", narrador.id, { atributos: { corpo: 2 }, pericias: { luta: 3, reflexos: 1 }, inventario: [item("armas_espada_longa", "Espada longa", "arma")] });
+  const capatazId = await ficha("Capataz", narrador.id, { niveis_vertente: {}, atributos: { corpo: 2 }, pericias: { luta: 3, reflexos: 1 }, inventario: [item("armas_espada_longa", "Espada longa", "arma")] });
   // Os PN olham para os PJ: pelas costas, o Ponto cego entraria sozinho nas contas.
   const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, direcao: 0, visivel: true };
   const { data: tokens, error: e2 } = await admin.from("vtt_tokens").insert([
@@ -194,8 +194,9 @@ async function main(): Promise<void> {
     const montar = async (f: (e: Trilha) => void) => { const e = (await trilha())!; f(e); await admin.from("vtt_turn_tracks").update({ estado: e }).eq("scene_id", sceneId); await n.waitForTimeout(700); };
     const porPv = async (charId: string, mudar: (c: Record<string, any>) => Record<string, any>) => { const c = await fichaDe(charId); const { error } = await admin.from("characters").update({ payload: mudar(c) }).eq("id", charId); if (error) console.log(`   (a ficha não gravou: ${error.message})`); };
     const fichaCheia = (c: Record<string, any>) => ({ ...c, recursos_atuais: { ...c.recursos_atuais, pv: 13 }, colapso: null, condicoes_ativas: [] });
+    const CAIDO = { id: "caido-e2e", conditionId: "caido", nome: "Caído", ativa: true, aplicadaEm: new Date().toISOString() };
     const derruba = (seg = 0) => (c: Record<string, any>) => ({ ...c, recursos_atuais: { ...c.recursos_atuais, pv: 0 }, colapso: { ativo: true, tipo: "pv", segmentos: seg, estabilizado: false, iniciadoEm: new Date().toISOString() },
-      condicoes_ativas: [{ id: randomUUID(), conditionId: "inconsciente", nome: "Inconsciente", ativa: true, aplicadaEm: new Date().toISOString() }] });
+      condicoes_ativas: [{ id: randomUUID(), conditionId: "morrendo", nome: "Morrendo", origem: "Colapso físico", ativa: true, aplicadaEm: new Date().toISOString() }, CAIDO] });
     const parte = (k: string) => !process.env.PARTES || process.env.PARTES.split(",").includes(k);
 
     await n.keyboard.press("l");
@@ -223,12 +224,16 @@ async function main(): Promise<void> {
       registrar("col3 (o menu do aliado traz o Kit)", await naLista(j, "Kit de Estab").isVisible(), (await cartao(j).innerText()).replace(/\s+/g, " "));
       await j.keyboard.press("Escape");
       await t(n, "combate-avancar").click(); await esperarAte(async () => (await trilha())?.janela === "lentos"); await n.waitForTimeout(700);
-      await montar((e) => { e.participantes.find((x) => x.id === id("Kestrel"))!.estado.queda!.noFim = false; });
+      await montar((e) => { e.participantes.find((x) => x.id === id("Kestrel"))!.estado.queda!.desde = 0; });
       await t(n, "combate-avancar").click();
       registrar("col4 (passar a rodada abre o fim da rodada)", (await esperarAte(async () => (await t(j, "combate-fim").count()) === 1 && (await t(n, "combate-fim").count()) === 1)) !== null, "");
       await agir(j, "Kestrel"); await foto("col4-fim-j", j); await foto("col4-fim-n", n);
       await rolar(j, t(j, "combate-colapso-rolar"));
-      const testou = await esperarAte(async () => !!(await de("Kestrel")).estado.queda?.teste, 15000), q = (await de("Kestrel")).estado.queda;
+      // Magista que falha com o Dado Normal e passaria com o de Sobrecarga escolhe: aqui fica com o Normal.
+      const troca = t(j, "combate-colapso-normal"), feito = async () => !!(await de("Kestrel")).estado.queda?.teste;
+      await esperarAte(async () => (await feito()) || (await troca.count()) === 1, 15000);
+      if (await troca.count()) { console.log(`   (ofereceu a troca: ${(await t(j, "combate-fim").innerText()).replace(/\s+/g, " ")})`); await foto("col5-troca-j", j); await troca.click(); }
+      const testou = await esperarAte(feito, 15000), q = (await de("Kestrel")).estado.queda;
       await n.waitForTimeout(600); await foto("col5-testou-j", j);
       registrar("col5 (o próprio jogador rola, e o marcador segue a regra)", testou !== null && q!.teste!.passou === (q!.teste!.dado + 3 >= 8) && q!.seg === (q!.teste!.passou ? 0 : 1), JSON.stringify(q?.teste));
       await t(n, "combate-fim-botao").click();
@@ -240,7 +245,7 @@ async function main(): Promise<void> {
       registrar("col7 (o Kit para o marcador: 1 PA de sacar e 2 de usar)", (await esperarAte(async () => (await de("Kestrel")).estado.queda?.estavel === true && (await fichaDe(kestrelId)).colapso?.estabilizado === true, 12000)) !== null && (await de("Véspera")).paGasto === 3, `${(await de("Véspera")).paGasto} PA ${JSON.stringify([(await de("Kestrel")).estado.queda, (await de("Kestrel")).estado.pedidos, (await fichaDe(kestrelId)).colapso])}`);
       await agir(j, "Kestrel"); await foto("col7-parado", j);
       // Cura: volta Caído, com 1 PA.
-      await porPv(kestrelId, (c) => ({ ...c, recursos_atuais: { ...c.recursos_atuais, pv: 4 }, colapso: { ...c.colapso, ativo: false, ultimoEvento: "encerrado_cura" }, condicoes_ativas: [] }));
+      await porPv(kestrelId, (c) => ({ ...c, recursos_atuais: { ...c.recursos_atuais, pv: 4 }, colapso: { ...c.colapso, ativo: false, ultimoEvento: "encerrado_cura" }, condicoes_ativas: [CAIDO] }));
       registrar("col8 (curado, acorda Caído e com 1 PA)", (await esperarAte(async () => { const x = await de("Kestrel"); return !x.estado.queda && !!x.estado.cond.caido && x.estado.limite !== null; }, 9000)) !== null, JSON.stringify((await de("Kestrel")).estado));
       await foto("col8-acordou", j);
       // O último teste é na hora em que o marcador enche.
@@ -248,6 +253,44 @@ async function main(): Promise<void> {
       registrar("col9 (marcador cheio pede o último teste na hora)", (await esperarAte(async () => (await t(j, "combate-fim").count()) === 1, 9000)) !== null, await t(j, "combate-fim").innerText().catch(() => ""));
       await foto("col9-ultimo", j);
       await porPv(kestrelId, fichaCheia); await n.waitForTimeout(2500);
+    }
+
+    if (parte("duplo")) {
+      // Os dois Colapsos numa magista: dois marcadores, a troca pelo Dado de Sobrecarga e o Fingir-se de morto.
+      const agoraIso = () => new Date().toISOString();
+      const colapso = (tipo: "pv" | "pe") => ({ ativo: true, tipo, segmentos: 0, estabilizado: false, iniciadoEm: `2026-12-30T10:00:0${tipo === "pv" ? 1 : 2}.000Z` });
+      await porPv(kestrelId, (c) => ({ ...c, niveis_vertente: { cinetica: 1 }, sobrecarga_usada_dia: 0, recursos_atuais: { ...c.recursos_atuais, pv: 0, pe: -7 }, colapso: colapso("pv"), colapso_simultaneo: colapso("pe"),
+        condicoes_ativas: [CAIDO, { id: "m-e2e", conditionId: "morrendo", nome: "Morrendo", origem: "Colapso físico", ativa: true, aplicadaEm: agoraIso() }, { id: "d-e2e", conditionId: "delirando", nome: "Delirando", origem: "Colapso mental", ativa: true, aplicadaEm: agoraIso() }] }));
+      await agir(j, "Kestrel");
+      registrar("dup1 (dois marcadores na tela)", (await esperarAte(async () => (await t(j, "combate-marcador").count()) === 2, 9000)) !== null, (await t(j, "combate-caido").innerText().catch(() => "")).replace(/\s+/g, " "));
+      await abrir(j, "Kestrel"); await t(j, "combate-caido-fingir").waitFor({ timeout: 9000 }).catch(() => {}); await foto("dup1-caido", j);
+      const menu = (await cartao(j).innerText().catch(() => "")).replace(/\s+/g, " ");
+      registrar("dup2 (só se arrasta ou finge)", /Arrastar-se/.test(menu) && /Fingir-se de morto/.test(menu), menu);
+      await t(j, "combate-caido-fingir").click(); await n.waitForTimeout(400); await foto("dup2-fingir", j);
+      await rolar(j, t(j, "combate-tentar"));
+      await rolar(n, n.getByRole("button", { name: /Rolar Percep/i }));
+      const libera = n.getByRole("button", { name: /^Liberar/i });
+      await esperarAte(async () => (await n.getByText(/acredita/i).count()) > 0 || (await libera.count()) > 0, 12000);
+      if (await libera.count()) await libera.first().click();
+      registrar("dup3 (o teste diz quem acredita)", (await esperarAte(async () => (await j.getByText(/acredita/i).count()) > 0, 12000)) !== null && (await de("Kestrel")).paGasto === 0, await j.getByText(/acredita/i).first().innerText().catch(() => ""));
+      await foto("dup3-fingiu", j); await foto("dup3-fingiu-n", n);
+      for (const p of [n, j]) await p.locator('[data-testid="combate-prova"]').getByRole("button", { name: /Fechar|Concluir|Ok/i }).first().click({ timeout: 1500 }).catch(() => {});
+      const abrirTestes = () => montar((e) => { e.fim = []; const x = e.participantes.find((q) => q.id === id("Kestrel"))!.estado as any; for (const q of [x.queda, x.delirio]) Object.assign(q, { desde: 0, teste: null, seg: 0, resistiu: false, estavel: false, fim: null }); });
+      let trocou = false, vezes = 0;
+      for (; vezes < 14 && !trocou; vezes++) {
+        await porPv(kestrelId, (c) => ({ ...c, colapso: { ...c.colapso, ...colapso("pv") }, colapso_simultaneo: { ...c.colapso_simultaneo, ...colapso("pe") } })); await abrirTestes();
+        const linha = t(j, `combate-colapso-${id("Kestrel")}-corpo`); await linha.waitFor({ timeout: 9000 });
+        if (!vezes) { registrar("dup4 (um teste para cada Colapso)", (await t(j, "combate-colapso-rolar").count()) === 2, (await t(j, "combate-fim").innerText()).replace(/\s+/g, " ")); await foto("dup4-testes", j); }
+        await rolar(j, linha.getByTestId("combate-colapso-rolar"));
+        await esperarAte(async () => (await t(j, "combate-colapso-sobrecarga").count()) === 1 || !!(await de("Kestrel")).estado.queda?.teste, 12000);
+        if (!(await t(j, "combate-colapso-sobrecarga").count())) continue;
+        await foto("dup5-troca", j); await t(j, "combate-colapso-sobrecarga").click(); trocou = true;
+        const ok = await esperarAte(async () => (await de("Kestrel")).estado.queda?.teste?.passou === true, 15000);
+        registrar("dup5 (trocar passa no teste e custa 1 Sobrecarga)", ok !== null && (await fichaDe(kestrelId)).sobrecarga_usada_dia === 1, JSON.stringify([(await de("Kestrel")).estado.queda?.teste, (await fichaDe(kestrelId)).sobrecarga_usada_dia]));
+      }
+      if (!trocou) console.log(`   (dup5 não saiu em ${vezes} rolagens)`);
+      await montar((e) => { e.fim = null; });
+      await porPv(kestrelId, (c) => ({ ...fichaCheia(c), colapso_simultaneo: null, niveis_vertente: {}, recursos_atuais: { ...c.recursos_atuais, pv: 13, pe: 10 } })); await n.waitForTimeout(2000);
     }
 
     if (parte("fim")) {
@@ -382,9 +425,8 @@ async function main(): Promise<void> {
       await t(n, "prova-desfazer").click();
       registrar("mir4 (desfazer tira a Mira e devolve o PA)", (await esperarAte(async () => { const x = await de("Kestrel"); return !x.estado.marcas.length && x.paGasto === 0; })) !== null, "");
       await some(); await agir(j, "Kestrel"); await abrir(j, "Capataz"); await naLista(j, "Usar Perícia").click(); await j.waitForTimeout(250); await foto("mir5-pericia", j);
-      registrar("mir5 (Usar Perícia espera a escolha)", await t(j, "combate-tentar").isDisabled(), "");
-      await cartao(j).locator(".pgr button").first().click(); await somar(j, 0); await cartao(j).getByRole("button", { name: /Aumentar.*modificador/i }).click();
-      for (let i = 0; i < 9; i++) await cartao(j).getByRole("button", { name: /Aumentar.*modificador/i }).click();
+      registrar("mir5 (Usar Perícia espera a escolha)", (await t(j, "combate-tentar").count()) === 0, "");
+      await cartao(j).locator(".pgr button").first().click(); await foto("mir5-escolhida", j); await somar(j, 10); await foto("mir5-ajuste", j);
       await rolar(j, t(j, "combate-tentar")); await t(n, "prova-cd-10").click({ timeout: 15000 }); await prova(n).getByRole("button", { name: /–1 para Capataz/ }).click(); await foto("mir6-muda", n); await t(n, "prova-liberar").click();
       registrar("mir6 (–1 para o Capataz no próximo teste)", (await esperarAte(async () => (await de("Capataz")).estado.marcas.some((m) => m.valor === -1))) !== null, JSON.stringify((await de("Capataz")).estado.marcas));
       await foto("mir7-j", j); await some(); await limparEstado();
@@ -488,14 +530,14 @@ async function main(): Promise<void> {
       const mais = () => t(n, "troca-cd").getByRole("button", { name: "Aumentar CD" }), menos = () => t(n, "troca-cd").getByRole("button", { name: "Diminuir CD" });
       const campo = t(n, "troca-cd").getByRole("textbox", { name: "CD do ataque" }), valorDaCd = () => campo.inputValue();
       await atacar(j, "Vigia", "Pistola", -14); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await foto("cd1-conferir", n);
-      registrar("cd1 (sem defesa, a faixa mostra CD 9 e a falha)", (await valorDaCd()) === "9" && /Falha/i.test(await faixa(n)), await faixa(n));
-      await mais().click(); await n.waitForTimeout(200); registrar("cd2 (o narrador sobe a CD antes de liberar)", (await valorDaCd()) === "10", await faixa(n));
-      await t(n, "troca-liberar").click(); await esperarAte(async () => (await ultima())?.cdDoAtaque === 10, 12000);
-      const x = (await ultima())!; registrar("cd3 (à distância, erra se não alcança a CD)", x.acertou === false && x.margem === x.totalAtaque - 10, JSON.stringify([x.totalAtaque, x.margem, x.acertou]));
-      await esperarAte(async () => /CD 10/i.test(await faixa(j)), 6000); await foto("cd3-errou-n", n); await foto("cd3-errou-j", j);
-      registrar("cd4 (o jogador vê a CD e não a muda)", /CD 10/i.test(await faixa(j)) && /Kestrel errou/.test(await faixa(n)) && (await t(j, "troca-cd").count()) === 0, await faixa(j));
+      registrar("cd1 (sem defesa, a faixa mostra CD 4 e a falha)", (await valorDaCd()) === "4" && /Falha/i.test(await faixa(n)), await faixa(n));
+      await mais().click(); await n.waitForTimeout(200); registrar("cd2 (o narrador sobe a CD antes de liberar)", (await valorDaCd()) === "5", await faixa(n));
+      await t(n, "troca-liberar").click(); await esperarAte(async () => (await ultima())?.cdDoAtaque === 5, 12000);
+      const x = (await ultima())!; registrar("cd3 (à distância, erra se não alcança a CD)", x.acertou === false && x.margem === x.totalAtaque - 5, JSON.stringify([x.totalAtaque, x.margem, x.acertou]));
+      await esperarAte(async () => /CD 5/i.test(await faixa(j)), 6000); await foto("cd3-errou-n", n); await foto("cd3-errou-j", j);
+      registrar("cd4 (o jogador vê a CD e não a muda)", /CD 5/i.test(await faixa(j)) && /Kestrel errou/.test(await faixa(n)) && (await t(j, "troca-cd").count()) === 0, await faixa(j));
       await menos().hover(); await n.waitForTimeout(10000); registrar("cd4b (com o ponteiro nela, a faixa espera)", (await t(n, "troca-cd").count()) === 1, "");
-      await menos().click(); registrar("cd5 (e muda depois, com a margem refeita)", (await esperarAte(async () => { const y = await ultima(); return y?.cdDoAtaque === 9 && y.margem === y.totalAtaque - 9; }, 9000)) !== null, JSON.stringify([(await ultima())!.cdDoAtaque, (await ultima())!.margem]));
+      await menos().click(); registrar("cd5 (e muda depois, com a margem refeita)", (await esperarAte(async () => { const y = await ultima(); return y?.cdDoAtaque === 4 && y.margem === y.totalAtaque - 4; }, 9000)) !== null, JSON.stringify([(await ultima())!.cdDoAtaque, (await ultima())!.margem]));
       await n.waitForTimeout(1500); registrar("cd5a (mudar a CD não fecha a faixa)", (await t(n, "troca-cd").count()) === 1, "");
       await campo.click(); await n.waitForTimeout(150); await n.keyboard.type("12"); await foto("cd5b-digitando", n); await n.keyboard.press("Enter");
       registrar("cd5b (digitar no número também muda)", (await esperarAte(async () => { const y = await ultima(); return y?.cdDoAtaque === 12 && y.margem === y.totalAtaque - 12; }, 9000)) !== null, String((await ultima())!.cdDoAtaque));
@@ -505,7 +547,7 @@ async function main(): Promise<void> {
       await n.mouse.move(5, 5); await n.waitForTimeout(10000); await novoTurno("Kestrel");
       await atacar(j, "Vigia", "Pistola", 6); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click(); await t(j, "troca-rolar-dano").waitFor({ timeout: 15000 });
       const antes = (await ultima())!.margem; await mais().click();
-      registrar("cd6 (acertou: a CD ainda muda até o dano)", (await esperarAte(async () => { const y = await ultima(); return y?.cdDoAtaque === 10 && y.margem === antes - 1; }, 9000)) !== null, `${antes} → ${(await ultima())!.margem}`);
+      registrar("cd6 (acertou: a CD ainda muda até o dano)", (await esperarAte(async () => { const y = await ultima(); return y?.cdDoAtaque === 5 && y.margem === antes - 1; }, 9000)) !== null, `${antes} → ${(await ultima())!.margem}`);
       await n.waitForTimeout(500); await foto("cd6-acertou-n", n); await foto("cd6-acertou-j", j); await rolar(j, t(j, "troca-rolar-dano")); await n.waitForTimeout(3000); await admin.from("vtt_tokens").update({ condicoes: [] }).eq("id", id("Vigia"));
     }
     if (parte("cdc")) {
@@ -538,7 +580,7 @@ async function main(): Promise<void> {
       await n.unroute("**/*"); if (abriu) { await rolar(n, t(n, "troca-esquivar")); registrar("ins3 (e a troca segue)", (await esperarAte(async () => (await t(n, "troca-esquivar").count()) === 0, 15000)) !== null, ""); }
     }
     if (parte("mun")) {
-      const inv = (c: Record<string, any>, nome: string) => c.inventario.find((i: any) => i.itemNome === nome), botao = t(j, `combate-municao-${inv(await fichaDe(kestrelId), "Pistola pesada").id}`);
+      const inv = (c: Record<string, any>, nome: string) => c.inventario.find((i: any) => i.itemNome === nome), botao = t(j, `combate-municao-${inv(await fichaDe(kestrelId), "Pistola pesada").id}`), dicaDaMunicao = () => j.locator(".rv-dica-portal > .rv-dica").last();
       // O PA mora também na ficha, e ela manda no combate quando muda.
       const pistola = (atual: number, onde: string, quantidade = 20) => (c: Record<string, any>) => ({ ...fichaCheia(c), estado_jogo: { ...c.estado_jogo, pa_gastos: 0, reacoes_usadas: 0 }, inventario: c.inventario.map((i: any) => (i.itemNome === "Pistola pesada" ? { ...i, municaoAtual: atual } : i.itemNome === "Munição de pistola" ? { ...i, estado: onde, quantidade } : i)) });
       const agora = async () => { const c = await fichaDe(kestrelId), x = await de("Kestrel"); return [inv(c, "Pistola pesada").municaoAtual, inv(c, "Munição de pistola")?.quantidade ?? 0, x.paGasto, (x as any).aberto]; };
@@ -550,9 +592,9 @@ async function main(): Promise<void> {
         const c = await fichaDe(kestrelId), x = await de("Kestrel"); if (inv(c, "Pistola pesada").municaoAtual !== atual || x.paGasto) console.log(`   (a preparação não ficou: ${JSON.stringify([await agora(), c.estado_jogo])})`);
       };
       await preparar(0, "acesso_rapido");
-      await abrir(j, "Capataz"); await botao.waitFor(); const max = Number((await botao.innerText()).split("/")[1].match(/\d+/)![0]);
+      await abrir(j, "Capataz"); await botao.waitFor(); await esperarAte(async () => (await botao.innerText()).startsWith("0/"), 9000); const max = Number((await botao.innerText()).split("/")[1].match(/\d+/)![0]);
       registrar("mun1 (vazia: a munição em laranja, no lugar do aviso)", /^0\//.test(await botao.innerText()) && !/Sem munição/.test(await cartao(j).innerText()) && (await botao.evaluate((e) => getComputedStyle(e).color)) === "rgb(255, 180, 94)", (await cartao(j).innerText()).replace(/\s+/g, " "));
-      await foto("mun1-vazia", j); registrar("mun1b (o balão diz que sai do Acesso Rápido)", /Recarregar do Acesso Rápido/.test((await botao.textContent()) ?? ""), (await botao.textContent()) ?? ""); await botao.hover(); await j.waitForTimeout(300); await foto("mun2-passando", j);
+      await foto("mun1-vazia", j); await botao.hover(); await dicaDaMunicao().waitFor(); registrar("mun1b (o balão diz que sai do Acesso Rápido)", /Recarregar do Acesso Rápido ?PA$/.test((await dicaDaMunicao().textContent()) ?? ""), (await dicaDaMunicao().textContent()) ?? ""); await foto("mun2-passando", j);
       await botao.click(); await eh("mun2 (1 PA do Acesso Rápido e a arma cheia)", [max, 20 - max, 1, true]);
       const cheia = await esperarAte(async () => /Desfazer/.test((await botao.getAttribute("aria-label")) ?? "") && (await botao.innerText()).startsWith(`${max}/`), 6000);
       registrar("mun3 (o cartão continua aberto e oferece desfazer)", cheia !== null, await botao.getAttribute("aria-label").catch(() => "sem botão") ?? "");
@@ -566,17 +608,17 @@ async function main(): Promise<void> {
       await t(n, "combate-troca").getByRole("button", { name: /recusar/i }).click({ timeout: 25000 });
       registrar("mun7b (recusado: volta o PA do ataque, fica o da recarga)", (await esperarAte(async () => (await de("Kestrel")).paGasto === 1, 12000)) !== null, `${(await de("Kestrel")).paGasto} PA`); await n.waitForTimeout(1000);
       await preparar(2, "mochila", 3);
-      await abrir(j, "Capataz"); await botao.hover(); await j.waitForTimeout(300); await foto("mun7-metade", j); registrar("mun7c (e aqui, da mochila)", /Recarregar da mochila/.test((await botao.textContent()) ?? ""), (await botao.textContent()) ?? ""); await botao.click(); await eh("mun8 (da Mochila: 2 PA, e a pilha acaba)", [5, 0, 2, true]);
+      await abrir(j, "Capataz"); await botao.hover(); await dicaDaMunicao().waitFor(); await foto("mun7-metade", j); registrar("mun7c (e aqui, da mochila)", /Recarregar da mochila/.test((await dicaDaMunicao().textContent()) ?? ""), (await dicaDaMunicao().textContent()) ?? ""); await botao.click(); await eh("mun8 (da Mochila: 2 PA, e a pilha acaba)", [5, 0, 2, true]);
       await esperarAte(async () => /Desfazer/.test((await botao.getAttribute("aria-label")) ?? ""), 6000); await botao.click(); await eh("mun9 (a pilha que acabou volta)", [2, 3, 0, false]);
       await j.keyboard.press("Escape"); await porPv(kestrelId, (c) => { const x = pistola(0, "mochila")(c); return { ...x, inventario: x.inventario.filter((i: any) => i.itemNome !== "Munição de pistola") }; }); await n.waitForTimeout(1500);
-      await abrir(j, "Capataz"); await botao.waitFor(); await botao.hover(); await j.waitForTimeout(300); await foto("mun8-sem", j);
-      const apagado = await botao.evaluate((e) => ({ icone: getComputedStyle(e.querySelector("svg")!).opacity, balao: getComputedStyle(e.querySelector(".di2")!).opacity, texto: e.querySelector(".di2")!.textContent, conta: e.textContent }));
-      registrar("mun10 (sem munição para repor: o ícone apaga e o balão diz por quê)", (await botao.getAttribute("aria-disabled")) === "true" && apagado.icone === "0.45" && apagado.balao === "1" && apagado.texto === "Sem munição no inventário" && !!apagado.conta?.startsWith("0/"), JSON.stringify(apagado));
+      await abrir(j, "Capataz"); await botao.waitFor(); await botao.hover(); await dicaDaMunicao().waitFor(); await foto("mun8-sem", j);
+      const apagado = { ...(await botao.evaluate((e) => ({ icone: getComputedStyle(e.querySelector("svg:last-of-type")!).opacity, conta: e.textContent }))), texto: await dicaDaMunicao().textContent() };
+      registrar("mun10 (sem munição para repor: o ícone apaga e o balão diz por quê)", (await botao.getAttribute("aria-disabled")) === "true" && apagado.icone === "0.45" && apagado.texto === "Sem munição no inventário" && !!apagado.conta?.startsWith("0/"), JSON.stringify(apagado));
       await botao.click({ force: true }); await j.waitForTimeout(800); registrar("mun11 (clicar nele não gasta PA nem abre a arma)", (await de("Kestrel")).paGasto === 0 && (await t(j, "combate-atacar").count()) === 0, `${(await de("Kestrel")).paGasto} PA`); await j.keyboard.press("Escape");
       const cartucheira = (estado: string) => (c: Record<string, any>) => { const x = pistola(0, "mochila")(c); return { ...x, inventario: [...x.inventario.filter((i: any) => i.itemNome !== "Munição de pistola" && i.itemNome !== "Cartucheira"), { ...item("ferramentas_cartucheira", "Cartucheira", "ferramenta", { estado }), aljava: { tipo: "cartucheira", capacidade: 50, autoalimentadora: false, stacks: [{ contentSlug: "armas_pistola", nome: "Munição de pistola", quantidade: 20 }] } }] }; };
       for (const [estado, texto] of [["mochila", "Cartucheira não equipada"], ["equipado", "Recarregar da cartucheira"]]) {
         await porPv(kestrelId, cartucheira(estado)); await n.waitForTimeout(1500); await abrir(j, "Capataz"); await botao.waitFor(); await botao.hover();
-        registrar(`mun12 (${texto})`, (await esperarAte(async () => ((await botao.textContent()) ?? "").includes(texto), 6000)) !== null, (await botao.textContent()) ?? ""); await j.waitForTimeout(300); await foto(`mun12-${estado}`, j); await j.keyboard.press("Escape");
+        registrar(`mun12 (${texto})`, (await esperarAte(async () => ((await dicaDaMunicao().textContent({ timeout: 2000 }).catch(() => "")) ?? "").includes(texto), 6000)) !== null, (await dicaDaMunicao().textContent({ timeout: 2000 }).catch(() => "")) ?? ""); await j.waitForTimeout(300); await foto(`mun12-${estado}`, j); await j.keyboard.press("Escape");
       }
     }
 //MAIS

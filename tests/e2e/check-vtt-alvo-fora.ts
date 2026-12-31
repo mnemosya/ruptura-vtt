@@ -3,7 +3,7 @@
  * magias, Mirar, Fintar e manobras; o que fica guardado até ser usado, solto
  * ou levado para o combate que começar.
  *
- * Uso: PORTA=3100 PARTE=mira|manobra|arma|ficha npx tsx tests/e2e/check-vtt-alvo-fora.ts   (FOTOS=<pasta> guarda telas)
+ * Uso: PORTA=3100 PARTE=mira|manobra|sobrecarga|resposta|defesa|arma|ficha npx tsx tests/e2e/check-vtt-alvo-fora.ts   (FOTOS=<pasta> guarda telas)
  * As partes não dependem uma da outra.
  */
 
@@ -82,7 +82,7 @@ async function abrirSessao(browser: Browser, email: string, campaignId: string):
 
   // Depois de uma edição, o servidor de desenvolvimento ainda compila a página.
   await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "load", timeout: 90000 });
-  await page.waitForSelector(".rv-ferramentas", { timeout: 30000 });
+  await page.waitForSelector(".rv-ferramentas", { timeout: 90000 });
   return { page, errosDeCanal, fechar: () => contexto.close() };
 }
 
@@ -125,7 +125,7 @@ async function main(): Promise<void> {
   const magias = ["biotica_febre"].map((spellSlug) => ({ id: randomUUID(), spellSlug, aprendidaEm: "2026-12-01T00:00:00Z" }));
   const corvoId = await ficha("Corvo", jogador.id, { ...(parte === "ficha" ? { progressao: { classe_id: "combatente", subclasse_id: "dissecador", ranking: "C" } } : {}), atributos: { corpo: 3, mente: 3 }, niveis_vertente: { biotica: 1 }, magias_aprendidas: magias, recursos_atuais: { pv: 60, mana: 60 }, inventario: armas() });
   const bentoId = await ficha("Bento", narrador.id, { inventario: [] });
-  const guardaId = await ficha("Guarda", narrador.id, { atributos: { corpo: 1 }, recursos_atuais: { pv: 60 }, inventario: armas() });
+  const guardaId = await ficha("Guarda", narrador.id, { atributos: { corpo: 1 }, ...(parte === "defesa" ? { niveis_vertente: { biotica: 1 } } : {}), recursos_atuais: { pv: 60 }, inventario: armas() });
   const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true };
   const { data: tokens, error: e2 } = await admin.from("vtt_tokens").insert([
     { ...comum, character_id: corvoId, nome: "Corvo", sigla: "CO", lado: "pj", q: 7, r: 9 },
@@ -239,6 +239,100 @@ async function main(): Promise<void> {
       registrar("B6b (e o próximo golpe ganha Alvo Caído)", (await esperarAte(async () => /Alvo Caído/.test(await cartao(j).innerText()), 12000)) !== null, junto(await cartao(j).innerText()));
       await admin.from("characters").update({ payload: { ...(await payload(guardaId)), condicoes_ativas: [] } }).eq("id", guardaId);
       registrar("B6c (levantou pela ficha: o +1 sai)", (await esperarAte(async () => !/Alvo Caído/.test(await cartao(j).innerText()), 25000)) !== null, junto(await cartao(j).innerText()));
+    }
+
+    // Os dados caem de verdade; só o que vai para o servidor é trocado, para a escolha importar.
+    const enviado: string[] = [];
+    /** `doPn`: a defesa do PN sai da tela de quem atacou. */
+    const forcar = async (p: Page, normal: number, outro: number, doPn = [normal, outro]) => { await p.unroute("**/mesas/**"); await p.route("**/mesas/**", (r) => {
+      const b = r.request().method() === "POST" ? r.request().postData() ?? "" : "";
+      if (!/"dado":\d+/.test(b) || !/"dadoSobrecarga"/.test(b)) return r.fallback();
+      enviado.push(b.match(/"dado":\d+|"dadoSobrecarga":(?:\d+|null)/g)!.join(" "));
+      const [um, dois] = /"defesas":/.test(b) ? doPn : [normal, outro];
+      return r.fallback({ postData: b.replace(/"dado":\d+/, `"dado":${um}`).replace(/"dadoSobrecarga":\d+/, `"dadoSobrecarga":${dois}`) });
+    }); };
+    const pontos = async () => ((await payload(corvoId)) as { sobrecarga_usada_dia?: number }).sobrecarga_usada_dia ?? 0, ve = async (p: Page, qual: string) => (await t(p, qual).count()) === 1;
+    const tentar = async (p: Page) => { await t(p, "combate-tentar").waitFor({ timeout: 60000 }); await rolar(p, t(p, "combate-tentar")); };
+    if (!parte || parte === "sobrecarga") {
+      await forcar(j, 1, 10); await forcar(n, 6, 6);
+      const antes = await pontos();
+      await direito(j, "Guarda"); await t(j, "combate-manobra-agarrar").click({ timeout: 25000 }); await foto("s1-cartao", j); await tentar(j);
+      const abriu = await esperarAte(() => ve(j, "prova-sobrecarga"), 60000); await foto("s2-escolha-j", j); await foto("s2-escolha-n", n);
+      registrar("S1 (Agarrar rola os dois dados, e quem agiu escolhe)", abriu !== null && /"dado":\d+ "dadoSobrecarga":\d+/.test(enviado[0] ?? "") && (await ve(j, "prova-ficar")) && !(await ve(n, "prova-sobrecarga")), JSON.stringify([enviado, junto((await prova(j).allInnerTexts()).join(" "))]));
+      registrar("S2 (nada vale antes da escolha)", !(await tem(guardaId, "agarrado")) && (await pontos()) === antes, String(await pontos()));
+      await t(j, "prova-sobrecarga").click();
+      registrar("S3 (trocar cobra 1 ponto e a manobra pega)", (await acaba("agarrar")) !== null && (await esperarAte(() => tem(guardaId, "agarrado"), 8000)) !== null && (await pontos()) === antes + 1, `${antes} -> ${await pontos()}`); await foto("s3-pegou", j);
+      await t(n, "prova-desfazer").click({ timeout: 45000 });
+      registrar("S4 (desfazer devolve o ponto)", (await esperarAte(async () => (await pontos()) === antes && !(await tem(guardaId, "agarrado")), 20000)) !== null, String(await pontos()));
+      await j.waitForTimeout(6000); await direito(j, "Guarda"); await t(j, "combate-manobra-agarrar").click({ timeout: 25000 }); await tentar(j);
+      await t(j, "prova-ficar").click({ timeout: 60000 });
+      registrar("S5 (ficar com o Normal não cobra)", (await acaba("agarrar")) !== null && !(await tem(guardaId, "agarrado")) && (await pontos()) === antes, String(await pontos()));
+      for (const p of [n, j]) await p.unroute("**/mesas/**");
+    }
+
+    if (!parte || parte === "resposta") {
+      await forcar(j, 1, 10); await forcar(n, 6, 6);
+      const antes = await pontos();
+      await direito(j, "Guarda"); await botao(j, /Mirar/).click({ timeout: 25000 }); await tentar(j);
+      await t(j, "prova-recusar").waitFor({ timeout: 60000 }); await foto("r1-mirar", j); await t(j, "prova-recusar").click();
+      registrar("R1 (o jogador cancela a própria ação)", (await esperarAte(async () => (await prova(j).getAttribute("data-fase", { timeout: 500 }).catch(() => null)) !== "cd", 20000)) !== null && (await j.getByText(/row-level/).count()) === 0, junto((await prova(j).allInnerTexts()).join(" ")));
+      // O PN age no combate, e o jogador responde.
+      await n.keyboard.press("Escape"); await n.keyboard.press("l"); await t(n, "combate-comecar").click({ timeout: 25000 });
+      registrar("R2 (o combate abre)", (await esperarAte(async () => !!(await trilha()), 25000)) !== null, "");
+      const e = (await trilha())!; Object.assign(e.participantes.find((x) => x.id === id("Guarda"))!, { aberto: true, paGasto: 0, encerrou: false });
+      await admin.from("vtt_turn_tracks").update({ estado: e }).eq("scene_id", sceneId); await n.waitForTimeout(2500);
+      const vez = n.getByRole("group", { name: "Turno de Guarda", exact: true });
+      for (let k = 0; k < 5 && !(await vez.count()); k++) { const c = await meio(n, "Guarda"); await n.mouse.click(c.x, c.y); await vez.waitFor({ timeout: 4000 }).catch(() => {}); }
+      await n.waitForTimeout(1200);
+      // Sem o Esc de `direito`: ele largaria o turno do Guarda.
+      { const c = await meio(n, "Corvo"); await n.mouse.click(c.x, c.y, { button: "right" }); await n.waitForTimeout(1500); } await foto("r3-cartao-n", n); await t(n, "combate-manobra-agarrar").click({ timeout: 25000 }); await tentar(n);
+      const resp = j.locator('[data-testid^="prova-resposta-"]').first(); await resp.waitFor({ timeout: 60000 }); await j.waitForTimeout(2500); await rolar(j, resp);
+      const deles = await esperarAte(() => ve(j, "prova-sobrecarga"), 60000); await foto("r4-escolha-j", j); await foto("r4-escolha-n", n);
+      registrar("R3 (quem se defende rola os dois e escolhe)", deles !== null && /"dado":\d+ "dadoSobrecarga":\d+/.test(enviado.at(-1) ?? "") && !(await ve(n, "prova-sobrecarga")), JSON.stringify([enviado, junto((await prova(j).allInnerTexts()).join(" "))]));
+      await t(j, "prova-sobrecarga").click();
+      registrar("R4 (e escapa, por 1 ponto)", (await acaba("agarrar")) !== null && !(await tem(corvoId, "agarrado")) && (await pontos()) === antes + 1, String(await pontos())); await foto("r5-escapou", j);
+      for (const p of [n, j]) await p.unroute("**/mesas/**");
+    }
+
+    // Quem se defende de um ataque também rola os dois dados: o PN pela tela do narrador, o jogador pela dele.
+    if (parte === "defesa") {
+      const usados = async (quem: string) => ((await payload(quem)) as { sobrecarga_usada_dia?: number }).sobrecarga_usada_dia ?? 0, faixa = async (p: Page) => junto((await t(p, "combate-troca").allInnerTexts()).join(" "));
+      const ultima = async () => (await logs()).filter((l) => l.type === "attack_defended").at(-1)?.payload as Record<string, unknown> | undefined;
+      const golpear = async (p: Page, nome: string) => { await arma(p, /Faca/).waitFor({ timeout: 25000 }); await arma(p, /Faca/).click(); await foto(`d-${nome}`, p); await rolar(p, t(p, "combate-atacar")); };
+      await forcar(j, 6, 2, [1, 10]); await forcar(n, 1, 10);
+      const doPn = await usados(guardaId);
+      await direito(j, "Guarda"); await golpear(j, "ataque-j");
+      if ((await esperarAte(async () => (await ve(n, "troca-liberar")) || (await ve(n, "defesa-sobrecarga")) || (await ve(n, "troca-esquivar")), 40000)) !== null) {
+        if (await ve(n, "troca-esquivar")) await rolar(n, t(n, "troca-esquivar")); else if (await ve(n, "troca-liberar")) await t(n, "troca-liberar").click();
+      }
+      const doNarrador = await esperarAte(() => ve(n, "defesa-sobrecarga"), 40000); await foto("d1-escolha-n", n); await foto("d1-escolha-j", j);
+      registrar("D1 (o PN magista rola os dois, e o narrador escolhe)", doNarrador !== null && (await ve(n, "defesa-ficar")) && !(await ve(j, "defesa-sobrecarga")), JSON.stringify([enviado, await faixa(n)]));
+      registrar("D2 (quem atacou espera, sem Região nem dano)", /Guarda escolhe o dado/i.test(await faixa(j)) && !(await ve(j, "troca-rolar-dano")), await faixa(j));
+      await t(n, "defesa-sobrecarga").click();
+      registrar("D3 (trocar cobra 1 ponto e o golpe erra)", (await esperarAte(async () => (await ultima())?.acertou === false, 20000)) !== null && (await usados(guardaId)) === doPn + 1, JSON.stringify([await usados(guardaId), (await ultima())?.margem])); await foto("d3-escapou-n", n); await foto("d3-escapou-j", j);
+      await t(n, "troca-corrigir").click(); await n.getByRole("button", { name: "Recusar", exact: true }).first().click();
+      registrar("D4 (recusar o ataque devolve o ponto)", (await esperarAte(async () => (await usados(guardaId)) === doPn, 20000)) !== null, String(await usados(guardaId)));
+      // Agora o PN ataca, no combate, e o jogador se defende.
+      await n.keyboard.press("Escape"); await n.keyboard.press("l"); await t(n, "combate-comecar").click({ timeout: 25000 }); await esperarAte(async () => !!(await trilha()), 25000);
+      const abrirVez = async () => { const e = (await trilha())!; Object.assign(e.participantes.find((x) => x.id === id("Guarda"))!, { aberto: true, paGasto: 0, encerrou: false }); await admin.from("vtt_turn_tracks").update({ estado: e }).eq("scene_id", sceneId); await n.waitForTimeout(2500); };
+      await abrirVez(); await forcar(n, 6, 2); await forcar(j, 1, 10);
+      const antes = await pontos(), vez = n.getByRole("group", { name: "Turno de Guarda", exact: true });
+      const atacarCorvo = async (nome: string) => {
+        for (let k = 0; k < 5 && !(await vez.count()); k++) { const c = await meio(n, "Guarda"); await n.mouse.click(c.x, c.y); await vez.waitFor({ timeout: 4000 }).catch(() => {}); }
+        await n.waitForTimeout(1200); const c = await meio(n, "Corvo"); await n.mouse.click(c.x, c.y, { button: "right" }); await n.waitForTimeout(1500);
+        await golpear(n, nome); await t(j, "troca-esquivar").waitFor({ timeout: 60000 }); await foto(`${nome}-defesa`, j); await rolar(j, t(j, "troca-esquivar"));
+        return esperarAte(() => ve(j, "defesa-sobrecarga"), 40000);
+      };
+      const dele = await atacarCorvo("d5"); await esperarAte(async () => /escolhe o dado/i.test(await faixa(n)), 12000); await foto("d5-escolha-j", j); await foto("d5-escolha-n", n);
+      registrar("D5 (o jogador rola os dois e escolhe; o narrador espera)", dele !== null && (await ve(j, "defesa-ficar")) && !(await ve(n, "defesa-sobrecarga")) && !(await ve(n, "troca-rolar-dano")) && /Corvo escolhe o dado/i.test(await faixa(n)), JSON.stringify([await faixa(j), await faixa(n)]));
+      await t(j, "defesa-sobrecarga").click();
+      registrar("D6 (escapa, por 1 ponto)", (await esperarAte(async () => (await ultima())?.acertou === false, 20000)) !== null && (await pontos()) === antes + 1, String(await pontos())); await foto("d6-escapou-j", j);
+      await n.waitForTimeout(10000); await abrirVez();
+      const segundo = await atacarCorvo("d7"); await t(j, "defesa-ficar").click();
+      registrar("D7 (ficar com o Normal não cobra, e abre a Região)", segundo !== null && (await esperarAte(() => ve(n, "troca-rolar-dano"), 20000)) !== null && (await pontos()) === antes + 1, `${await pontos()} ${await faixa(n)}`); await foto("d7-regiao-n", n);
+      await rolar(n, t(n, "troca-rolar-dano"));
+      registrar("D8 (e o dano entra)", (await esperarAte(async () => (await logs()).some((l) => l.type === "attack_damage_applied"), 30000)) !== null, "");
+      for (const p of [n, j]) await p.unroute("**/mesas/**");
     }
 
     if (!parte || parte === "arma") {

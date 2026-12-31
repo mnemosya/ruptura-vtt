@@ -8,6 +8,7 @@ import { Shield, SlidersHorizontal, Swords, Undo2, Wind } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { VERTENTE_DO_ARSENAL, dadosDoUso } from "./arsenalNoMapa";
 import { type ConjuracaoLida, alcanceDoEmpurrao, alvoDoTeste, dadosDepois, faseDe, fraseDe, funcionou, oQueContar, quemEscolhe } from "./conjuracao";
+import { maoDoTeste } from "./dadoDeSobrecarga";
 import { BotaoDeSurto, PrecoDaSobrecarga } from "./BotaoDeSurto";
 import { useRecursosDoToken } from "./CartaoDeRecursos";
 import { EscolhasDaMira, type MagiaDeQuem } from "./EscolhasDaMagia";
@@ -30,10 +31,10 @@ type Tokens = ReadonlyMap<string, TokenApresentacao>;
 const DADO = "#5cc8ff", TESTE = "#9fb4c7", DANO = "#ff5f74";
 
 /** Os dados que o botão de conjurar põe na mão. */
-export function maoDaMagia(tokenId: string, m: MagiaDeQuem, x: Preparo, hostil = false, ficha?: Character | null, livre = false) {
+export function maoDaMagia(tokenId: string, m: MagiaDeQuem, x: Preparo, hostil = false, ficha?: Character | null, livre = false, magista = false) {
   const daMagia = dadosDaConjuracao(m, x.escolha, x.noObjeto), surtos = surtosDoPreparo(m, x, livre), impacto = surtos.impacto && daMagia.length ? impactoNaMagia(m, x.escolha, x.noObjeto, ficha) : null;
-  const lados = [...daMagia, ...Array.from({ length: impacto?.dados ?? 0 }, () => impacto!.lados), ...(testaTecnomagia(m, x.protegido, hostil) ? [10] : dadosDoUso(m))];
-  const dados = [...lados.map((l) => ({ lados: l, cor: DADO })), ...maoDosSurtos(ficha, surtos)];
+  const doTeste = testaTecnomagia(m, x.protegido, hostil) ? [10] : dadosDoUso(m), lados = [...daMagia, ...Array.from({ length: impacto?.dados ?? 0 }, () => impacto!.lados), ...doTeste];
+  const dados = [...lados.map((l) => ({ lados: l, cor: DADO })), ...(magista && doTeste.length ? maoDoTeste(DADO, true).slice(1) : []), ...maoDosSurtos(ficha, surtos)];
   return dados.length ? { tokenId, dados } : undefined;
 }
 
@@ -49,8 +50,8 @@ export function FaixaDeMira({ m, x, aviso, alternativa, onMudar, onGirar, onCanc
         <div className="inf">
           <Espera>{m.nome}: {aviso}</Espera><Vao />
           <EscolhasDaMira m={m} x={x} onMudar={onMudar} onGirar={onGirar} />
-          {alternativa && <button type="button" className="u bt" onClick={alternativa.onClick} data-testid="magia-alternativa">{alternativa.nome}</button>}
-          <button type="button" className="u bt" onClick={onCancelar} data-testid="magia-cancelar">Cancelar</button>
+          {alternativa && <button type="button" className="botao botao--neutro" onClick={alternativa.onClick} data-testid="magia-alternativa">{alternativa.nome}</button>}
+          <button type="button" className="botao botao--neutro botao--outline" onClick={onCancelar} data-testid="magia-cancelar">Cancelar</button>
         </div>
       </div></div>
     </div>
@@ -72,10 +73,10 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
   const passaram = fase === "dano" || fase === "fim" ? tela.passaram(c) : [];
   const ficha = useRecursosDoToken(campaignId, passaram.length ? c.de.tokenId : null, 0, onErro).dados?.character;
 
-  const recusar = <button type="button" className="u bt" disabled={ocupada} onClick={() => void tela.cancelar(c)} data-testid="magia-recusar">{narrador ? "Recusar" : "Cancelar"}</button>;
+  const recusar = <button type="button" className="botao botao--neutro botao--outline" disabled={ocupada} onClick={() => void tela.cancelar(c)} data-testid="magia-recusar">{narrador ? "Recusar" : "Cancelar"}</button>;
   const esperar = (texto: string, por?: string) => (
     <div className="inf p" style={{ justifyContent: por || meu ? "flex-start" : "center", paddingLeft: 24 }}><Espera>{texto}</Espera>{(por || meu) && <Vao />}
-      {por && <button type="button" className="u bt" style={{ height: 34 }} onClick={() => setRespondendo(true)} data-testid="magia-responder">Responder por {por}</button>}
+      {por && <button type="button" className="botao botao--neutro botao--m" onClick={() => setRespondendo(true)} data-testid="magia-responder">Responder por {por}</button>}
       {(((narrador || meu) && c.tipo === "conjurar") || (narrador && !!c.grupo)) && !c.liberada && recusar}
     </div>
   );
@@ -98,22 +99,22 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
           <div className="inf">
             {defende && !fora && (
               <button type="button" className="u sw2" aria-pressed={usa} disabled={livres < 1} onClick={() => setReacao((v) => !v)}>
-                <i /><span className="x">Reação<span className="rq">{Array.from({ length: quem?.reacoesTotal ?? 1 }, (_, i) => <i key={i} className={i < livres - (usa ? 1 : 0) ? "c" : i < livres ? "p" : ""} />)}</span></span>
+                <i /><span className="x">Reação<span className="rq">{Array.from({ length: quem?.reacoesTotal ?? 1 }, (_, i) => <i key={i} className={i < livres ? "c" : ""} />)}</span></span>
               </button>
             )}
             {testes.map((t) => {
-              const n = Math.max(1, alvoDoTeste(c, t.testada) - t.bonus - ajuste + (defende && !usa ? 2 : 0));
+              const soma = t.bonus + ajuste - (defende && !usa ? 2 : 0);
               return (
-                <BotaoDeRolar key={t.testada} className="u opc t" disabled={ocupada} mao={{ tokenId: para.tokenId, dados: [{ lados: 10, cor: TESTE }] }} data-testid="magia-rolar-teste"
+                <BotaoDeRolar key={t.testada} className="botao dfs" disabled={ocupada} mao={{ tokenId: para.tokenId, dados: maoDoTeste(TESTE, tela.magista(para.tokenId)) }} data-testid="magia-rolar-teste"
                   onRolar={(f) => void tela.responder(c, { testada: t.testada, reacao: usa, ajuste }, f)}>
                   {t.testada === "Esquivar" ? <Wind size={19} strokeWidth={1.7} /> : t.testada === "Bloquear" ? <Shield size={19} strokeWidth={1.7} /> : null}
-                  {defende ? t.testada : `Rolar ${t.testada}`}<em>{n > 10 ? "" : n === 10 ? "10" : `${n}+`}</em><small>{n > 10 ? "Não alcança" : "no dado"}</small>
+                  {defende ? t.testada : `Rolar ${t.testada}`}<em>{sinal(soma)}</em>
                 </BotaoDeRolar>
               );
             })}
             {!testes.length && <Vao />}
-            <button type="button" className="u opc n" disabled={ocupada} onClick={() => void tela.responder(c, { testada: c.testada!, reacao: false, ajuste: 0, semDefesa: true }, 0)}>{defende ? "Não defender" : "Não resistir"}</button>
-            <button type="button" className="u ajb" aria-label="Ajustar rolagem" aria-expanded={ajustando} onClick={() => setAjustando((v) => !v)}><SlidersHorizontal size={20} strokeWidth={1.8} /></button>
+            <button type="button" className="botao botao--neutro botao--outline dfs" disabled={ocupada} onClick={() => void tela.responder(c, { testada: c.testada!, reacao: false, ajuste: 0, semDefesa: true }, 0)}>{defende ? "Não defender" : "Não resistir"}</button>
+            <button type="button" className="botao botao--neutro botao--icone ajb" aria-label="Ajustar rolagem" aria-expanded={ajustando} onClick={() => setAjustando((v) => !v)}><SlidersHorizontal size={20} strokeWidth={1.8} /></button>
           </div>
           {ajustando && <div className="inf p" style={{ justifyContent: "flex-end" }}><span className="rot2">Modificador</span><Passo valor={ajuste ? sinal(ajuste) : "0"} rotulo="modificador" onMudar={(d) => setAjuste((v) => Math.max(-20, Math.min(20, v + d)))} /></div>}
         </>
@@ -124,14 +125,14 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
     else if (!narrador) baixo = esperar("Aguardando o narrador");
     else baixo = (
       <div className="inf">{frase("O sensor aceita o sinal falso?")}<Vao />{recusar}
-        <button type="button" className="u bt" disabled={ocupada} onClick={() => void tela.liberar(c, { passou: false })}>Não passou</button>
-        <button type="button" className="u prim" disabled={ocupada} onClick={() => void tela.liberar(c, { passou: true })} data-testid="magia-liberar">Passou</button>
+        <button type="button" className="botao botao--neutro" disabled={ocupada} onClick={() => void tela.liberar(c, { passou: false })}>Não passou</button>
+        <button type="button" className="botao botao--solid" disabled={ocupada} onClick={() => void tela.liberar(c, { passou: true })} data-testid="magia-liberar">Passou</button>
       </div>
     );
   } else if (fase === "dano") {
     baixo = meu || (narrador && respondendo) ? (
       <div className="inf p" style={{ justifyContent: "flex-end" }}><span className="rot2">Dano <b style={{ font: "inherit", color: "#eaf6ff" }}>{doArsenal && m.golpe ? [m.golpe.dado, m.golpe.mais?.dado].filter(Boolean).join("+") : `${dadosDepois(c).length - (c.impacto === 2 ? 1 : 0)}d${dadosDepois(c)[0]}${c.depois?.soma === false ? "" : `+${c.vertente}`}`}</b></span>
-        <BotaoDeRolar className="u prim" style={{ height: 38 }} disabled={ocupada} mao={{ tokenId: c.de.tokenId, dados: dadosDepois(c).map((lados) => ({ lados, cor: DANO })) }} onRolar={(f) => void tela.rolarDado(c, f)} data-testid="magia-dano">Rolar o dano</BotaoDeRolar></div>
+        <BotaoDeRolar className="botao botao--solid" disabled={ocupada} mao={{ tokenId: c.de.tokenId, dados: dadosDepois(c).map((lados) => ({ lados, cor: DANO })) }} onRolar={(f) => void tela.rolarDado(c, f)} data-testid="magia-dano">Rolar o dano</BotaoDeRolar></div>
     ) : esperar(`${c.de.nome} rola o dano`, narrador ? c.de.nome : undefined);
   } else if (fase === "item") {
     const escolhe = quemEscolhe(c), solta = escolhe === c.de;
@@ -143,7 +144,7 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
   } else if (fase === "destino") baixo = <div className="inf p"><Espera>{meu ? `Clique para onde levar, até ${alcanceDoEmpurrao(c)} m` : `${c.de.nome} escolhe para onde levar`}</Espera></div>;
   else if (fase === "freio") {
     const [so] = c.segura!.por, decide = c.segura!.por.length === 1 && tela.meu({ tokenId: so, characterId: null, nome: "", pn: false });
-    baixo = <div className="inf">{frase(fraseDe(c))}<Vao />{(narrador || decide) && magicas && <button type="button" className="u bt" disabled={ocupada} onClick={() => void tela.soltar(c)} data-testid="magia-soltar">Deixar seguir</button>}</div>;
+    baixo = <div className="inf">{frase(fraseDe(c))}<Vao />{(narrador || decide) && magicas && <button type="button" className="botao botao--neutro" disabled={ocupada} onClick={() => void tela.soltar(c)} data-testid="magia-soltar">Deixar seguir</button>}</div>;
   } else if (fase === "saida") baixo = magicas ? null : <div className="inf p"><Espera>{`${para!.nome} sai do lugar`}</Espera></div>;
   else if (fase === "fim" && tela.esperando(c)) baixo = esperar("O narrador escolhe o teste");
   else if (fase === "fim") {
@@ -151,7 +152,7 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
     baixo = (
       <div className="inf">
         {c.desfeita ? frase(c.golpe ? "Teste desfeito" : doArsenal ? `${m.nome}: desfeito` : "Magia desfeita", "") : dano && c.tipo !== "atingir" && !(m.golpe && !funcionou(c)) ? <span className="dnn"><b>{dano}</b><span><b>{fraseDe(c)}</b><small><span>de dano{gasto && <> · Gasta <em>{gasto}</em></>}</span></small></span></span> : frase((narrador && oQueContar(c)) || fraseDe(c))}
-        <Vao />{narrador && !c.desfeita && <button type="button" className="u bt" disabled={ocupada} onClick={() => void tela.desfazer(c)} data-testid="magia-desfazer"><Undo2 size={15} strokeWidth={2} />Desfazer</button>}
+        <Vao />{narrador && !c.desfeita && <button type="button" className="botao botao--neutro" disabled={ocupada} onClick={() => void tela.desfazer(c)} data-testid="magia-desfazer"><Undo2 size={15} strokeWidth={2} />Desfazer</button>}
       </div>
     );
   } else baixo = <div className="inf">{frase(fraseDe(c))}</div>;
@@ -161,7 +162,7 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
       {fase === "fim" && <button type="button" className="u opc" disabled={ocupada} onClick={() => tela.aceitar(c)} data-testid="magia-aceitar">Aceitar</button>}
       {passaram.length > 1 && <span className="rot2">Surto de Desequilíbrio</span>}
       {passaram.map((x, i) => (
-        <BotaoDeSurto key={x.id} ficha={ficha} tokenId={x.de.tokenId} ocupada={ocupada} preco={passaram.length === 1} onUsar={(f, d4) => void tela.desequilibrar(x, f, d4)} data-testid={`magia-desequilibrio${i ? `-${i}` : ""}`}>
+        <BotaoDeSurto key={x.id} ficha={ficha} tokenId={x.de.tokenId} magista={tela.magista(x.para!.tokenId)} ocupada={ocupada} preco={passaram.length === 1} onUsar={(f, d4) => void tela.desequilibrar(x, f, d4)} data-testid={`magia-desequilibrio${i ? `-${i}` : ""}`}>
           {passaram.length === 1 ? "Surto de Desequilíbrio" : x.para!.nome}
         </BotaoDeSurto>
       ))}
@@ -175,17 +176,17 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
   const forma = c.lugar?.forma === "parede" ? "Parede" : c.lugar?.forma === "domo" ? "Domo" : null, doLugar = c.alvo ?? forma ?? (c.emObjeto ? m.noObjeto?.nome : null) ?? op ?? m.nome;
   return (
     <div {...lugar} className={fecha ? "fa cx" : "fa"} role="status" data-testid="combate-magia" data-fase={fase}>
-      {onComecar && <button type="button" className="u bt cmc" onClick={onComecar} data-testid="troca-comecar-combate"><Swords size={14} strokeWidth={2} aria-hidden="true" />Começar combate</button>}
+      {onComecar && <button type="button" className="botao botao--neutro botao--m botao--sobre cmc" onClick={onComecar} data-testid="troca-comecar-combate"><Swords size={14} strokeWidth={2} aria-hidden="true" />Começar combate</button>}
       {fecha && <FecharFaixa onFechar={fecha} />}
       <div className="jb"><div className="ji">
         <div className="duo">
-          <Lado l={c.de} sub={nome} tokens={tokens} dado={jogada?.dado ?? null} parcelas={jogada?.parcelas ?? []}
+          <Lado l={c.de} sub={nome} tokens={tokens} dado={jogada?.dado ?? null} sobrecarga={jogada?.sobrecarga} parcelas={jogada?.parcelas ?? []}
             total={jogada ? String(jogada.total ?? "") : c.teste ? String(c.cd) : ""} nota={c.teste && c.teste !== "Tecnomagia" ? (c.contraAtaque ? "Ataque" : c.golpe || doArsenal ? "CD do teste" : "CD da Vertente") : null} forte={pegou} />
           <div className="cen" style={estiloVar({ "--ac": margem === null ? "#5cc8ff" : pegou ? "#22d3aa" : "#ff9c42" })}>
             {margem !== null ? <><b>{sinal(margem)}</b><span>{margem < 0 ? "Falha" : "Sucesso"}</span></> : <IconeDaMagia magia={c.magia} tam={28} traco={1.6} />}
           </div>
           {para && para.tokenId !== c.de.tokenId ? (
-            <Lado direita l={para} tokens={tokens} dado={r?.dado ?? null} parcelas={r?.parcelas ?? []} forte={!pegou} total={r ? (r.total === null ? "–" : String(r.total)) : ""}
+            <Lado direita l={para} tokens={tokens} dado={r?.dado ?? null} sobrecarga={r?.sobrecarga} parcelas={r?.parcelas ?? []} forte={!pegou} total={r ? (r.total === null ? "–" : String(r.total)) : ""}
               sub={r ? (r.dado === null ? "Não resistiu" : c.testada ?? "") : c.testada ? `Testa ${c.testada}` : c.teste ? "Resiste" : "Recebe"} />
           ) : (
             <div className="fl d"><span className="tt" /><span><b>{doLugar}</b>{(para || doLugar !== m.nome) && <small>{c.magia === "energetica_revestimento" && c.arma ? c.arma.nome : para ? "Em si" : m.nome}</small>}</span>
@@ -207,10 +208,10 @@ export function LinhaDeReacoes({ texto, itens, ocupada, ficar }: { texto?: strin
       {texto && <Espera>{texto}</Espera>}<Vao />
       {itens.map((i) => (
         <BotaoDeRolar key={i.chave} className="u opc t" disabled={ocupada} mao={i.mao ?? (i.dado ? { tokenId: i.tokenId, dados: [{ lados: 10, cor: TESTE }] } : undefined)} onRolar={i.usar} data-testid={`magia-${i.chave}`}>
-          <IconeDaMagia magia={i.magia} tam={18} traco={1.7} />{i.nome}{i.mana > 0 && <small className="mnc">{i.mana} Mana</small>}<em>{i.valor}</em><small>{i.nota}</small>
+          <IconeDaMagia magia={i.magia} tam={18} traco={1.7} />{i.nome}{i.mana > 0 && <small className="mnc">{i.mana} Mana</small>}<em>{i.valor}</em>{i.nota && <small>{i.nota}</small>}
         </BotaoDeRolar>
       ))}
-      {ficar && <button type="button" className="u bt" disabled={ocupada} onClick={ficar}>Ficar no lugar</button>}
+      {ficar && <button type="button" className="botao botao--neutro" disabled={ocupada} onClick={ficar}>Ficar no lugar</button>}
     </div>
   );
 }

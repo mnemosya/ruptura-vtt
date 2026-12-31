@@ -9,7 +9,9 @@ import { Custo } from "./pecas";
 import { type CaminhoPlanejado, cortarEm } from "./caminho";
 import type { CustoDeMover, FormaDeMover } from "./modelo";
 
-const VERDE = "#22d3aa", LARANJA = "#ff9c42";
+const VERDE = "#22d3aa";
+/** O trecho que custa mais: além do andar, além do alcance eficaz. */
+export const LARANJA = "#ff9c42";
 const TRACO: Record<Exclude<FormaDeMover, "correr">, { cor: string; dash: string }> = {
   andar: { cor: VERDE, dash: "7 5" }, manobrar: { cor: VERDE, dash: "2 6" }, saltar: { cor: VERDE, dash: "7 5" }, esconder: { cor: "#7f95b3", dash: "4 6" },
   magia: { cor: "#5cc8ff", dash: "7 5" },

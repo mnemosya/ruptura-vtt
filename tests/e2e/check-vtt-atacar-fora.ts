@@ -197,6 +197,30 @@ async function main(): Promise<void> {
     registrar("2b (Mirar e Perícia, sem PA; de longe não há Fintar nem manobras)", /Mirar/.test(texto) && /Usar Perícia/.test(texto) && !/\bPA\b|Livre|Fintar|Manobras/.test(texto), "");
     await foto("2-cartao", j);
 
+    // A perícia: uma lista só, que rola, e o atributo vem junto com ela.
+    const cartao = t(j, "combate-cartao"), conta = async () => (await t(j, "combate-pericia-escolhida").innerText()).replace(/\s+/g, " "), linhas = cartao.locator(".pgr button");
+    await cartao.getByRole("button", { name: /Usar Perícia/ }).click(); await linhas.first().waitFor(); await foto("2f-pericias", j);
+    const rola = await cartao.locator(".pgr").evaluate((e) => { e.scrollTop = 9999; return e.scrollTop > 0; }); await foto("2f-pericias-fim", j);
+    registrar("2f (Usar Perícia mostra as 22 numa lista que rola)", (await linhas.count()) === 22 && rola && (await t(j, "combate-tentar").count()) === 0, String(await linhas.count()));
+    await t(j, "combate-pericia-vigor").click(); await foto("2g-escolhida", j);
+    registrar("2g (Vigor rola com Corpo)", /Vigor Corpo \+3 Perícia \+1 \+4/.test(await conta()) && (await cartao.locator(".ajs").count()) === 0, await conta());
+    await cartao.getByRole("button", { name: "Voltar" }).click();
+    registrar("2h (voltar reabre a lista com a escolhida marcada)", (await t(j, "combate-pericia-vigor").getAttribute("aria-pressed")) === "true", ""); await foto("2h-marcada", j);
+    await cartao.getByRole("button", { name: "Voltar" }).click();
+    await arma(j, /Metralhadora/).click(); await t(j, "combate-ajustar").click();
+    // Só Atributo e Perícia: a linha da conta não aparece; quem diz a escolha é o ajuste.
+    const doAjuste = async () => `${await cartao.locator('.ajs .seg [aria-pressed="true"]').innerText()} · ${await t(j, "combate-trocar-pericia").innerText()}`.replace(/\s+/g, " ");
+    const linha = cartao.locator(".pf .fm"), cego = t(j, "combate-pelas-costas"), comCego = await linha.innerText();
+    await cego.click(); const semExtra = await linha.count(); await foto("2k-sem-linha", j); await cartao.getByRole("button", { name: /modificador/i }).last().click(); const comExtra = await linha.count(); await cartao.getByRole("button", { name: /modificador/i }).first().click();
+    registrar("2k (a linha do ataque só traz modificadores, nunca Atributo nem Perícia)", /^\s*Ponto cego\s*\+1\s*$/i.test(comCego) && semExtra === 0 && comExtra === 1 && (await linha.count()) === 0, `${comCego} ${semExtra} ${comExtra}`); await cego.click();
+    const daArma = await doAjuste(); await foto("2i-ataque", j);
+    await t(j, "combate-trocar-pericia").click(); await foto("2i-trocar", j); await j.keyboard.press("Escape"); await t(j, "combate-trocar-pericia").waitFor({ timeout: 5000 });
+    registrar("2i (Esc na janela da perícia volta ao ataque sem mudar nada)", (await doAjuste()) === daArma, daArma);
+    await t(j, "combate-trocar-pericia").click(); await t(j, "combate-pericia-logica").click(); const trocada = await doAjuste(); await foto("2j-trocada", j);
+    await t(j, "combate-trocar-pericia").click(); await t(j, "combate-pericia-pontaria").click();
+    registrar("2j (trocar a perícia do ataque leva o atributo, e voltar à da arma desfaz)", /^mente\b.*Lógica/i.test(trocada) && (await doAjuste()) === daArma, `${trocada} | ${await doAjuste()}`);
+    await cartao.getByRole("button", { name: "Voltar" }).click();
+
     // Recarregar muda só a ficha, e o Desfazer devolve.
     const balas = async () => { const inv = (await payload(corvoId)).inventario; return [inv.find((x) => x.itemNome === "Pistola pesada")!.municaoAtual, inv.find((x) => x.itemNome === "Munição de pistola")?.quantidade ?? 0]; };
     const botao = j.locator('[data-testid^="combate-municao-"]').first();

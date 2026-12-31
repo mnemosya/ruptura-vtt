@@ -6,6 +6,8 @@
  * janela de quem assiste.
  */
 
+import { BRASA, type ParDoTeste, paresDe } from "../../combate/dadoDeSobrecarga";
+import { ALCANCE_DO_ACESSO_M, aoPedirConexao, metrosEntre, publicarAcessosDaTrama } from "./conectarPeloPonto";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Cctv, Eye, EyeOff, Network, Settings } from "lucide-react";
 import { ACOES_TRAMA, CLASSES_TRAMA, PA_DA_ORDEM_DE_SISTEMA, RODADAS_DE_UM_MINUTO, type AcaoTramaId } from "@/lib/rulesetV12/trama";
@@ -14,8 +16,8 @@ import { lerOperadoresDaTramaAction, type AcaoDoOperador, type OperadorDaTrama, 
 import { controlesVivos, olhar, testeDe, type Olhar } from "../../dominio/tramaDoOperador";
 import { restam, type OrdemTrama, type SessaoVista } from "../../dominio/tramaSessao";
 import { ApontarNoMapa, ConeNoMapa, Monitor } from "./Camera";
-import { CartaoConectar } from "./CartaoConectar";
 import { CartaoDaTrama, LinhaDaTrama } from "./CartaoDaTrama";
+import { CartaoConectar } from "./CartaoConectar";
 import { JanelaAssistir } from "./JanelaAssistir";
 import { JanelaControle } from "./JanelaControle";
 import { FaixaDaTarefa, Pino, PontosDeAcesso, type PontoNoMapa } from "./NoMapa";
@@ -70,7 +72,7 @@ function useLugarDaMini(vale: boolean, area: { direita: number }) {
 }
 
 export function CamadaDoJogador({ mesa, dados, estadoDe }: { mesa: MesaDaTrama; dados: DadosDasTramas; estadoDe: (l: LigacaoMapa) => EstadoNoMapa | null }) {
-  const { vistas, pedidos, carregado } = dados, { rodada, onErro, tokens, selecionado, assentar } = mesa, rolar = useRolarNaMesa(), area = useAreaLivre();
+  const { vistas, pedidos, carregado } = dados, { rodada, onErro, tokens, selecionado, assentar, escolhaDoDado } = mesa, rolar = useRolarNaMesa(), area = useAreaLivre();
   const meus = useMemo(() => new Set(mesa.meus), [mesa.meus]);
 
   // ── quem entra em uma Trama ───────────────────────────────────────
@@ -99,17 +101,19 @@ export function CamadaDoJogador({ mesa, dados, estadoDe }: { mesa: MesaDaTrama; 
     emCurso.current = true; setOcupado(true);
     try {
       const acao = a.acao in ACOES_TRAMA ? (a.acao as AcaoTramaId) : null, pedir: AcaoDoOperador = { ...a };
+      let pares: ParDoTeste[] = [];
       if (acao && ACOES_TRAMA[acao].pericia) {
         if (!rolar) { onErro("A mesa de dados não está aberta nesta tela."); return; }
-        const [caiu] = await rolar([{ id: "trama-d10", sides: 10 }], CIANO);
+        const [magista] = await escolhaDoDado.saoMagistas([token]), caidos = await rolar([{ id: "trama-d10", sides: 10 }, ...(magista ? [{ id: "trama-sobrecarga", sides: 10 as const, sobrecarga: true, accent: BRASA, corpo: "brasa" as const }] : [])], CIANO, undefined, undefined, magista ? { escolha: true } : undefined);
         const t = ol ? testeDe(ol, acao, a.alvo) : { cd: CLASSES_TRAMA[v.classe].cd, vantagem: 0 };
-        Object.assign(pedir, { dado: caiu.value, ...t });
+        Object.assign(pedir, t);
+        pares = paresDe([magista], caidos.map((d) => d.value));
       }
       if (a.via) await assentar();
-      const r = await dados.pedir(v.id, token, pedir);
+      const r = await escolhaDoDado.escolher(pares, ([par]) => dados.pedir(v.id, token, { ...pedir, ...par }));
       onErro(r.ok ? null : r.erro);
     } finally { emCurso.current = false; setOcupado(false); }
-  }, [dados, onErro, rolar, assentar]);
+  }, [dados, onErro, rolar, assentar, escolhaDoDado]);
   const cancelar = () => { if (pedido) void dados.recusar(pedido).then((r) => { if (!r.ok) onErro(r.erro); }); };
 
   // ── câmera ────────────────────────────────────────────────────────
@@ -147,6 +151,15 @@ export function CamadaDoJogador({ mesa, dados, estadoDe }: { mesa: MesaDaTrama; 
   useEffect(() => { if (ponto && (!oPonto || !quem)) setPonto(null); }, [ponto, oPonto, quem]);
   const pedidoId = pedido?.id;
   useEffect(() => { if (pedidoId) { setPonto(null); setPino(null); } }, [pedidoId]);
+  // O cartão de um Ponto de Interesse ao lado de um acesso também abre o Conectar.
+  const oferece = prontos.length > 0 && !naTela;
+  useEffect(() => { publicarAcessosDaTrama(oferece ? pontos.map((p) => p.ponto) : []); }, [oferece, pontos]);
+  useEffect(() => () => publicarAcessosDaTrama([]), []);
+  useEffect(() => aoPedirConexao((lugar) => {
+    const perto = pontos.map((p) => ({ p, m: metrosEntre(p.ponto, lugar) })).filter((x) => x.m <= ALCANCE_DO_ACESSO_M).sort((a, b) => a.m - b.m)[0];
+    if (!perto) return;
+    setPino(null); setPonto({ trama: perto.p.trama, id: perto.p.id }); void relerOps();
+  }), [pontos, relerOps]);
   const raioDe = (m: number) => { const a = mesa.naTela({ q: 0, r: 0 }), b = mesa.naTela({ q: m, r: 0 }); return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
 
   // ── depois de Desligar: os controles continuam ────────────────────
@@ -202,7 +215,7 @@ export function CamadaDoJogador({ mesa, dados, estadoDe }: { mesa: MesaDaTrama; 
           <div className="jm">
             <span className="mtk" style={{ width: 56, height: 56 }}><TokenDaRede rosto={mesa.rosto(dentro.s.token, dentro.s)} /></span>
             <span className="cba"><b>{dentro.v.nome}</b><small>Nível {dentro.s.nivel}</small></span>
-            <Botao className="bt" onClick={() => setFora(null)}><Network size={15} strokeWidth={1.9} aria-hidden />Voltar à Trama</Botao>
+            <Botao className="botao botao--neutro botao--m" onClick={() => setFora(null)}><Network size={15} strokeWidth={1.9} aria-hidden />Voltar à Trama</Botao>
           </div>
         </div></div></div>
       )}

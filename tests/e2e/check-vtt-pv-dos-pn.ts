@@ -144,7 +144,7 @@ async function principal() {
       registrar("M5c (o Sangrando que o narrador põe é do Assassino)", await esperarAte(async () => (await doAlvo()).condDe?.sangrando === id("Assa")), await doAlvo());
       registrar("M5d (a marca aparece para o Assassino, não para o narrador)", (await esperarAte(async () => (await marca(a)) === 1)) && (await marca(n)) === 0);
       await foto(a, "marca-assassino");
-      await tk(a, "Capanga").click(); const cartaoA = a.locator(".rv-cartao-token");
+      await tk(a, "Capanga").click(); const cartaoA = a.locator('[data-testid="combate-recursos"]');
       registrar("M6 (o cartão diz)", await esperarAte(async () => /Metade dos PV ou menos/.test((await cartaoA.textContent({ timeout: 500 }).catch(() => "")) ?? "")));
       await foto(a, "marca-cartao");
       registrar("M7 (sem erro na página)", !erros.length, erros);

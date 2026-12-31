@@ -2,11 +2,14 @@
 
 /** O pé do cartão que pede uma rolagem: o que entra na conta, o ajuste e o botão. */
 
+import { maoDoTeste } from "./dadoDeSobrecarga";
 import { type ReactNode, useState } from "react";
-import { ChevronDown, EyeOff, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ChevronRight, EyeOff, SlidersHorizontal, Sparkles } from "lucide-react";
 import type { Arsenal, AtributoId } from "./arsenal";
 import type { AcoesDoCartao, Bolso } from "./CartaoDeAcao";
+import { LinhaDeAcao } from "./Cartao";
 import { Passo, sinal } from "./FaixaDaTroca";
+import { IconeDaPericia, type PericiaEscolhida } from "./ListaDePericias";
 import { BotaoDeRolar } from "./mao";
 import type { Participante } from "./modelo";
 import { type Chave, daMagia, parcelasDasChaves } from "./noAtaque";
@@ -14,9 +17,13 @@ import { Custo } from "./pecas";
 import { type AcaoDaProva, PROVAS, ajustesDaProva, ehOfensiva } from "./prova";
 import type { Parcela } from "./troca";
 
-export interface Ajuste { /** Ponto cego escolhido à mão; sem isto, vale o que o mapa diz. */ cego?: boolean; /** O mesmo, por alvo, no ataque. */ cegos?: Record<string, boolean>; atributo?: AtributoId; pericia?: string; mod: number; aberto: boolean; lista: boolean; /** Assistente, Compilação, Enlace… */ chaves?: string[] }
+export interface Ajuste { /** Ponto cego escolhido à mão; sem isto, vale o que o mapa diz. */ cego?: boolean; /** O mesmo, por alvo, no ataque. */ cegos?: Record<string, boolean>; atributo?: AtributoId; pericia?: string; mod: number; aberto: boolean; /** A escolha da perícia ocupa o cartão. */ lista: boolean; /** Assistente, Compilação, Enlace… */ chaves?: string[] }
 export const SEM_AJUSTE: Ajuste = { mod: 0, aberto: false, lista: false };
 export const conta = ({ saldo, livre, fora }: Bolso, pa: number | null) => ({ pa: fora ? null : livre && pa !== null ? 0 : pa, falta: !livre && pa !== null && pa > saldo });
+
+/** Trocar a perícia leva junto o atributo dela; voltar à da ação volta tudo ao que era. */
+export const comPericia = (aj: Ajuste, { pericia, atributo }: PericiaEscolhida, daAcao?: string | null, semAtributo?: boolean): Ajuste =>
+  ({ ...aj, lista: false, ...(pericia === daAcao ? { pericia: undefined, atributo: undefined } : { pericia, ...(semAtributo ? {} : { atributo }) }) });
 
 export function AjustesDaRolagem({ arsenal, aj, atributo, pericia, semAtributo, onMudar, children }: {
   arsenal: Arsenal; aj: Ajuste; atributo?: string; pericia?: string; semAtributo?: boolean; onMudar: (a: Ajuste) => void; children?: ReactNode;
@@ -27,20 +34,15 @@ export function AjustesDaRolagem({ arsenal, aj, atributo, pericia, semAtributo, 
       {!semAtributo && <div className="seg" role="group" aria-label="Atributo">
         {arsenal.atributos.map((x) => <button key={x.id} type="button" className="u" aria-pressed={x.id === atributo} onClick={() => onMudar({ ...aj, atributo: x.id })}>{x.nome} <b>{x.valor}</b></button>)}
       </div>}
-      <button type="button" className="u ajp" aria-expanded={aj.lista} onClick={() => onMudar({ ...aj, lista: !aj.lista })}>
-        <span>Perícia</span><b>{escolhida?.nome ?? "Escolher"}</b><em>{escolhida?.valor}</em><ChevronDown size={13} strokeWidth={2.4} aria-hidden="true" />
+      <button type="button" className="u ajp" onClick={() => onMudar({ ...aj, lista: true })} data-testid="combate-trocar-pericia">
+        <span>Perícia</span><b>{escolhida?.nome ?? "Escolher"}</b><em>{escolhida?.valor}</em><ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
       </button>
-      {aj.lista && (
-        <div className="pgr">
-          {arsenal.pericias.map((x) => <button key={x.id} type="button" className={x.valor ? "u" : "u z"} aria-pressed={x.id === pericia} onClick={() => onMudar({ ...aj, pericia: x.id, lista: false })}>{x.nome}<b>{x.valor}</b></button>)}
-        </div>
-      )}
       {children}
       <div className="ajm"><span>Modificador</span><Passo tam={14} valor={aj.mod ? sinal(aj.mod) : "0"} rotulo="modificador" onMudar={(d) => onMudar({ ...aj, mod: Math.max(-20, Math.min(20, aj.mod + d)) })} /></div>
     </div>
   );
 }
-export const Conta = ({ parcelas }: { parcelas: readonly Parcela[] }) => <span className="fm"><span> <b>1d10</b></span>{parcelas.map((x, i) => <span key={i}>{x.nome} <b>{sinal(x.valor)}</b></span>)}</span>;
+export const Conta = ({ parcelas }: { parcelas: readonly Parcela[] }) => parcelas.length > 0 && <span className="fm">{parcelas.map((x, i) => <span key={i}>{x.nome} <b>{sinal(x.valor)}</b></span>)}</span>;
 /** Só quem joga sabe se vale neste teste. */
 export const Chaves = <A extends { chaves?: string[] }>({ chaves, aj, onMudar }: { chaves: readonly Chave[]; aj: A; onMudar: (a: A) => void }) => chaves.map((c) => {
   const on = !!aj.chaves?.includes(c.id);
@@ -71,21 +73,22 @@ export const PontoCegoNoAjuste = ({ aj, atras, onMudar }: PropsDoPontoCego) => !
   <button type="button" className="u ajm" aria-pressed={!!aj.cego} onClick={() => onMudar(trocarPontoCego(aj, atras))} data-testid="combate-ponto-cego"><span>Ponto cego</span><span className="swv" aria-pressed={!!aj.cego}><i /></span></button>
 );
 export const BotaoDeAjustar = ({ aj, onMudar }: { aj: Ajuste; onMudar: (a: Ajuste) => void }) => (
-  <button type="button" className="u ajb" aria-label="Ajustar rolagem" aria-expanded={aj.aberto} onClick={() => onMudar({ ...aj, aberto: !aj.aberto, lista: false })} data-testid="combate-ajustar"><SlidersHorizontal size={20} strokeWidth={1.8} /></button>
+  <button type="button" className="botao botao--neutro botao--icone ajb" aria-label="Ajustar rolagem" aria-expanded={aj.aberto} onClick={() => onMudar({ ...aj, aberto: !aj.aberto, lista: false })} data-testid="combate-ajustar"><SlidersHorizontal size={20} strokeWidth={1.8} /></button>
 );
 
 /** Usar Perícia começa pela escolha: a pessoa pode não ter nenhuma em mente que o livro sugira. */
-export const ajusteInicial = (acao: AcaoDaProva): Ajuste => (acao === "pericia" ? { ...SEM_AJUSTE, aberto: true, lista: true } : SEM_AJUSTE);
+export const ajusteInicial = (acao: AcaoDaProva): Ajuste => (acao === "pericia" ? { ...SEM_AJUSTE, lista: true } : SEM_AJUSTE);
 /** O mesmo, com a perícia já escolhida na ficha. */
 export const ajusteComPericia = (acao: AcaoDaProva, id: string | undefined, arsenal: Arsenal | null): Ajuste => {
   const x = arsenal?.pericias.find((q) => q.id === id);
   if (!x) return ajusteInicial(acao);
-  return { ...ajusteInicial(acao), lista: false, ...(acao !== "pericia" && x.id === PROVAS[acao].pericia ? {} : { pericia: x.id }) };
+  return { ...ajusteInicial(acao), lista: false, ...(acao !== "pericia" && x.id === PROVAS[acao].pericia ? {} : { pericia: x.id, atributo: x.atributo }) };
 };
 
 /** Uma ação menor com teste. `aj` mora no cartão: ele muda de altura quando o ajuste abre. */
-export function Teste({ acao, quem, alvoId, pa = PROVAS[acao].pa, aj, onAjuste, bolso, acoes, onRolar }: {
-  acao: AcaoDaProva; quem: Participante; alvoId: string | null; pa?: number; aj: Ajuste; onAjuste: (a: Ajuste) => void; bolso: Bolso; acoes: AcoesDoCartao; /** Quando o caminho vem junto. */ onRolar?: (escolha: { atributoId: string; periciaId: string; ajuste: number; chaves?: string[]; pontoCego?: boolean }, forca: number) => void;
+export function Teste({ acao, nome, quem, alvoId, pa = PROVAS[acao].pa, aj, onAjuste, bolso, acoes, onRolar }: {
+  /** O que o botão diz, quando não é o nome da ação. */ nome?: string;
+  acao: AcaoDaProva; quem: Participante; alvoId: string | null; pa?: number; aj: Ajuste; onAjuste: (a: Ajuste) => void; bolso: Bolso; acoes: AcoesDoCartao; /** Quando o caminho vem junto. */ onRolar?: (escolha: { atributoId: string; periciaId: string; ajuste: number; chaves?: string[]; pontoCego?: boolean; magista?: boolean }, forca: number) => void;
 }) {
   const { arsenal } = acoes, def = PROVAS[acao];
   if (!arsenal) return null;
@@ -98,18 +101,27 @@ export function Teste({ acao, quem, alvoId, pa = PROVAS[acao].pa, aj, onAjuste, 
     ...daMagia(acoes.efeitos, quem.id, pericia?.id ?? null), ...parcelasDasChaves(chaves, aj.chaves),
     ...(aj.mod ? [{ nome: "Ajuste", valor: aj.mod }] : []),
   ];
-  const escolha = { atributoId: atributo?.id ?? def.atributo, periciaId: pericia?.id ?? def.pericia, ajuste: aj.mod, ...(aj.chaves?.length ? { chaves: aj.chaves } : {}), ...(pontoCego ? { pontoCego: true } : {}) };
+  const escolha = { magista: arsenal.magista, atributoId: atributo?.id ?? def.atributo, periciaId: pericia?.id ?? def.pericia, ajuste: aj.mod, ...(aj.chaves?.length ? { chaves: aj.chaves } : {}), ...(pontoCego ? { pontoCego: true } : {}) };
+  const livre = acao === "pericia";
   return (
     <>
+      {livre && pericia && (
+        // A mesma linha da arma no ataque: clicar nela volta à lista.
+        <div className="ats"><LinhaDeAcao on tipo={`pre ${pericia.atributo}`} aria-pressed onClick={() => onAjuste({ ...aj, lista: true })} data-testid="combate-pericia-escolhida"
+          icone={<IconeDaPericia id={pericia.id} tam={21} traco={1.6} />} nome={pericia.nome}
+          sub={<small className="mln">{atributo && <><span className="mpa"><span>{atributo.nome} {sinal(atributo.valor)}</span></span><span className="bol" aria-hidden="true" /></>}<span className="mpa"><span>Perícia {sinal(pericia.valor)}</span></span></small>}
+          valor={<span className="dnc"><span className="dnv"><b>{sinal(parcelas.reduce((n, x) => n + x.valor, 0))}</b>no teste</span></span>} custo={!bolso.fora && <Custo {...conta(bolso, pa)} />} /></div>
+      )}
       <PontoCegoPelasCostas aj={aj} atras={atras} onMudar={onAjuste} />
       {aj.aberto && <AjustesDaRolagem arsenal={arsenal} aj={aj} atributo={atributo?.id} pericia={pericia?.id} onMudar={onAjuste}>{contra && <PontoCegoNoAjuste aj={aj} atras={atras} onMudar={onAjuste} />}</AjustesDaRolagem>}
       <Chaves chaves={chaves} aj={aj} onMudar={onAjuste} />
       <div className="pf">
-        <Conta parcelas={parcelas} />
+        {/* Atributo e Perícia já estão na linha de cima. */}
+        <Conta parcelas={livre ? parcelas.slice((atributo ? 1 : 0) + (pericia ? 1 : 0)) : parcelas} />
         <span className="pfb">
-          <BotaoDeRolar className="u prim" disabled={acoes.ocupada || !pericia} data-testid="combate-tentar" mao={{ tokenId: quem.id, dados: [{ lados: 10, cor: quem.lado === "pj" ? "#00d4ff" : "#ff6b7d" }] }}
-            onRolar={(f) => (onRolar ? onRolar(escolha, f) : acoes.onTentar({ deTokenId: quem.id, acao, paraTokenId: alvoId, ...escolha }, f))}>{def.nome}<Custo {...conta(bolso, pa)} /></BotaoDeRolar>
           <BotaoDeAjustar aj={aj} onMudar={onAjuste} />
+          <BotaoDeRolar className="botao botao--solid" disabled={acoes.ocupada || !pericia} data-testid="combate-tentar" mao={{ tokenId: quem.id, dados: maoDoTeste(quem.lado === "pj" ? "#00d4ff" : "#ff6b7d", arsenal.magista) }}
+            onRolar={(f) => (onRolar ? onRolar(escolha, f) : acoes.onTentar({ deTokenId: quem.id, acao, paraTokenId: alvoId, ...escolha }, f))}>{nome ?? (livre ? "Rolar" : def.nome)}<Custo {...conta(bolso, pa)} /></BotaoDeRolar>
         </span>
       </div>
     </>

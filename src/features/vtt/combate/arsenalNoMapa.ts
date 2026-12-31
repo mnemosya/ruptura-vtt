@@ -113,7 +113,7 @@ export function pontoDoDesvio(mira: PontoAxial, metros: number, direcao: number)
   return { q: mira.q + d.q * metros, r: mira.r + d.r * metros };
 }
 /** O teste de quem usou: o arremesso contra CD 10, ou a Pontaria contra a defesa de cada um. */
-export interface Jogada { dado: number; parcelas: { nome: string; valor: number }[]; total: number; /** Arremesso: a face do d6, quanto desviou e onde se mirou. */ direcao?: number; desvio?: number; mira?: PontoAxial }
+export interface Jogada { dado: number; /** `dado` é o de Sobrecarga. */ sobrecarga?: true; parcelas: { nome: string; valor: number }[]; total: number; /** Arremesso: a face do d6, quanto desviou e onde se mirou. */ direcao?: number; desvio?: number; mira?: PontoAxial }
 
 // ── Armas ───────────────────────────────────────────────────────────
 

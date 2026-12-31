@@ -6,7 +6,7 @@ import { desfazerRecarga, itensMexidos, refazerRecarga, type ReciboDeRecarga } f
 import { trilhaDeJson, trilhaParaJson } from "../../src/features/vtt/combate/serializacao";
 import { ESTADO_LIMPO, marcaNova, type EstadoDoCorpo } from "../../src/features/vtt/combate/estado";
 import {
-  ESCAPA_LIVRE, NA_CENA, ajustesDaProva, conseguiu, dadosDoEstrangular, faseDaProva, fimDe, lerProvas, margemDe, metrosDaFalha, paDeEscapar, pontoEm, recuo, textoDaProva, type Prova, type Rival,
+  ESCAPA_LIVRE, NA_CENA, ajustesDaProva, comODado, conseguiu, dadosDoEstrangular, faseDaProva, fimDe, lerProvas, margemDe, metrosDaFalha, paDeEscapar, pontoEm, provaEspera, quemEscolheODado, recuo, semODado, semResposta, textoDaProva, type Prova, type Rival,
 } from "../../src/features/vtt/combate/prova";
 import { metrosEntre } from "../../src/features/vtt/combate/area";
 
@@ -36,6 +36,53 @@ teste("contra alguém: espera a resposta, depois o narrador libera", () => {
   assert.equal(faseDaProva({ ...r, liberada: true }), "aplicar");
   assert.equal(fimDe(r).metros, 4);
   assert.deepEqual([recuo(0), recuo(2), recuo(3), recuo(9)], [1, 1, 3, 5]);
+});
+teste("contra quem não responde: CD 4, e o narrador muda", () => {
+  const p = prova({ acao: "empurrar", rivais: [rival("b", null, { resposta: null, dado: null })] });
+  assert.deepEqual([semResposta(p), faseDaProva(p)], [true, "liberar"]);
+  assert.deepEqual([null, 9, 0, -3].map((cd) => margemDe({ ...p, cd })), [6, 1, 10, 13]);
+  assert.equal(conseguiu({ ...p, cd: 30 }), true);
+  assert.equal(margemDe({ ...p, cd: 30, rivais: [rival("b", 6)] }), 4);
+  assert.deepEqual([semResposta({ ...p, rivais: [rival("b", 6)] }), semResposta({ ...p, acao: "esconder" }), semResposta(prova({}))], [false, false, false]);
+});
+const par = (dado: number, estado: "pendente" | "normal" | "usada" = "pendente") => ({ sobrecarga: { dado, estado } });
+const escolhe = (p: Prova) => quemEscolheODado(p)?.tokenId ?? null;
+teste("Dado de Sobrecarga: a escolha vem com o resultado à vista e antes de valer", () => {
+  const p = prova({ acao: "agarrar", dado: 2, total: 5, ...par(9), rivais: [rival("b", 8)] });
+  assert.equal(faseDaProva(p), "liberar");
+  const q = { ...p, liberada: true };
+  assert.deepEqual([faseDaProva(q), escolhe(q), conseguiu(q)], ["sobrecarga", "a", false]);
+  const usou = comODado(q, "a");
+  assert.deepEqual([usou.dado, usou.total, margemDe(usou), usou.sobrecarga!.estado, faseDaProva(usou)], [9, 12, 4, "usada", "aplicar"]);
+  const ficou = semODado(q, "a");
+  assert.deepEqual([ficou.total, faseDaProva(ficou), conseguiu(ficou)], [5, "aplicar", false]);
+});
+teste("Dado de Sobrecarga: só pergunta quando a troca muda alguma coisa", () => {
+  const p = prova({ acao: "agarrar", dado: 5, total: 5, liberada: true, rivais: [rival("b", 20)] });
+  assert.deepEqual([4, 5].map((d) => escolhe({ ...p, ...par(d) })), [null, null]);
+  assert.equal(escolhe({ ...p, ...par(9, "normal") }), null);
+  assert.equal(faseDaProva(prova({ cd: 10, liberada: true })), "aplicar");
+  assert.equal(escolhe({ ...p, ...par(10), engasgou: true }), null);
+});
+teste("Dado de Sobrecarga: quem agiu decide primeiro, depois quem respondeu", () => {
+  const p = prova({ acao: "agarrar", dado: 5, total: 10, ...par(6), liberada: true, rivais: [rival("b", 8, { dado: 3, ...par(10) })] });
+  assert.equal(escolhe(p), "a");
+  const a = semODado(p, "a");
+  assert.equal(escolhe(a), "b");
+  const b = comODado(a, "b");
+  assert.deepEqual([b.rivais[0].total, conseguiu(b), faseDaProva(b), escolhe(b)], [15, false, "aplicar", null]);
+  assert.equal(escolhe({ ...p, rivais: [rival("b", 8, { dado: 3, ...par(10, "usada") })] }), null);
+});
+teste("Dado de Sobrecarga: esconder-se pergunta a cada um que ainda pode achar", () => {
+  const p = prova({ acao: "esconder", para: null, total: 11, liberada: true, rivais: [rival("x", 7, { dado: 2, ...par(9) }), rival("y", 7, { dado: 2, ...par(3) }), rival("z", 8, { dado: 1, ...par(8) })] });
+  assert.equal(escolhe(p), "x");
+  const x = comODado(p, "x");
+  assert.equal(escolhe(x), "z");
+  assert.deepEqual(fimDe(semODado(x, "z")).oculto, ["y", "z"]);
+});
+teste("Dado de Sobrecarga: a faixa espera por quem escolhe", () => {
+  const p = prova({ acao: "agarrar", dado: 2, total: 5, ...par(9), liberada: true, rivais: [rival("b", 8)] });
+  assert.deepEqual([provaEspera(p, false, (l) => l.tokenId === "a"), provaEspera(p, true, (l) => l.pn), provaEspera({ ...p, liberada: false }, true, () => false)], [true, false, true]);
 });
 teste("estrangular pede o dano que a margem dá", () => {
   const p = prova({ acao: "estrangular", total: 13, rivais: [rival("b", 6)], liberada: true });

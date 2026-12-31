@@ -63,7 +63,7 @@ async function main() {
     await p.goto(`${BASE}/mesas/${campanha}?ficha=${pj}`, { waitUntil: "domcontentloaded" });
     await p.getByRole("tab", { name: "Classe" }).or(p.getByRole("button", { name: "Classe", exact: true })).first().click({ timeout: 40000 });
     await p.getByRole("button", { name: /Dano do Ataque/i }).first().click({ timeout: 15000 });
-    const rolar = p.locator(".ca-primario", { hasText: /^ROLAR$/ });
+    const rolar = p.locator(".ca-raiz .botao", { hasText: /^ROLAR$/ });
     await rolar.waitFor({ timeout: 10000 });
     const b = (await rolar.boundingBox())!;
     await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(1300);
@@ -85,7 +85,7 @@ async function main() {
     await p.getByRole("tab", { name: "Classe" }).or(p.getByRole("button", { name: "Classe", exact: true })).first().click({ timeout: 40000 });
     await p.getByText("NEGOCIAÇÃO", { exact: true }).first().click({ timeout: 15000 });
     await p.waitForTimeout(400); await foto("forca-face");
-    const negociar = p.locator(".fr-primario", { hasText: /^ROLAR \d+D8$/ }).first();
+    const negociar = p.locator(".fr-raiz .botao", { hasText: /^ROLAR \d+D8$/ }).first();
     await negociar.click({ timeout: 10000 });
     const caiuFace = await ate(async () => (await arenas()) > 0);
     const guardou = await ate(async () => {

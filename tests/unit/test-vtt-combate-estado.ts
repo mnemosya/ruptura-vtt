@@ -1,8 +1,8 @@
 /** Colapso, condições, Ferimentos, cobertura e turno preparado: as regras puras. */
 import assert from "node:assert/strict";
 import {
-  ESTADO_LIMPO, ajustesDeQuemAtaca, ajustesDeQuemDefende, ajustesDoGolpe, ajustesDoTeste, deslocamento, ehMassivo, espelhar, espelhoDaFicha, estadoDeJson, ferimentosPossiveis, marcaNova, marcasDe,
-  dadoDoFim, golpeEmQuemCaiu, mesmoEspelho, pendenteNoFim, minimoDoColapso, nomeDoFerimento, semLutar, semMarcas, testaNoFim, testarQueda, ultimoTeste, type EstadoDoCorpo, type Queda,
+  ESTADO_LIMPO, ajustesDeQuemAtaca, ajustesDeQuemDefende, ajustesDoGolpe, ajustesDoTeste, deslocamento, ehMassivo, espelhar, espelhoDaFicha, estaForaDeAcao, estadoDeJson, ferimentosPossiveis, marcaNova, marcasDe,
+  dadoDoFim, golpeEmQuemCaiu, mesmoEspelho, pendenteNoFim, movimentoDaQueda, nomeDoFerimento, quedasDe, semLutar, semMarcas, testaNoFim, testarQueda, ultimoTeste, type EstadoDoCorpo, type Queda,
 } from "../../src/features/vtt/combate/estado";
 import { acertaCobertura, ajusteDaCobertura, objetoEntre } from "../../src/features/vtt/combate/cobertura";
 import { aplicarComando, comecarCombate, custoDeMover, saldoDePa, tetoDePa, type EstadoTrilha } from "../../src/features/vtt/combate/modelo";
@@ -16,34 +16,33 @@ const base = () => comecarCombate([{ id: "a", nome: "A", lado: "pj", paTotal: 4 
 const de = (e: EstadoTrilha, id: string) => e.participantes.find((p) => p.id === id)!;
 const cond = (slug: string, nivel = 1) => ({ id: slug, conditionId: slug, nome: slug, aplicadaEm: "x", ativa: true, nivel });
 const CORPO3 = { corpo: 3, mente: 1 } as never;
-const colapso = (x: object = {}) => ({ colapso: { ativo: true, tipo: "pv" as const, segmentos: 0, estabilizado: false, iniciadoEm: "t1", ...x }, condicoes_ativas: [cond("inconsciente")], atributos: CORPO3 });
+const colapso = (x: object = {}) => ({ colapso: { ativo: true, tipo: "pv" as const, segmentos: 0, estabilizado: false, iniciadoEm: "t1", ...x }, condicoes_ativas: [{ ...cond("morrendo"), origem: "Colapso físico" }], atributos: CORPO3 });
 const cair = (e: EstadoTrilha, x = {}) => aplicarComando(e, { t: "espelhar", id: "a", espelho: espelhoDaFicha(colapso(x)) });
 
 teste("cair fecha o turno e liga o marcador só no PJ", () => {
   let e = aplicarComando(base(), { t: "acao", id: "a", pa: 2 });
   e = cair(e);
   assert.equal(de(e, "a").aberto, false);
-  assert.equal(de(e, "a").incapaz?.motivo, "Inconsciente");
+  assert.equal(de(e, "a").incapaz?.motivo, "Morrendo");
   assert.equal(de(e, "a").estado.queda?.marcador, true);
-  assert.equal(testaNoFim(de(e, "a").estado.queda, 1), true);
+  assert.equal(testaNoFim(de(e, "a").estado.queda, 1), false);
+  assert.equal(testaNoFim(de(e, "a").estado.queda, 2), true);
   const pn = aplicarComando(base(), { t: "espelhar", id: "b", espelho: espelhoDaFicha(colapso()) });
-  assert.equal(testaNoFim(de(pn, "b").estado.queda, 1), false);
+  assert.equal(testaNoFim(de(pn, "b").estado.queda, 2), false);
 });
-teste("quem cai com o fim da rodada aberto só testa na próxima", () => {
+teste("cair na rodada, mesmo com o fim dela aberto, só testa na próxima", () => {
   const e = cair(aplicarComando(base(), { t: "abrirFim" })), q = de(e, "a").estado.queda;
   assert.equal(testaNoFim(q, 1), false);
   assert.equal(testaNoFim(q, 2), true);
 });
 teste("teste de Colapso: 8 segura, menos avança; cheio, só o 10", () => {
   const q = de(cair(base()), "a").estado.queda!;
-  assert.equal(minimoDoColapso(q), 5);
   assert.equal(testarQueda(q, 5, 1).seg, 0);
   const falhou = testarQueda(q, 4, 1);
   assert.equal(falhou.seg, 1);
   assert.equal(testaNoFim(falhou, 1), false);
   const cheia: Queda = { ...q, seg: 3 };
   assert.equal(ultimoTeste(cheia), true);
-  assert.equal(minimoDoColapso(cheia), 10);
   const viveu = testarQueda(cheia, 10, 1);
   assert.equal(ultimoTeste(viveu), false);
   assert.equal(testaNoFim(viveu, 2), true);
@@ -166,17 +165,30 @@ teste("vai ao banco e volta igual", () => {
   assert.deepEqual(estadoDeJson(undefined), ESTADO_LIMPO);
   assert.equal(mesmoEspelho(de(e, "a").estado, espelhoDaFicha(colapso({ segmentos: 1 }))), true);
   assert.equal(mesmoEspelho(de(e, "a").estado, espelhoDaFicha(colapso({ segmentos: 2 }))), false);
-  assert.equal(espelhar(de(e, "a").estado, espelhoDaFicha(colapso({ segmentos: 2 })), true, 1, false).caiu, false);
+  assert.equal(espelhar(de(e, "a").estado, espelhoDaFicha(colapso({ segmentos: 2 })), true, 1).caiu, false);
 });
 teste("fim da rodada: o que sangra, quem testa, e dano em quem caiu", () => {
   let e = cair(base());
   e = aplicarComando(e, { t: "espelhar", id: "b", espelho: { ...espelhoDaFicha({ atributos: CORPO3, condicoes_ativas: [cond("sangrando", 2)] }) } });
-  assert.deepEqual(pendenteNoFim(e.participantes, 1, []), { efeitos: [{ id: "b", slug: "sangrando", nivel: 2 }], testes: ["a"] });
+  assert.deepEqual(pendenteNoFim(e.participantes, 1, []), { efeitos: [{ id: "b", slug: "sangrando", nivel: 2 }], testes: [] });
+  assert.deepEqual(pendenteNoFim(e.participantes, 2, []).testes, [{ id: "a", dim: "corpo" }]);
   assert.deepEqual(pendenteNoFim(e.participantes, 1, [{ id: "b", slug: "sangrando", valor: 3, nivel: 2, total: null }]).efeitos, []);
   assert.equal(dadoDoFim("queimando", 3), 12);
   const c = colapso({ segmentos: 1 }) as never, p = colapso({ segmentos: 2, estabilizado: true }) as never;
   assert.equal(golpeEmQuemCaiu(c, c, "pv", 3).colapso?.segmentos, 2);
   assert.equal(golpeEmQuemCaiu(c, c, "pe", 3).colapso?.segmentos, 1);
   assert.deepEqual([golpeEmQuemCaiu(p, p, "pv", 3).colapso?.segmentos, golpeEmQuemCaiu(p, p, "pv", 3).colapso?.estabilizado], [0, false]);
+});
+teste("os dois Colapsos correm juntos, e o combate volta igual do banco", () => {
+  const mental = { ativo: true, tipo: "pe" as const, segmentos: 1, estabilizado: false, iniciadoEm: "t2" };
+  const e = aplicarComando(base(), { t: "espelhar", id: "a", espelho: espelhoDaFicha({ ...colapso(), colapso_simultaneo: mental }) });
+  assert.deepEqual(quedasDe(de(e, "a").estado).map((q) => [q.dim, q.seg]), [["corpo", 0], ["mente", 1]]);
+  assert.deepEqual(pendenteNoFim(e.participantes, 2, []).testes, [{ id: "a", dim: "corpo" }, { id: "a", dim: "mente" }]);
+  assert.equal(movimentoDaQueda(de(e, "a").estado), "Arrastar-se");
+  assert.deepEqual(trilhaDeJson(JSON.parse(JSON.stringify(trilhaParaJson(e)))), e);
+  const so = aplicarComando(base(), { t: "espelhar", id: "a", espelho: espelhoDaFicha({ colapso: mental, atributos: CORPO3 }) });
+  assert.equal(de(so, "a").incapaz?.motivo, "Delirando");
+  assert.equal(movimentoDaQueda(de(so, "a").estado), "Afastar-se");
+  assert.equal(estaForaDeAcao(de(so, "a").estado), true);
 });
 console.log(`${n} de ${n} ok`);

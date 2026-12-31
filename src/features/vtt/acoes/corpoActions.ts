@@ -10,21 +10,24 @@
 
 import "server-only";
 import { consumeItemCharge, normalizeCharacter, normalizeItemContent, type Character } from "@/lib/character";
-import { MAX_COLLAPSE_SEGMENTS, stabilizeCollapse } from "@/lib/character/collapse";
+import { comMarcador, stabilizeCollapse } from "@/lib/character/collapse";
+import { limiteSobrecarga } from "@/lib/character/rupturaV12";
+import { cobrarSobrecarga, d4DoProximoPonto } from "@/lib/character/sobrecargaCobranca";
 import { getItemUsePaCost } from "@/lib/character/itemUse";
+import { ehMagista } from "../combate/arsenal";
 import { paDoSaque } from "../combate/arsenalNoMapa";
 import { getCharacterForCampaign } from "@/lib/character/storage";
 import { getItem } from "@/lib/content";
 import { addLog } from "@/lib/table/storage";
 import type { TrilhaPersistida } from "@/lib/vtt/sceneStorage";
 import {
-  CD_DO_VENENO, EFEITOS_DO_FIM, dadoDoFim, emColapso, nomeDoFerimento, pendenteNoFim, testaNoFim, testarQueda, ultimoTeste,
+  CD_DO_VENENO, EFEITOS_DO_FIM, dadoDoFim, emColapso, nomeDoFerimento, pendenteNoFim, quedasDe, testaNoFim, testarQueda, ultimoTeste,
   type EfeitoDoFim, type Ferimento, type Queda, type ResultadoDoFim,
   ajustesDoTeste,
 } from "../combate/estado";
 import { aplicarComando, type EstadoTrilha } from "../combate/modelo";
 import { mensagemDeErro } from "../painel/acoes/comum";
-import { cenaEhDaCampanha, espelharNasFichas, gravar, tokensDaCena } from "./combateServidor";
+import { cenaEhDaCampanha, espelharNasFichas, gravar, regras, tokensDaCena } from "./combateServidor";
 import { comCondicao, condicao, mudarFichaDoToken, mudarPv, semCondicao, trazerDaFicha } from "./corpoServidor";
 import { lutadorDe, manda, quemPede, trilhaDaCena, type Quem } from "./trocaServidor";
 
@@ -48,42 +51,49 @@ async function tentar(erro: string, f: () => Promise<Resultado>): Promise<Result
 }
 
 /** O marcador na ficha, do jeito que ficou na trilha. */
-const naFicha = (q: Queda) => (c: Character): Character => (!c.colapso ? c : {
-  ...c, colapso: { ...c.colapso, ativo: !q.fim, segmentos: Math.min(MAX_COLLAPSE_SEGMENTS, q.seg), estabilizado: q.estavel, desfecho: q.fim, encerradoEm: q.fim ? new Date().toISOString() : null,
-    ultimoEvento: q.fim ? (q.fim === "morte" ? "desfecho_morte" : "desfecho_coma") : q.estavel ? "estabilizado" : c.colapso.ultimoEvento },
-});
-const porQueda = async (campaignId: string, sceneId: string, tokenId: string, q: Queda): Promise<Resultado> => {
-  await mudarFichaDoToken(campaignId, tokenId, naFicha(q));
+const recursoDe = (dim: Queda["dim"]) => (dim === "mente" ? "pe" as const : "pv" as const);
+const naFicha = (q: Queda) => (c: Character): Character => comMarcador(c, recursoDe(q.dim), { segmentos: q.seg, estabilizado: q.estavel, desfecho: q.fim }, new Date().toISOString());
+/** `antes`: o que a mesma gravação faz na ficha primeiro. */
+const porQueda = async (campaignId: string, sceneId: string, tokenId: string, q: Queda, antes: (c: Character) => Character = (c) => c): Promise<Resultado> => {
+  await mudarFichaDoToken(campaignId, tokenId, (c) => naFicha(q)(antes(c)));
   const g = await gravar(sceneId, (e) => aplicarComando(e, { t: "queda", id: tokenId, queda: q }));
   return g.ok ? { ok: true, dados: g.trilha } : g;
 };
 
-/** O teste de Colapso: no fim da rodada, ou na hora em que o marcador enche. */
-export async function testarColapsoAction(p: { campaignId: string; sceneId: string; tokenId: string; dado: number }): Promise<Resultado> {
+/** O teste de Colapso: no fim da rodada, ou na hora em que o marcador enche. `sobrecarga`: `dado` é o Dado de Sobrecarga, e trocar custa 1 ponto. */
+export async function testarColapsoAction(p: { campaignId: string; sceneId: string; tokenId: string; dim: Queda["dim"]; dado: number; sobrecarga?: { d4: number[] } | null }): Promise<Resultado> {
   return tentar("Falha ao testar o Colapso.", async () => {
     const v = await entrar(p.campaignId, p.sceneId, p.tokenId);
     if (!v.ok) return v;
     if (!face(p.dado, 10)) return nao("Rolagem inválida.");
-    const trilha = await trilhaDaCena(p.sceneId), q = de(trilha, p.tokenId), antes = q?.estado.queda;
+    const trilha = await trilhaDaCena(p.sceneId), q = de(trilha, p.tokenId), antes = q && quedasDe(q.estado).find((x) => x.dim === p.dim);
     if (!trilha || !q || !emColapso(antes) || !(ultimoTeste(antes) || (trilha.fim && testaNoFim(antes, trilha.rodada)))) return nao("Este teste já foi feito.");
-    const nova = testarQueda(antes, p.dado, trilha.rodada), r = await porQueda(p.campaignId, p.sceneId, p.tokenId, nova), t = nova.teste!;
-    if (!r.ok) return r;
     const [token] = await tokensDaCena(p.sceneId, [p.tokenId]);
+    let cobrar: ((c: Character) => Character) | undefined;
+    if (p.sobrecarga) {
+      const registro = token?.character_id ? await getCharacterForCampaign(p.campaignId, token.character_id) : null, ficha = registro && normalizeCharacter(registro.payload);
+      if (!ficha || !ehMagista(ficha)) return nao("Só magistas usam o Dado de Sobrecarga.");
+      const regra = (await regras())?.sobrecarga, d4 = Array.isArray(p.sobrecarga.d4) ? p.sobrecarga.d4 : [];
+      if (d4.length < d4DoProximoPonto(ficha, limiteSobrecarga(ficha, regra)) || !d4.every((d) => face(d, 4))) return nao("Role os dados de Integridade.");
+      cobrar = (c) => cobrarSobrecarga(c, limiteSobrecarga(c, regra), d4).character;
+    }
+    const nova = testarQueda(antes, p.dado, trilha.rodada), r = await porQueda(p.campaignId, p.sceneId, p.tokenId, nova, cobrar), t = nova.teste!;
+    if (!r.ok) return r;
     await addLog({
       campaignId: p.campaignId, characterId: token?.character_id ?? undefined, type: nova.fim ? "collapse_outcome" : t.passou ? "collapse_held" : "collapse_advanced", visibility: "public",
       payload: { characterNome: q.nome, tipo: nova.dim === "corpo" ? "pv" : "pe", segmentos: nova.seg, dados: [t.dado], total: t.total, desfecho: nova.fim,
-        motivo: t.ultimo ? `Último teste: ${t.dado}` : `${nova.dim === "corpo" ? "Corpo" : "Mente"}: ${t.dado} ${nova.bonus < 0 ? "–" : "+"} ${Math.abs(nova.bonus)} = ${t.total}` },
+        motivo: (p.sobrecarga ? "Dado de Sobrecarga. " : "") + (t.ultimo ? `Último teste: ${t.dado}` : `${nova.dim === "corpo" ? "Corpo" : "Mente"}: ${t.dado} ${nova.bonus < 0 ? "–" : "+"} ${Math.abs(nova.bonus)} = ${t.total}`) },
     }).catch(() => null);
     return r;
   });
 }
 
 /** Ajuste à mão: segmentos, marcador de um PN, estabilizar. Mexer no marcador tira o desfecho. */
-export async function mudarColapsoAction(p: { campaignId: string; sceneId: string; tokenId: string; mudar: { seg?: number; estavel?: boolean; marcador?: boolean } }): Promise<Resultado> {
+export async function mudarColapsoAction(p: { campaignId: string; sceneId: string; tokenId: string; /** Sem ela, o Colapso principal. */ dim?: Queda["dim"]; mudar: { seg?: number; estavel?: boolean; marcador?: boolean } }): Promise<Resultado> {
   return tentar("Falha ao mudar o Colapso.", async () => {
     const v = await entrar(p.campaignId, p.sceneId, p.tokenId);
     if (!v.ok) return v;
-    const q = de(await trilhaDaCena(p.sceneId), p.tokenId)?.estado.queda;
+    const quem = de(await trilhaDaCena(p.sceneId), p.tokenId), q = quem && quedasDe(quem.estado).find((x) => !p.dim || x.dim === p.dim);
     if (!q) return nao("Ninguém está em Colapso aqui.");
     if (p.mudar.marcador !== undefined && !v.quem.narrador) return nao("Só o narrador usa o marcador num PN.");
     const seg = face(p.mudar.seg, 3) || p.mudar.seg === 0 ? p.mudar.seg! : q.seg;
@@ -186,7 +196,7 @@ async function umEfeito(campaignId: string, trilha: EstadoTrilha, t: LinhaToken,
 }
 
 /** Kit de Estabilização em quem caiu: gasta o item de quem usa e pede à mesa do narrador para parar o marcador. */
-export async function estabilizarAction(p: { campaignId: string; sceneId: string; deTokenId: string; alvoTokenId: string; itemId: string }): Promise<Resultado> {
+export async function estabilizarAction(p: { campaignId: string; sceneId: string; deTokenId: string; alvoTokenId: string; itemId: string; /** Qual dos dois Colapsos o item para. */ dim: Queda["dim"] }): Promise<Resultado> {
   return tentar("Falha ao usar o item.", async () => {
     const v = await entrar(p.campaignId, p.sceneId, p.deTokenId);
     if (!v.ok) return v;
@@ -196,7 +206,7 @@ export async function estabilizarAction(p: { campaignId: string; sceneId: string
     const item = normalizeItemContent(doc.payload as Record<string, unknown>), uso = getItemUsePaCost(item) ?? 1, sacado = de(await trilhaDaCena(p.sceneId), p.deTokenId)?.estado.naMao.includes(inst.id);
     const pa = uso + paDoSaque(inst.estado, !!sacado, uso);
     if (!consumeItemCharge(c!, inst.id, item)) return nao("Este item acabou.");
-    const g = await gravar(p.sceneId, (e) => aplicarComando(e, { t: "pedir", id: p.deTokenId, alvo: p.alvoTokenId, pa, pedido: { id: crypto.randomUUID(), faz: "estabilizar", slug: null } }));
+    const g = await gravar(p.sceneId, (e) => aplicarComando(e, { t: "pedir", id: p.deTokenId, alvo: p.alvoTokenId, pa, pedido: { id: crypto.randomUUID(), faz: "estabilizar", slug: p.dim === "mente" ? "mente" : "corpo" } }));
     if (!g.ok) return g;
     await espelharNasFichas(p.campaignId, g.antes, g.depois, { tokenId: p.deTokenId, mudar: (x) => consumeItemCharge(x, inst.id, item)?.character ?? x });
     return { ok: true, dados: g.trilha };
@@ -214,8 +224,9 @@ export async function atenderPedidoAction(p: { campaignId: string; sceneId: stri
     const g = await gravar(p.sceneId, (e) => aplicarComando(e, { t: "atendido", id: p.tokenId, pedidoId: p.pedidoId }));
     if (!g.ok || g.antes === g.depois) return g.ok ? { ok: true, dados: g.trilha } : g;
     if (pedido.faz === "estabilizar") {
-      if (q.estado.queda) await porQueda(p.campaignId, p.sceneId, p.tokenId, { ...q.estado.queda, estavel: true });
-      await mudarFichaDoToken(p.campaignId, p.tokenId, (c) => stabilizeCollapse(c, new Date().toISOString()));
+      const queda = quedasDe(q.estado).find((x) => x.dim === pedido.slug && !x.fim);
+      if (queda) await porQueda(p.campaignId, p.sceneId, p.tokenId, { ...queda, estavel: true });
+      else await mudarFichaDoToken(p.campaignId, p.tokenId, (c) => stabilizeCollapse(c, new Date().toISOString(), pedido.slug === "mente" ? "pe" : "pv"));
     } else if (pedido.slug) {
       const slug = pedido.slug, nivel = (q.estado.cond[slug] ?? 1) - 1;
       const r = await mudarFichaDoToken(p.campaignId, p.tokenId, (c) => (nivel < 1 ? semCondicao(c, slug) : comCondicao(c, slug, nivel)));

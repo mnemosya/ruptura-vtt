@@ -110,7 +110,7 @@ async function pulsar(campaignId: string, sceneId: string, wf: string, de: strin
 interface Segundo { alvo: Lutador; disparos: number; defesaSozinha?: string }
 const segundosDe = (p: P): Segundo[] => (Array.isArray(p.segundos) ? p.segundos as Segundo[] : []);
 /** O que é só do golpe direto e não passa para o segundo impacto. */
-const SO_DO_DIRETO = ["segundos", "danosDoDesvio", "doTiro", "paGasto", "municaoGasta", "defesaSozinha", "pontoCego", "quique", "vez", "reabriu", "sobressalto", "defletir", "gastos"];
+const SO_DO_DIRETO = ["segundos", "danosDoDesvio", "doTiro", "paGasto", "municaoGasta", "defesaSozinha", "pontoCego", "quique", "vez", "reabriu", "sobressalto", "defletir", "gastos", "custoDaDefesa"];
 
 /**
  * Trajetória Serpentina: põe na mesa o que os desvios escolhidos pedem agora. Quem só recebe o

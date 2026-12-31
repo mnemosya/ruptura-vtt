@@ -172,7 +172,9 @@ export function useCombate(p: {
         return r;
       }));
       if (!t) continue;
-      const doMapa = CONDICOES_DO_COMBATE.filter((s) => (t.condicoes as string[]).includes(s)).join(), daqui = CONDICOES_DO_COMBATE.filter((s) => q.estado.cond[s]).join();
+      // As do Colapso saem do marcador, que se confere à parte.
+      const comparam = CONDICOES_DO_COMBATE.filter((s) => s !== "morrendo" && s !== "delirando" && !(s === "inconsciente" && q.estado.queda));
+      const doMapa = comparam.filter((s) => (t.condicoes as string[]).includes(s)).join(), daqui = comparam.filter((s) => q.estado.cond[s]).join();
       const caiu = t.pv !== null && t.pv <= 0 && !!t.pvMax, igual = doMapa === daqui && (t.characterId ? !caiu || !!q.estado.queda : t.pv === null || caiu === !!q.estado.queda);
       if (igual) { for (const c of [...vistos.current]) if (c.startsWith(`${q.id}|`)) vistos.current.delete(c); continue; }
       const chave = `${q.id}|${doMapa}|${caiu}`;

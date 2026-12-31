@@ -116,7 +116,7 @@ export function FaixaDoDesvio({ arma, d, quem, tokens, ocupada, livre, onDesviar
             </button>
           ))}
         </div>
-        <button type="button" className={vai ? "u sai prim" : "u sai opc"} disabled={ocupada} onClick={() => onDesviar(d.desvios)} data-testid="desvio-confirmar">{vai ? "Desviar" : "Não desviar"}</button>
+        <button type="button" className={vai ? "botao botao--solid sai" : "botao botao--neutro sai"} disabled={ocupada} onClick={() => onDesviar(d.desvios)} data-testid="desvio-confirmar">{vai ? "Desviar" : "Não desviar"}</button>
       </div></div></div>
     </div>
   );

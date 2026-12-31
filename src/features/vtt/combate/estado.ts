@@ -8,6 +8,7 @@
  */
 
 import type { Character } from "@/lib/character";
+import { CD_DO_COLAPSO, CONDICAO_DO_COLAPSO, CONTAM_COMO_INCONSCIENTE, DADO_DO_ULTIMO_TESTE, colapsoAtivo, danoEmQuemColapsou } from "@/lib/character/collapse";
 import { type ItemSolto, type Prazo, prazosDeJson, soltosDeJson } from "./prazos";
 import { type ReciboDeRecarga, reciboDeJson } from "./recarga";
 
@@ -17,7 +18,7 @@ export type LadoDoCorpo = "esquerdo" | "direito";
 export type TipoDeFerimento = "ferido" | "decepado" | "cegueira" | "surdez";
 export interface Ferimento { id: string; parte: Parte; lado: LadoDoCorpo | null; tipo: TipoDeFerimento }
 
-/** Colapso, ou a inconsciência de um PN a 0 PV (`marcador: false`). */
+/** Colapso, ou um PN a 0 PV, fora de combate (`marcador: false`). */
 export interface Queda {
   dim: "corpo" | "mente";
   seg: number;
@@ -28,9 +29,8 @@ export interface Queda {
   marcador: boolean;
   /** Quando começou na ficha: diz se quem voltou foi curado ou se o dano foi desfeito. */
   inicio: string;
-  /** Rodada em que caiu, e se foi já no fim dela. */
+  /** Rodada em que caiu: o primeiro teste é no fim da seguinte. */
   desde: number;
-  noFim: boolean;
   teste: TesteDeQueda | null;
   /** Passou no último teste: só rola de novo no fim da próxima rodada. */
   resistiu: boolean;
@@ -90,6 +90,8 @@ export interface EstadoDoCorpo {
   /** Quem causou o último dano, para saber de quem é a condição que vier dele. */
   ferido: { por: string; rodada: number } | null;
   queda: Queda | null;
+  /** Delirando ao mesmo tempo que Morrendo: `queda` é a do corpo e esta, a da mente. */
+  delirio?: Queda;
   ferimentos: Ferimento[];
   postura: Postura | null;
   /** PA guardados para o gatilho. */
@@ -101,7 +103,7 @@ export interface EstadoDoCorpo {
   oculto: string[];
   agarra: string | null;
   /** Atacou com uma arma leve: em quem o Ataque Secundário ainda cabe. */
-  leve: { arma: string; alvos: string[] } | null;
+  leve: { arma: string; alvos: string[]; /** A mesma arma serve: há outra peça do kit na segunda mão. */ mesma?: true } | null;
   secundario: boolean;
   /** Armas que caíram no chão. A ficha não muda; aqui elas só não estão na mão. */
   caidas: string[];
@@ -137,13 +139,16 @@ export const marcaNova = (m: Pick<Marca, "id" | "nome" | "valor" | "onde" | "ate
 // ── Ficha → espelho ─────────────────────────────────────────────────
 
 /** As que o combate conhece. */
-export const CONDICOES_DO_COMBATE = ["agarrado", "atordoado", "caido", "cego", "contundido", "envenenado", "imobilizado", "inconsciente", "insaturado", "lento", "ofuscado", "queimando", "sangrando", "saturado", "sufocando", "surdo"] as const;
+export const CONDICOES_DO_COMBATE = ["agarrado", "atordoado", "caido", "cego", "contundido", "delirando", "envenenado", "imobilizado", "inconsciente", "insaturado", "lento", "morrendo", "ofuscado", "queimando", "sangrando", "saturado", "sufocando", "surdo"] as const;
 const CONHECIDAS = new Set<string>(CONDICOES_DO_COMBATE);
 
+type QuedaDaFicha = Pick<Queda, "dim" | "seg" | "estavel" | "bonus" | "inicio" | "fim">;
 export interface Espelho {
+  /** Sem as do Colapso, que saem do marcador. */
   cond: Record<string, number>;
   semPe: boolean;
-  queda: Pick<Queda, "dim" | "seg" | "estavel" | "bonus" | "inicio" | "fim"> | null;
+  queda: QuedaDaFicha | null;
+  delirio?: QuedaDaFicha;
   /** O último Colapso acabou porque a pessoa foi curada. */
   curado: string | null;
   ferimentos: Ferimento[];
@@ -151,75 +156,90 @@ export interface Espelho {
 
 const emOrdem = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
 
-export function espelhoDaFicha(c: Pick<Character, "condicoes_ativas" | "colapso" | "atributos" | "recursos_atuais">, peMax = 1): Espelho {
+export function espelhoDaFicha(c: Pick<Character, "condicoes_ativas" | "colapso" | "colapso_simultaneo" | "atributos" | "recursos_atuais">, peMax = 1): Espelho {
   const ativas = (c.condicoes_ativas ?? []).filter((x) => x.ativa !== false), cond: Record<string, number> = {};
-  for (const x of ativas) if (x.conditionId && CONHECIDAS.has(x.conditionId)) cond[x.conditionId] = Math.max(cond[x.conditionId] ?? 0, 1, Math.trunc(x.nivel ?? 1));
+  for (const x of ativas) if (x.conditionId && CONHECIDAS.has(x.conditionId) && !(DO_COLAPSO.has(x.conditionId) && (x.conditionId !== "inconsciente" || x.origem?.startsWith("Colapso")))) cond[x.conditionId] = Math.max(cond[x.conditionId] ?? 0, 1, Math.trunc(x.nivel ?? 1));
   const q = c.colapso, inicio = q?.iniciadoEm ?? "";
+  const [queda, delirio] = [q, c.colapso_simultaneo].flatMap((x): QuedaDaFicha[] => (x?.ativo || x?.desfecho ? [{ dim: x.tipo === "pe" ? "mente" : "corpo", seg: Math.max(0, Math.min(3, Math.trunc(x.segmentos ?? 0))), estavel: x.estabilizado === true, bonus: Math.trunc(c.atributos?.[x.tipo === "pe" ? "mente" : "corpo"] ?? 0), inicio: x.iniciadoEm ?? "", fim: x.desfecho ?? null }] : []));
   return {
     cond: emOrdem(cond), semPe: peMax > 0 && (c.recursos_atuais?.pe ?? peMax) <= 0,
-    queda: q?.ativo || q?.desfecho ? { dim: q.tipo === "pe" ? "mente" : "corpo", seg: Math.max(0, Math.min(3, Math.trunc(q.segmentos ?? 0))), estavel: q.estabilizado === true, bonus: Math.trunc(c.atributos?.[q.tipo === "pe" ? "mente" : "corpo"] ?? 0), inicio, fim: q.desfecho ?? null } : null,
+    queda: queda ?? null, ...(delirio ? { delirio } : {}),
     curado: q && !q.ativo && !q.desfecho && q.ultimoEvento === "encerrado_cura" ? inicio : null,
     ferimentos: ativas.flatMap((x) => (x.ferimento ? [{ id: x.id, ...x.ferimento }] : [])),
   };
 }
 /** Sem ficha, valem as condições do token. */
 export const espelhoDoToken = (condicoes: readonly string[] | null | undefined): Espelho =>
-  ({ cond: emOrdem(Object.fromEntries((condicoes ?? []).filter((s) => CONHECIDAS.has(s)).map((s) => [s, 1]))), semPe: false, queda: null, curado: null, ferimentos: [] });
+  ({ cond: emOrdem(Object.fromEntries((condicoes ?? []).filter((s) => CONHECIDAS.has(s) && s !== "morrendo" && s !== "delirando").map((s) => [s, 1]))), semPe: false, queda: null, curado: null, ferimentos: [] });
+
+/** As Condições que o marcador liga. Um PN fora de combate não tem nenhuma. */
+const DO_COLAPSO = new Set<string>(CONTAM_COMO_INCONSCIENTE);
+export const quedasDe = (e: Pick<EstadoDoCorpo, "queda" | "delirio">): Queda[] => [e.queda, e.delirio].filter((q): q is Queda => !!q);
+const apagou = (q: Queda) => q.marcador && (cheio(q) || !!q.fim);
+function comAsDoColapso(cond: Record<string, number>, quedas: readonly Queda[]): Record<string, number> {
+  const mais = quedas.filter((q) => q.marcador).flatMap((q) => [...(q.fim ? [] : [CONDICAO_DO_COLAPSO[q.dim === "corpo" ? "pv" : "pe"]]), ...(apagou(q) ? ["inconsciente"] : [])]);
+  return emOrdem({ ...cond, ...Object.fromEntries(mais.map((s) => [s, 1])) });
+}
+/** Troca o Colapso desta dimensão e acerta as Condições dele. */
+export function comQueda(e: EstadoDoCorpo, q: Queda): EstadoDoCorpo {
+  const antes = quedasDe(e), { delirio: _d, ...resto } = e;
+  const [queda, delirio] = q.fim === "morte" ? [q] : [...antes.filter((x) => x.dim !== q.dim), q].sort((a) => (a.dim === "corpo" ? -1 : 1));
+  const { morrendo: _m, delirando: _l, inconsciente, ...cond } = e.cond;
+  return { ...resto, queda, ...(delirio ? { delirio } : {}), cond: comAsDoColapso(inconsciente && !antes.some(apagou) ? { ...cond, inconsciente } : cond, delirio ? [queda, delirio] : [queda]) };
+}
 
 /** O espelho já está em dia com a ficha? */
 export function mesmoEspelho(e: EstadoDoCorpo, x: Espelho): boolean {
-  const q = e.queda;
-  return JSON.stringify(emOrdem(e.cond)) === JSON.stringify(x.cond) && JSON.stringify(e.ferimentos) === JSON.stringify(x.ferimentos)
-    && e.semPe === x.semPe && (q ? !!x.queda && q.dim === x.queda.dim && q.seg === x.queda.seg && q.estavel === x.queda.estavel && q.inicio === x.queda.inicio && q.fim === x.queda.fim : !x.queda);
+  const igual = (a: Queda | null | undefined, b: QuedaDaFicha | null | undefined) => (a && b ? a.dim === b.dim && a.seg === b.seg && a.estavel === b.estavel && a.inicio === b.inicio && a.fim === b.fim : !a && !b);
+  return JSON.stringify(emOrdem(e.cond)) === JSON.stringify(comAsDoColapso(x.cond, quedasDe(e))) && JSON.stringify(e.ferimentos) === JSON.stringify(x.ferimentos)
+    && e.semPe === x.semPe && igual(e.queda, x.queda) && igual(e.delirio, x.delirio);
 }
 
 /** Leva o espelho para o estado. `acordou`: saiu do Colapso porque recuperou PV ou PE. */
-export function espelhar(e: EstadoDoCorpo, x: Espelho, pj: boolean, rodada: number, noFim: boolean): { estado: EstadoDoCorpo; acordou: boolean; caiu: boolean } {
-  const q = e.queda, novo = x.queda, mesma = !!q && !!novo && q.inicio === novo.inicio;
-  // Mais dano com o marcador cheio pede outro último teste na hora.
-  const queda: Queda | null = !novo ? null : mesma ? { ...q, ...novo, resistiu: q.resistiu && novo.seg === q.seg && novo.estavel === q.estavel }
-    : { ...novo, marcador: pj, desde: rodada, noFim, teste: null, resistiu: false };
-  const condEm = Object.fromEntries(Object.keys(x.cond).map((s) => [s, e.condEm[s] ?? rodada]));
+export function espelhar(e: EstadoDoCorpo, x: Espelho, pj: boolean, rodada: number, /** Quem já entra caído testa no fim da primeira rodada. */ desde = rodada): { estado: EstadoDoCorpo; acordou: boolean; caiu: boolean } {
+  const q = e.queda, novo = x.queda, antes = quedasDe(e);
+  const levar = (n: QuedaDaFicha): Queda => {
+    const a = antes.find((y) => y.dim === n.dim);
+    // Mais dano com o marcador cheio pede outro último teste na hora.
+    return a?.inicio === n.inicio ? { ...a, ...n, resistiu: a.resistiu && n.seg === a.seg && n.estavel === a.estavel }
+      : { ...n, marcador: pj || a?.marcador === true, desde, teste: null, resistiu: false };
+  };
+  const queda = novo ? levar(novo) : null, delirio = x.delirio ? levar(x.delirio) : null, cond = comAsDoColapso(x.cond, quedasDe({ queda, delirio: delirio ?? undefined }));
+  const condEm = Object.fromEntries(Object.keys(cond).map((s) => [s, e.condEm[s] ?? rodada]));
   // A condição que aparece na mesma rodada do golpe é de quem golpeou. Quem causou primeiro continua sendo o dono.
   const golpe = e.ferido?.rodada === rodada ? e.ferido.por : null;
-  const condDe = Object.fromEntries(Object.keys(x.cond).flatMap((s) => { const de = e.condDe[s] ?? (e.cond[s] ? null : golpe); return de ? [[s, de]] : []; }));
+  const condDe = Object.fromEntries(Object.keys(cond).flatMap((s) => { const de = e.condDe[s] ?? (e.cond[s] ? null : golpe); return de ? [[s, de]] : []; }));
   // Quem tirou a condição antes da hora tirou o prazo junto.
   const prazos = Object.keys(e.prazos).every((s) => x.cond[s]) ? e.prazos : Object.fromEntries(Object.entries(e.prazos).filter(([s]) => x.cond[s]));
-  const caiu = !!queda && !q;
+  const caiu = !!queda && !q, { delirio: _d, ...resto } = e;
   return {
     acordou: !!q && !novo && x.curado === q.inicio, caiu,
-    estado: { ...e, semPe: x.semPe, cond: x.cond, condEm, condDe, prazos, queda, ferimentos: x.ferimentos, ...(caiu ? { oculto: [], preparado: null, agarra: null, marcas: [], leve: null, postura: null } : {}) },
+    estado: { ...resto, semPe: x.semPe, cond, condEm, condDe, prazos, queda, ...(delirio ? { delirio } : {}), ferimentos: x.ferimentos, ...(caiu ? { oculto: [], preparado: null, agarra: null, marcas: [], leve: null, postura: null } : {}) },
   };
 }
 
 // ── Colapso ─────────────────────────────────────────────────────────
 
-/** Resultado 8 ou mais, somando o Atributo. */
-export const CD_DO_COLAPSO = 8;
 export const cheio = (q: Queda): boolean => q.seg >= 3;
 /** Está testando a própria vida: marcador ligado, sem estabilizar e sem desfecho. */
 export const emColapso = (q: Queda | null | undefined): q is Queda => !!q && q.marcador && !q.estavel && !q.fim;
 /** O marcador encheu: o último teste é na hora. */
 export const ultimoTeste = (q: Queda | null | undefined): boolean => emColapso(q) && cheio(q) && !q.resistiu;
-/** Testa no fim desta rodada? Quem caiu já no fim só testa na próxima. */
+/** Testa no fim desta rodada? O primeiro teste é no fim da rodada seguinte à do Colapso. */
 export const testaNoFim = (q: Queda | null | undefined, rodada: number): boolean =>
-  emColapso(q) && q.teste?.rodada !== rodada && !(q.noFim && q.desde === rodada);
-/** O menor número no dado. Com o marcador cheio, só o 10. */
-export const minimoDoColapso = (q: Queda): number => (cheio(q) ? 10 : Math.max(1, CD_DO_COLAPSO - q.bonus));
+  emColapso(q) && q.teste?.rodada !== rodada && q.desde < rodada;
 
 export function testarQueda(q: Queda, dado: number, rodada: number): Queda {
-  const ultimo = cheio(q), total = ultimo ? dado : dado + q.bonus, passou = ultimo ? dado === 10 : total >= CD_DO_COLAPSO;
+  const ultimo = cheio(q), total = ultimo ? dado : dado + q.bonus, passou = ultimo ? dado === DADO_DO_ULTIMO_TESTE : total >= CD_DO_COLAPSO;
   return {
     ...q, seg: passou || ultimo ? q.seg : q.seg + 1, resistiu: ultimo && passou,
     fim: ultimo && !passou ? (q.dim === "mente" ? "coma" : "morte") : null, teste: { rodada, dado, total, passou, ultimo },
   };
 }
 
-/** Dano da mesma dimensão em quem já caiu: avança 1 segmento; estabilizado, recomeça o marcador. */
+/** Dano da mesma dimensão em quem já caiu: avança 1 segmento; estabilizado, é um novo Colapso. */
 export function golpeEmQuemCaiu(antes: Character, depois: Character, recurso: "pv" | "pe", final: number): Character {
-  const a = antes.colapso, q = depois.colapso;
-  if (!a?.ativo || !q?.ativo || a.tipo !== recurso || final <= 0) return depois;
-  return { ...depois, colapso: a.estabilizado ? { ...q, estabilizado: false, segmentos: 0 } : { ...q, segmentos: Math.min(3, (q.segmentos ?? 0) + 1) } };
+  return final > 0 && colapsoAtivo(antes, recurso) ? danoEmQuemColapsou(depois, recurso, new Date().toISOString()).character : depois;
 }
 
 // ── Fim da rodada ───────────────────────────────────────────────────
@@ -232,10 +252,10 @@ export const dadoDoFim = (slug: EfeitoDoFim, nivelAtual: number): number => DADO
 export const CD_DO_VENENO = 9;
 
 /** O que falta resolver antes de a rodada virar. */
-export function pendenteNoFim(quem: readonly { id: string; estado: EstadoDoCorpo }[], rodada: number, feitos: readonly ResultadoDoFim[]): { efeitos: { id: string; slug: EfeitoDoFim; nivel: number }[]; testes: string[] } {
+export function pendenteNoFim(quem: readonly { id: string; estado: EstadoDoCorpo }[], rodada: number, feitos: readonly ResultadoDoFim[]): { efeitos: { id: string; slug: EfeitoDoFim; nivel: number }[]; testes: { id: string; dim: Queda["dim"] }[] } {
   return {
     efeitos: quem.flatMap((p) => (p.estado.queda?.fim ? [] : EFEITOS_DO_FIM.filter((s) => p.estado.cond[s] && !feitos.some((f) => f.id === p.id && f.slug === s)).map((slug) => ({ id: p.id, slug, nivel: p.estado.cond[slug] })))),
-    testes: quem.filter((p) => testaNoFim(p.estado.queda, rodada)).map((p) => p.id),
+    testes: quem.flatMap((p) => quedasDe(p.estado).filter((q) => testaNoFim(q, rodada)).map((q) => ({ id: p.id, dim: q.dim }))),
   };
 }
 
@@ -243,7 +263,7 @@ export function pendenteNoFim(quem: readonly { id: string; estado: EstadoDoCorpo
 
 export interface Ajuste { nome: string; valor: number }
 const com = (l: Ajuste[]) => l.filter((x) => x.valor !== 0);
-const nivel = (e: EstadoDoCorpo, s: string) => e.cond[s] ?? 0;
+export const nivel = (e: EstadoDoCorpo, s: string) => e.cond[s] ?? 0;
 const DO_CORPO = new Set(["luta", "mobilidade", "reflexos"]);
 const DA_PERNA = new Set(["mobilidade", "reflexos"]);
 
@@ -278,7 +298,7 @@ export function ajustesDeQuemAtaca(e: EstadoDoCorpo, alvo: EstadoDoCorpo, x: { p
     ...marcasDe(e, { onde: "ataque", perto: x.perto, contra: x.alvoId, arma: x.arma }, x.rodada, x.atributo).map((m) => ({ nome: m.nome, valor: m.valor })),
     { nome: "Postura", valor: e.postura === "ofensiva" ? 1 : e.postura === "defensiva" ? -1 : 0 },
     ...presos(e), { nome: "Caído", valor: nivel(e, "caido") ? -1 : 0 }, daVista(e), ...daPericia(e, x.pericia), semFolego(e),
-    { nome: "Alvo Caído", valor: nivel(alvo, "caido") || nivel(alvo, "inconsciente") ? 1 : 0 }, semVer,
+    { nome: "Alvo Caído", valor: nivel(alvo, "caido") || nivel(alvo, "inconsciente") || alvo.queda?.dim === "corpo" ? 1 : 0 }, semVer,
   ]);
 }
 /**
@@ -308,16 +328,40 @@ export function ajustesDoTeste(e: EstadoDoCorpo, x: { pericia: string | null; at
   ]);
 }
 
-/** Por que não pode agir, atacar ou reagir. `null` = pode. */
 /** A 0 PD, a máquina não desmaia: fica Inativa. */
 export const nomeSemSentidos = (e: { maquina?: Maquina }): string => (e.maquina ? "Inativa" : "Inconsciente");
-export const semAgir = (e: EstadoDoCorpo): string | null => (e.queda || nivel(e, "inconsciente") ? nomeSemSentidos(e) : nivel(e, "atordoado") ? "Atordoado" : null);
+/** Em Colapso, fora de combate ou Inconsciente. */
+export const estaForaDeAcao = (e: EstadoDoCorpo): boolean => !!e.queda || !!e.cond.inconsciente;
+/** Um PN a 0 PV sem marcador, ou quem morreu: no mapa, o token fica riscado. */
+export const estaRiscado = (e: EstadoDoCorpo): boolean => !e.maquina && !!e.queda && (e.queda.fim ? e.queda.fim === "morte" : !e.queda.marcador);
+export function nomeDaQueda(e: EstadoDoCorpo): string {
+  const quedas = quedasDe(e), q = e.queda;
+  if (q?.fim) return q.fim === "morte" ? "Morte" : "Coma";
+  if (e.maquina || !q) return nomeSemSentidos(e);
+  if (!q.marcador) return "Fora de combate";
+  return nivel(e, "inconsciente") ? "Inconsciente" : quedas.map((x) => (x.dim === "corpo" ? "Morrendo" : "Delirando")).join(" e ");
+}
+/** Por que não pode agir, atacar ou reagir. `null` = pode. */
+export const semAgir = (e: EstadoDoCorpo): string | null => (estaForaDeAcao(e) ? nomeDaQueda(e) : nivel(e, "atordoado") ? "Atordoado" : null);
 export const semLutar = (e: EstadoDoCorpo): string | null => semAgir(e) ?? (nivel(e, "imobilizado") ? "Imobilizado" : null);
+
+/** Metros de quem se arrasta, por turno. */
+export const ARRASTAR_SE = 3;
+/** Como quem caiu sai do lugar no próprio turno: não gasta PA. `null` = quem está de pé, ou não se move. */
+export function movimentoDaQueda(e: EstadoDoCorpo): "Arrastar-se" | "Afastar-se" | null {
+  const q = e.queda;
+  if (!q?.marcador || q.fim || nivel(e, "inconsciente")) return null;
+  return q.dim === "corpo" ? "Arrastar-se" : q.estavel ? null : "Afastar-se";
+}
 
 /** Metros de um Andar agora: as reduções multiplicam. */
 export function deslocamento(e: EstadoDoCorpo, metros: number): number {
   const pernas = e.ferimentos.filter((f) => f.parte === "perna");
-  if (nivel(e, "agarrado") || nivel(e, "imobilizado") || nivel(e, "inconsciente") || nivel(e, "lento") > 1 || new Set(pernas.map((f) => f.lado)).size > 1) return 0;
+  if (nivel(e, "agarrado") || nivel(e, "imobilizado") || nivel(e, "lento") > 1 || new Set(pernas.map((f) => f.lado)).size > 1) return 0;
+  if (estaForaDeAcao(e)) {
+    const como = movimentoDaQueda(e);
+    if (como !== "Afastar-se") return como ? ARRASTAR_SE : 0;
+  }
   const metades = [nivel(e, "caido") > 0, !!e.agarra, nivel(e, "lento") === 1, pernas.length > 0].filter(Boolean).length;
   return Math.floor(metros / 2 ** metades);
 }
@@ -372,7 +416,7 @@ function quedaDeJson(v: unknown): Queda | null {
   const t = ehObjeto(v.teste) ? v.teste : null;
   return {
     dim: v.dim === "mente" ? "mente" : "corpo", seg: Math.max(0, Math.min(3, inteiro(v.seg) ?? 0)), estavel: v.estavel === true, bonus: inteiro(v.bonus) ?? 0, marcador: v.marcador === true,
-    inicio: texto(v.inicio) ?? "", desde: inteiro(v.desde) ?? 0, noFim: v.noFim === true, resistiu: v.resistiu === true, fim: umDe(v.fim, ["morte", "coma"] as const),
+    inicio: texto(v.inicio) ?? "", desde: inteiro(v.desde) ?? 0, resistiu: v.resistiu === true, fim: umDe(v.fim, ["morte", "coma"] as const),
     teste: t ? { rodada: inteiro(t.rodada) ?? 0, dado: inteiro(t.dado) ?? 0, total: inteiro(t.total) ?? 0, passou: t.passou === true, ultimo: t.ultimo === true } : null,
   };
 }
@@ -388,10 +432,10 @@ export function resultadoDeJson(v: unknown): ResultadoDoFim[] {
 }
 export function estadoDeJson(v: unknown): EstadoDoCorpo {
   if (!ehObjeto(v)) return ESTADO_LIMPO;
-  const leve = ehObjeto(v.leve) && texto(v.leve.arma) ? { arma: v.leve.arma as string, alvos: textos(v.leve.alvos) } : null;
+  const leve = ehObjeto(v.leve) && texto(v.leve.arma) ? { arma: v.leve.arma as string, alvos: textos(v.leve.alvos), ...(v.leve.mesma === true ? { mesma: true as const } : {}) } : null;
   return {
     semPe: v.semPe === true, cond: emOrdem(contagem(v.cond)), condEm: contagem(v.condEm), condDe: donos(v.condDe), prazos: prazosDeJson(v.prazos), vencidas: textos(v.vencidas),
-    ferido: ehObjeto(v.ferido) && texto(v.ferido.por) ? { por: v.ferido.por as string, rodada: inteiro(v.ferido.rodada) ?? 0 } : null, queda: quedaDeJson(v.queda), ferimentos: (Array.isArray(v.ferimentos) ? v.ferimentos : []).flatMap(ferimentoDeJson),
+    ferido: ehObjeto(v.ferido) && texto(v.ferido.por) ? { por: v.ferido.por as string, rodada: inteiro(v.ferido.rodada) ?? 0 } : null, queda: quedaDeJson(v.queda), ...(quedaDeJson(v.delirio) ? { delirio: quedaDeJson(v.delirio)! } : {}), ferimentos: (Array.isArray(v.ferimentos) ? v.ferimentos : []).flatMap(ferimentoDeJson),
     postura: umDe(v.postura, ["defensiva", "ofensiva"] as const), preparado: inteiro(v.preparado), limite: inteiro(v.limite),
     marcas: (Array.isArray(v.marcas) ? v.marcas : []).slice(0, 40).flatMap(marcaDeJson), oculto: textos(v.oculto), agarra: texto(v.agarra), leve, secundario: v.secundario === true, caidas: textos(v.caidas), soltos: soltosDeJson(v.soltos), naMao: textos(v.naMao), contido: inteiro(v.contido),
     pedidos: (Array.isArray(v.pedidos) ? v.pedidos : []).slice(0, 20).flatMap(pedidoDeJson), recarga: reciboDeJson(v.recarga),

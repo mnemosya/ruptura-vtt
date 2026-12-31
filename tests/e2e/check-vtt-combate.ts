@@ -241,6 +241,18 @@ async function main(): Promise<void> {
     await j.locator('[data-testid="combate-atalho-1"]').click();
     registrar("6f (clicar no atalho deixa a arma pronta)", (await acesa(1)) !== null, "");
     await foto("6-atalho", j);
+    const apagada = (n: number) => esperarAte(async () => (await j.locator(`[data-testid="combate-atalho-${n}"]`).getAttribute("aria-pressed")) === "false", 3000);
+    await j.locator('[data-testid="combate-atalho-1"]').click();
+    registrar("6k (clicar de novo no atalho cancela)", (await apagada(1)) !== null, "");
+    await j.keyboard.press("1"); const pelaTecla = await acesa(1); await j.keyboard.press("1");
+    registrar("6l (a mesma tecla de novo cancela)", pelaTecla !== null && (await apagada(1)) !== null, "");
+    await j.locator('[data-testid="combate-atalho-1"]').click(); await acesa(1);
+    await j.mouse.click(s.x, s.y); await j.waitForSelector('[data-testid="combate-cartao"]');
+    const noCartao = await acesa(1);
+    await j.locator('[data-testid="combate-atalho-1"]').click(); await j.waitForTimeout(400);
+    registrar("6m (com o cartão do ataque aberto, clicar no atalho fecha tudo)", noCartao !== null && (await apagada(1)) !== null && (await j.locator('[data-testid="combate-cartao"]').count()) === 0, "");
+    await j.locator('[data-testid="combate-atalho-1"]').click(); await acesa(1); await j.locator('[data-testid="combate-atalho-2"]').click();
+    registrar("6n (clicar em outro atalho troca a arma)", (await acesa(2)) !== null && (await apagada(1)) !== null, "");
     await j.keyboard.press("Escape");
     await j.keyboard.press("2");
     registrar("6g (a tecla 2 deixa a segunda pronta)", (await acesa(2)) !== null, "");

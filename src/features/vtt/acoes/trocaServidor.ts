@@ -4,19 +4,24 @@ import "server-only";
 
 import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
 import { getEquippedDefenseProfile, normalizeCharacter, normalizeItemContent, type Character, type ItemContent } from "@/lib/character";
+import { CONTAM_COMO_INCONSCIENTE } from "@/lib/character/collapse";
 import { getCharacterForCampaign, updateCharacterSheetPayload } from "@/lib/character/storage";
 import { getItem } from "@/lib/content";
+import { armaduraDe, armaduraNoRegistro, type ArmaduraNoRegistro } from "@/lib/vtt/armadura";
 import { carregarTrilha } from "@/lib/vtt/sceneStorage";
 import { ESTADO_LIMPO, ajustesDeQuemDefende, semLutar, type EstadoDoCorpo } from "../combate/estado";
 import type { Efeito } from "../combate/efeitos";
 import { reacoesRestantes, type EstadoTrilha } from "../combate/modelo";
+import { ehMagista } from "../combate/arsenal";
 import { armaDoArsenal } from "../combate/noAtaque";
 import { trilhaDeJson } from "../combate/serializacao";
 import { DISPARO_VELADO } from "../combate/familias";
 import { defesasPossiveis, resistir, type ArmaUsada, type Lutador, type OpcaoDeDefesa } from "../combate/troca";
 import type { P } from "../painel/acoes/ataqueComum";
 import { exigirAcessoPainel } from "../painel/acoes/comum";
-import { tokensDaCena, type LinhaToken } from "./combateServidor";
+import { regras, tokensDaCena, type LinhaToken } from "./combateServidor";
+import { limiteSobrecarga } from "@/lib/character/rupturaV12";
+import { cobrarSobrecarga, d4DoProximoPonto, type CobrancaDeSobrecarga } from "@/lib/character/sobrecargaCobranca";
 
 export interface Quem { narrador: boolean; meus: ReadonlySet<string> }
 export async function quemPede(campaignId: string): Promise<{ ok: true; quem: Quem } | { ok: false; erro: string }> {
@@ -49,6 +54,25 @@ export async function mudarFicha(campaignId: string, characterId: string, mudar:
   if (r) await updateCharacterSheetPayload(characterId, mudar(normalizeCharacter(r.payload)));
 }
 
+/** Trocar pelo Dado de Sobrecarga custa 1 ponto. `gravar` só depois da trava; sem os d4 que o limite pede, diz quantos faltam. */
+export async function cobrarODado(campaignId: string, characterId: string, d4?: number[]): Promise<{ ok: true; cobranca: CobrancaDeSobrecarga; gravar: () => Promise<unknown> } | { ok: false; erro: string; precisaD4?: number }> {
+  const [registro, r] = await Promise.all([getCharacterForCampaign(campaignId, characterId), regras()]);
+  if (!registro) return { ok: false, erro: "Personagem indisponível." };
+  const c = normalizeCharacter(registro.payload), limite = limiteSobrecarga(c, r?.sobrecarga), precisaD4 = d4DoProximoPonto(c, limite);
+  if (precisaD4 && !d4) return { ok: false, erro: "Role os dados de Integridade.", precisaD4 };
+  const { character, cobranca } = cobrarSobrecarga(c, limite, d4);
+  return { ok: true, cobranca, gravar: () => updateCharacterSheetPayload(characterId, character) };
+}
+
+/** O que a faixa mostra em "Onde acertou": do PN, só onde há armadura. Quem grava a defesa lê a ficha do alvo. */
+export async function armaduraDoAlvo(campaignId: string, characterId: string | null | undefined, pn: boolean): Promise<ArmaduraNoRegistro | null> {
+  const registro = characterId ? await getCharacterForCampaign(campaignId, characterId).catch(() => null) : null;
+  if (!registro) return null;
+  const c = normalizeCharacter(registro.payload), slugs = [...new Set((c.inventario ?? []).filter((i) => i.equipadoDefensivo).map((i) => i.itemSlug))];
+  const itens = (await Promise.all(slugs.map(modelo))).filter((i): i is ItemContent => !!i);
+  return armaduraNoRegistro(armaduraDe(c, itens), pn);
+}
+
 /** O que cada um carrega no combate. Quem não está na trilha não carrega nada. */
 export const estadoDe = (trilha: EstadoTrilha | null, tokenId: string): EstadoDoCorpo => trilha?.participantes.find((x) => x.id === tokenId)?.estado ?? ESTADO_LIMPO;
 
@@ -65,13 +89,13 @@ export async function defesasDoToken(campaignId: string, characterId: string | n
   return (await comQueSeDefende(campaignId, characterId, incapaz, corpoACorpo, corpo)).opcoes;
 }
 /** `escudo`: a cobertura que o próprio escudo dá (cap. 14). */
-export async function comQueSeDefende(campaignId: string, characterId: string | null, incapaz: boolean, corpoACorpo: boolean, corpo?: QuemDefende): Promise<{ opcoes: OpcaoDeDefesa[]; escudo: 0 | 1 | 2 }> {
-  const registro = characterId ? await getCharacterForCampaign(campaignId, characterId) : null;
+export async function comQueSeDefende(campaignId: string, characterId: string | null, incapaz: boolean, corpoACorpo: boolean, corpo?: QuemDefende): Promise<{ opcoes: OpcaoDeDefesa[]; escudo: 0 | 1 | 2; /** Rola também o Dado de Sobrecarga. */ magista: boolean }> {
+  const registro = characterId ? await getCharacterForCampaign(campaignId, characterId) : null, magista = !!registro && ehMagista(normalizeCharacter(registro.payload));
   if (corpo?.resiste) {
     const f = registro && normalizeCharacter(registro.payload), n = (v: unknown) => Math.trunc(Number(v ?? 0));
-    return { escudo: 0, opcoes: comEstado(resistir({ corpo: n(f?.atributos.corpo), vigor: n(f?.pericias.vigor), mobilidade: n(f?.pericias.mobilidade), incapaz }), corpo) };
+    return { magista, escudo: 0, opcoes: comEstado(resistir({ corpo: n(f?.atributos.corpo), vigor: n(f?.pericias.vigor), mobilidade: n(f?.pericias.mobilidade), incapaz }), corpo) };
   }
-  if (!registro) return { opcoes: comEstado(defesasPossiveis({ corpo: 0, reflexos: 0, luta: 0, pdDoEscudo: 0, armaDeAparar: false, incapaz }, corpoACorpo), corpo), escudo: 0 };
+  if (!registro) return { opcoes: comEstado(defesasPossiveis({ corpo: 0, reflexos: 0, luta: 0, pdDoEscudo: 0, armaDeAparar: false, incapaz }, corpoACorpo), corpo), escudo: 0, magista };
   // O que está no chão não defende ninguém.
   const ficha = normalizeCharacter(registro.payload), caidas = corpo?.estado.caidas ?? [], c = caidas.length ? { ...ficha, inventario: (ficha.inventario ?? []).filter((i) => !caidas.includes(i.id)) } : ficha;
   const usados = (c.inventario ?? []).filter((i) => i.equipadoDefensivo || i.estado === "empunhado");
@@ -80,14 +104,14 @@ export async function comQueSeDefende(campaignId: string, characterId: string | 
   const { escudo } = getEquippedDefenseProfile(c, itens), pd = escudo?.pdAtual ?? 0;
   const materia = corpo?.feito ?? null, escudoDeMateria = materia?.escolha === 6 && (materia.pd ?? 0) > 0;
   const deAparar = itens.find((i) => naMao.has(i.slug) && i.propertySlugs.includes("aparar"));
-  return { escudo: pd < 1 ? (escudoDeMateria ? 1 : 0) : /pesad/i.test(escudo!.item.subtipo ?? "") ? 2 : 1, opcoes: comEstado(defesasPossiveis({
+  return { magista, escudo: pd < 1 ? (escudoDeMateria ? 1 : 0) : /pesad/i.test(escudo!.item.subtipo ?? "") ? 2 : 1, opcoes: comEstado(defesasPossiveis({
     corpo: Math.trunc(c.atributos.corpo ?? 0), reflexos: Math.trunc(c.pericias.reflexos ?? 0), luta: Math.trunc(c.pericias.luta ?? 0),
     pdDoEscudo: pd,
     armaDeAparar: !!deAparar || !!armaDoArsenal(materia)?.aparar, aparaCom: deAparar ? armaUsada(deAparar) : null, incapaz,
   }, corpoACorpo), corpo) };
 }
 export const estaIncapaz = (t: LinhaToken | undefined, trilha: EstadoTrilha | null) =>
-  !!t?.condicoes?.includes("inconsciente") || (!!trilha && !!t && semLutar(estadoDe(trilha, t.id)) !== null) || !!trilha?.participantes.find((p) => p.id === t?.id)?.incapaz;
+  !!t?.condicoes?.some((c) => CONTAM_COMO_INCONSCIENTE.includes(c)) || (!!trilha && !!t && semLutar(estadoDe(trilha, t.id)) !== null) || !!trilha?.participantes.find((p) => p.id === t?.id)?.incapaz;
 
 /** Quem não está na trilha não conta Reações. */
 export function reacoesDe(trilha: EstadoTrilha | null, tokenId: string): number {

@@ -11,8 +11,8 @@ assert.match(sql, /if v_ve_pv then\s+v_pv := v_atual/, "o número só vai para q
 assert.match(sql, /revoke all on function public\.vtt_e_presa_de_quem_ve\(uuid\) from public, anon, authenticated/);
 
 const golpeado = (por: string, rodada: number, e: EstadoDoCorpo = ESTADO_LIMPO): EstadoDoCorpo => ({ ...e, ferido: { por, rodada } });
-const sangra = (e: EstadoDoCorpo, rodada: number) => espelhar(e, espelhoDoToken(["sangrando"]), false, rodada, false).estado;
-const seca = (e: EstadoDoCorpo, rodada: number) => espelhar(e, espelhoDoToken([]), false, rodada, false).estado;
+const sangra = (e: EstadoDoCorpo, rodada: number) => espelhar(e, espelhoDoToken(["sangrando"]), false, rodada).estado;
+const seca = (e: EstadoDoCorpo, rodada: number) => espelhar(e, espelhoDoToken([]), false, rodada).estado;
 
 assert.deepEqual(sangra(golpeado("a", 2), 2).condDe, { sangrando: "a" }, "é de quem golpeou nesta rodada");
 assert.deepEqual(sangra(golpeado("a", 1), 2).condDe, {}, "golpe de outra rodada não conta");

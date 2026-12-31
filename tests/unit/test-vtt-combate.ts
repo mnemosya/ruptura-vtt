@@ -99,6 +99,10 @@ igual("Correr escolhido no menu", [quem(cor, "k").paGasto, quem(cor, "k").mov?.s
 const man = faz(e0, { t: "mover", id: "k", metros: 5, forma: "manobrar" });
 igual("Manobrar não deixa sobra", [quem(man, "k").paGasto, quem(man, "k").mov?.sobra], [1, 0]);
 igual("9 m: saltar e esconder ficam longe", opcoesDeMover(k, 9).filter((o) => o.longe).map((o) => o.forma), ["saltar", "esconder"]);
+igual("terreno difícil não conta para manobrar e saltar", opcoesDeMover({ ...k, desloc: 11 }, 12, 2).filter((o) => o.longe).map((o) => o.forma), ["andar", "esconder"]);
+igual("a linha apagada diz até onde se chega", opcoesDeMover({ ...k, desloc: 11 }, 45).map((o) => o.motivo), [
+  "Longe demais: você anda até 11 m", "Longe demais: você corre até 44 m", "Longe demais: você manobra até 11 m", "Longe demais: você salta até 3 m, com teste", "Longe demais: assim você anda até 5 m",
+]);
 igual("sobra aparece no menu", opcoesDeMover(quem(a6, "k"), 5)[0], { forma: "andar", nome: "Andar", sub: "Restam 7 m do último", pa: 0, longe: false });
 
 // desfazer

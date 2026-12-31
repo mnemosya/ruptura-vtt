@@ -4,6 +4,7 @@
 
 import "server-only";
 import { normalizeCharacter, normalizeItemContent, type ItemContent } from "@/lib/character";
+import { semArmaBase } from "@/lib/character/itemDisplayName";
 import { getItemUsePaCost } from "@/lib/character/itemUse";
 import { getCharacterForCampaign } from "@/lib/character/storage";
 import { listItems } from "@/lib/content/queries";
@@ -63,7 +64,7 @@ export async function recarregarAction(p: { campaignId: string; sceneId: string;
     if (!inst || !m) return nao("Arma não encontrada no inventário.");
     const perfis = perfisDeMunicao(municoes.map((d) => normalizeItemContent(d.payload as Record<string, unknown>))), r = recarregar(a.ficha, inst.id, m, perfis);
     if (!r) return nao("Não há munição para esta arma.");
-    const carregada = { id: municaoCarregada(inst.id), nome: `Munição de ${inst.itemNome}` }, itens = itensMexidos(a.ficha, r.ficha), quem = (e: EstadoTrilha) => e.participantes.find((x) => x.id === p.tokenId);
+    const carregada = { id: municaoCarregada(inst.id), nome: `Munição de ${semArmaBase(inst.itemNome)}` }, itens = itensMexidos(a.ficha, r.ficha), quem = (e: EstadoTrilha) => e.participantes.find((x) => x.id === p.tokenId);
     const g = await gravarOuCalcular(p.sceneId, await trilhaOuLivre(p.sceneId, [p.tokenId]), (e) => {
       const { mudar, tirar } = revestimentoAoRecarregar(e.efeitos, p.tokenId, { ...r, carregada });
       let x = aplicarComando(e, { t: "acao", id: p.tokenId, pa: r.pa });

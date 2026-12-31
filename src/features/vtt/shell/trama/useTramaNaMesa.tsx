@@ -8,6 +8,7 @@
  * Liberar ou sozinha, no automático.
  */
 
+import type { EscolhaDoDado } from "../../combate/useEscolhaDoDado";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { publicarSessoesDaTrama } from "@/features/ficha/console/sessaoDaTrama";
 import { CLASSES_TRAMA } from "@/lib/rulesetV12/trama";
@@ -31,6 +32,7 @@ import { ICONE_DA_ACAO, type Rosto } from "./pecas";
 import { useTramasDaCena, type Resposta } from "./useTramasDaCena";
 
 export interface MesaDaTrama {
+  /** Quem opera é magista: os dois dados e a troca. */ escolhaDoDado: EscolhaDoDado;
   campaignId: string;
   sceneId: string | null;
   /** É o narrador, mesmo quando "vê como" alguém: a mesa dele resolve as ações. */

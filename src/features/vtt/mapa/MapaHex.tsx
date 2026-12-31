@@ -211,6 +211,8 @@ export interface EstadoVisualToken {
   turnoAtual: boolean;
   podeAgir: boolean;
   jaAgiu: boolean;
+  /** Fora de combate ou morto: um X por cima, no lugar do check. */
+  riscado?: boolean;
   fragmentado: boolean;
   alvo: boolean;
   /**
@@ -4467,7 +4469,7 @@ function Token({
   const raio = TAM * 0.82 * escala;
   const cor = COR_VERTENTE[token.vertente];
   // Quem está para levar um golpe no mapa ainda aparece como antes dele.
-  const { pv, pvMax, pvParte, pvMetade, incapaz } = useAteOImpacto(token.id, { pv: token.pv, pvMax: token.pvMax, pvParte: token.pvParte ?? null, pvMetade: token.pvMetade === true, incapaz: token.condicoes.includes("inconsciente") });
+  const { pv, pvMax, pvParte, pvMetade, incapaz, riscado, jaAgiu } = useAteOImpacto(token.id, { riscado: estado.riscado === true, jaAgiu: estado.jaAgiu, pv: token.pv, pvMax: token.pvMax, pvParte: token.pvParte ?? null, pvMetade: token.pvMetade === true, incapaz: token.condicoes.some((c) => c === "inconsciente" || c === "morrendo" || c === "delirando") });
   // PV é opcional (`null` = narrador nunca definiu pra este token).
   // Sem ele o `aria-label` não anuncia recurso nenhum, em vez de
   // fingir 0/0.
@@ -4484,17 +4486,19 @@ function Token({
     ? Math.max(0, Math.min(1, token.pe! / token.peMax!))
     : null;
 
-  const jaAgiuMarca = estado.jaAgiu && !estado.turnoAtual;
+  // Quem caiu não leva o check: ele diria só que o turno acabou.
+  const jaAgiuMarca = jaAgiu && !estado.turnoAtual && !incapaz && !riscado;
   const classes = [
     "rv-token",
     `rv-token--${token.lado}`,
     estado.selecionado ? "is-sel" : "",
     estado.sobCursor ? "is-hover" : "",
     estado.turnoAtual ? "is-turno" : "",
-    estado.jaAgiu ? "is-agiu" : "",
+    jaAgiuMarca ? "is-agiu" : "",
     estado.podeAgir ? "is-apto" : "",
     estado.alvo ? "is-alvo" : "",
-    incapaz ? "is-incapaz" : "",
+    incapaz || riscado ? "is-incapaz" : "",
+    riscado ? "is-riscado" : "",
     // Só chega aqui pro NARRADOR — a linha nem existe no payload de um
     // jogador quando oculta (RLS de `vtt_tokens_select`, migration
     // 0065), então `token.visivel === false` só é alcançável em
@@ -4522,7 +4526,7 @@ function Token({
       opacity={opacoReduzido ? 0.35 : undefined}
       tabIndex={0}
       role="button"
-      aria-label={`${token.nome}, ${token.lado === "pj" ? "aliado" : token.lado === "pn" ? "hostil" : "neutro"}${temPv ? `, PV ${token.pv} de ${token.pvMax}` : ""}${metadeVisivel ? ", metade dos PV ou menos" : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${token.condicoes.length ? `, condições: ${token.condicoes.map((c) => CONDICOES[c].rotulo).join(", ")}` : ""}${token.visibilidade?.length ? `, visibilidade: ${token.visibilidade.map((m) => NOME_VISIBILIDADE[m]).join(", ")}` : ""}${token.visivel ? "" : ", oculto"}${estado.alvo ? ", marcado como alvo" : ""}`}
+      aria-label={`${token.nome}, ${token.lado === "pj" ? "aliado" : token.lado === "pn" ? "hostil" : "neutro"}${temPv ? `, PV ${token.pv} de ${token.pvMax}` : ""}${metadeVisivel ? ", metade dos PV ou menos" : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${token.condicoes.length ? `, condições: ${token.condicoes.map((c) => CONDICOES[c].rotulo).join(", ")}` : ""}${token.visibilidade?.length ? `, visibilidade: ${token.visibilidade.map((m) => NOME_VISIBILIDADE[m]).join(", ")}` : ""}${riscado ? ", fora de combate" : ""}${token.visivel ? "" : ", oculto"}${estado.alvo ? ", marcado como alvo" : ""}`}
       // Seleção + início de arraste no MESMO evento (pointerdown), não
       // em onClick — onClick dispararia DE NOVO no soltar do mesmo
       // gesto (mousedown+mouseup no mesmo alvo geram click), chamando
@@ -4889,6 +4893,19 @@ function Token({
         <g className="rv-token-ja-agiu" transform={`translate(${raio * 0.72} ${-raio * 0.72})`} aria-hidden="true">
           <circle r={7.5} fill="#0b1a22" stroke={COR_JA_AGIU} strokeWidth="1.2" />
           <path d="M-3.2 0.2 L-1 2.4 L3.3 -2" fill="none" stroke="#9fb2c9" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
+
+      {/* Fora de combate: o X corta o token e passa da borda. O contorno
+          escuro separa o vermelho de qualquer retrato. */}
+      {riscado && (
+        <g className="rv-token-riscado" transform={`scale(${raio / 100})`} fill="none" pointerEvents="none" aria-hidden="true">
+          {["M-86 -86L86 86", "M86 -86L-86 86"].map((d) => (
+            <g key={d}>
+              <path d={d} pathLength={1} stroke="#0a141b" strokeWidth={35} />
+              <path d={d} pathLength={1} stroke="#ff4b5f" strokeWidth={19} />
+            </g>
+          ))}
         </g>
       )}
 

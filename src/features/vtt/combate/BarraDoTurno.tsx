@@ -13,7 +13,8 @@ import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { type Arsenal, type Opcao, atalhosDaBarra } from "./arsenal";
 import { JanelaDaDescricao, type Leitura, useLerNaLista } from "./JanelaDaDescricao";
 import { descricaoDe } from "./descricao";
-import { EstadoNaBarra, estaForaDeAcao } from "./Colapso";
+import { EstadoNaBarra } from "./Colapso";
+import { estaForaDeAcao } from "./estado";
 import { IconeDaOpcao } from "./icones";
 import { nomeDoEfeito } from "./efeitos";
 import { pagaReacao } from "./magias";
@@ -22,7 +23,7 @@ import { LinhaDaOpcao } from "./LinhaDaOpcao";
 import type { EstadoTrilha, Participante } from "./modelo";
 import { type ComandoCombate, acaoSemCusto, encerrouTurno, guardouPa, paSemCusto, reacoesRestantes, saldoDePa, surpreso, tetoDePa } from "./modelo";
 import { useReserva } from "./reserva";
-import { Custo, Retrato, corDoLado, estiloVar } from "./pecas";
+import { Custo, Retrato, RetratoDaFicha, corDoLado, estiloVar } from "./pecas";
 
 /** Fecha com clique fora ou Esc. `antes` pode ficar com o gesto: devolve verdadeiro quando já fechou outra coisa. */
 function useAberto(antes?: (alvo: Element | null) => boolean) {
@@ -76,12 +77,13 @@ function MagiasEItens({ arsenal, atalhos, leitura, onUsar, onAlternar }: { arsen
   );
 }
 
-export function BarraDoTurno({ trilha, p, token, arsenal, leitura, escolhida, ferramentas, onComando, onUsar, onMenu, onFerramentas, onAbrirFicha, onAquecerFicha }: {
+export function BarraDoTurno({ trilha, p, token, arsenal, leitura, escolhida, ferramentas, onComando, onUsar, onAtalho, onMenu, onFerramentas, onAbrirFicha, onAquecerFicha }: {
   trilha: EstadoTrilha; p: Participante; token: TokenApresentacao | undefined;
   /** `null` = sem ficha ligada, ou de outra pessoa. */ arsenal: Arsenal | null; leitura: Leitura | null;
   /** Chave da arma já escolhida, à espera do alvo ou no cartão. */ escolhida: string | null;
   ferramentas: boolean;
   onComando: (c: ComandoCombate) => void; onUsar: (o: Opcao) => void;
+  /** Um atalho da barra: o que já está em uso cancela. */ onAtalho: (o: Opcao, teclado: boolean) => void;
   onMenu: (botao: HTMLElement) => void; onFerramentas: () => void;
   /** Sem ela, o retrato é só leitura. */ onAbrirFicha?: () => void; onAquecerFicha?: () => void;
 }) {
@@ -104,9 +106,7 @@ export function BarraDoTurno({ trilha, p, token, arsenal, leitura, escolhida, fe
       </span>
       <span className="fs" />
       {onAbrirFicha
-        ? <button type="button" className="u cd quem" style={estiloVar({ "--k": corDoLado(p.lado) })} aria-label={`Abrir a ficha de ${p.nome}`} data-testid="combate-barra-ficha" onPointerEnter={onAquecerFicha} onFocus={onAquecerFicha} onClick={onAbrirFicha}>
-            <span className="ps"><Retrato token={token} lado={p.lado} /></span><span className="di2 ac">Abrir ficha</span>
-          </button>
+        ? <RetratoDaFicha token={token} lado={p.lado} nome={p.nome} testid="combate-barra-ficha" onAbrir={onAbrirFicha} onAquecer={onAquecerFicha} />
         : <span className="quem" style={estiloVar({ "--k": corDoLado(p.lado) })}><span className="ps"><Retrato token={token} lado={p.lado} /></span></span>}
       {fora && <EstadoNaBarra e={p.estado} />}
       {ciclo && <div className="rec" data-testid="combate-ultimo-ciclo"><b>{paSemCusto(trilha, p.id)}</b><span>PA<span>{nomeDoEfeito(ciclo)}</span></span></div>}
@@ -166,7 +166,7 @@ export function BarraDoTurno({ trilha, p, token, arsenal, leitura, escolhida, fe
                 if ((e.target as HTMLElement).closest(".lei") || !leitura || !descricaoDe(o, leitura.catalogos)) return;
                 setChaveLida(o.chave); setLendo(lido !== o);
               }}>
-                <button type="button" className={o.chave === escolhida ? "u fb on" : "u fb"} aria-label={o.nome} aria-pressed={o.golpe ? o.chave === escolhida : undefined} onClick={() => { setLendo(false); onUsar(o); }} data-testid={`combate-atalho-${i + 1}`}>
+                <button type="button" className={o.chave === escolhida ? "u fb on" : "u fb"} aria-label={o.nome} aria-pressed={o.golpe ? o.chave === escolhida : undefined} onClick={(e) => { setLendo(false); onAtalho(o, e.detail === 0); }} data-testid={`combate-atalho-${i + 1}`}>
                   <IconeDaOpcao o={o} tam={22} tamArma={23} traco={1.7} /><kbd>{i + 1}</kbd>
                   {o.municao && <span className="mub"><i style={{ width: `${Math.min(100, (o.municao.atual / Math.max(1, o.municao.max)) * 100)}%` }} /></span>}
                 </button>

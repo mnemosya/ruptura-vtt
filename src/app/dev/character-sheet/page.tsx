@@ -5,6 +5,7 @@
 
 import { CharacterSheetView } from "@/features/ficha/CharacterSheetView";
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import "@/features/vtt/combate/combate.css";
 
 export const dynamic = "force-dynamic";
 

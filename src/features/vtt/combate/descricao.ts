@@ -102,6 +102,12 @@ function doItem(m: ItemContent, o: Opcao, cat: Catalogos): Descricao | null {
   return blocos.length ? { tipo: m.categoria_label ?? "Item", fichas, blocos } : null;
 }
 
+/** O texto de um item que não é ação: a peça de armadura no cartão de recursos. */
+export function blocosDoItem(itemSlug: string, cat: Catalogos): BlocoDaDescricao[] {
+  const m = cat.items.find((x) => x.slug === itemSlug);
+  return m ? blocosDe(itemDescription(m, ["alcance", "custo", "municao"])) : [];
+}
+
 /** `null` = nada escrito sobre isto (o Desarmado, por exemplo). */
 export function descricaoDe(o: Opcao, cat: Catalogos): Descricao | null {
   if (o.icone.magia) {

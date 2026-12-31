@@ -66,8 +66,8 @@ export interface Efeito {
 
 export type RespostaAoSusto = "fugir" | "confrontar" | "ignorar";
 export interface Susto { rodada: number; rumo: number; resposta: RespostaAoSusto | null; /** Só depois de responder: o que o Desfazer precisa saber. */ volta?: VoltaDoSusto }
-/** De onde a pessoa fugiu, o teste que ela abriu, se a resposta abriu o turno e quantos PA ela tinha gasto logo depois. */
-export interface VoltaDoSusto { c?: PontoAxial; teste?: string; abriu: boolean; gasto: number }
+/** De onde a pessoa fugiu, o teste que ela abriu, se a resposta abriu o turno, quantos PA ela tinha gasto logo depois e quantos a resposta tirou de fato (sem isto, 1). */
+export interface VoltaDoSusto { c?: PontoAxial; teste?: string; abriu: boolean; gasto: number; pago?: number }
 /** `giro`: para onde a pessoa marcada olhava, em graus na tela. */
 export interface Marca { c: PontoAxial; token: string | null; giro: number }
 export function marcadorDeJson(v: unknown): Marca | null {
@@ -96,12 +96,29 @@ export function duracaoDe(e: Efeito, rodada: number): string {
   if (faltam > 0) return `mais ${faltam} ${faltam > 1 ? "rodadas" : "rodada"}`;
   return e.ate.janela === "lentos" ? "até o fim dos turnos lentos" : "até o fim dos turnos rápidos";
 }
-/** "Túnel Atencional", "Revestimento ígneo em Facão", "Esferas de Impacto 3". */
+/** O que cada lâmina Flatline faz com quem já está sintonizado com ela. */
+const NA_SINTONIA: Record<string, string> = {
+  Scizzors: "Uma vez por rodada, cada lâmina já sintonizada causa +1d4 de dano ao acertar este alvo.",
+  Razor: "Uma vez por rodada, a Razor causa +1d4 de dano ao acertar este alvo.",
+  Edgelord: "Uma vez por rodada, se a Edgelord acertar de novo, o próximo Atacar com ela contra este alvo custa 1 PA a menos, até o fim do próximo turno de quem a empunha.",
+  Guillotine: "Se a Guillotine acertar de novo e a armadura mitigar o dano, a peça atingida perde 3 MIT em vez de 1, mesmo com Resistência.",
+};
+/** A Sintonia do lado de quem foi atingido: o selo, o que ela faz e quando acaba. */
+export function sobreASintonia(e: Efeito): { nome: string; titulo: string; faz: string | null; fim: string } | null {
+  if (e.magia !== "arma_sintonia" || !e.arma) return null;
+  const arma = e.arma.nome, modelo = Object.keys(NA_SINTONIA).find((m) => arma.includes(m));
+  return {
+    nome: modelo ? `Alvo da ${modelo}` : `Alvo de ${arma.replace(/\s*\([^)]*\)$/, "")}`, titulo: "Sintonia", faz: modelo ? NA_SINTONIA[modelo] : null,
+    fim: `Acaba se a ${modelo ?? "arma"} acertar outra criatura ou se quem a empunha encerrar um turno sem atacar este alvo.`,
+  };
+}
+/** "Túnel Atencional", "Revestimento ígneo em Facão", "Esferas de Impacto 3", "Alvo da Guillotine". */
 export function nomeDoEfeito(e: Efeito): string {
   if (e.livre && e.magia === "sinaptica_laplace") return "Antecipação";
   const m = magiaDoCombate(e.magia), op = m?.escolhas?.[e.escolha]?.nome;
   if (e.magia === "biotica_peconha" && e.arma) return `Toxina em ${e.arma.nome}`;
-  if (e.magia === "arma_sintonia" && e.arma) return `Sintonia com ${e.arma.nome}`;
+  const sintonia = sobreASintonia(e);
+  if (sintonia) return sintonia.nome;
   return `${m?.nome ?? "Magia"}${e.esferas !== null ? ` ${e.esferas}` : op ? ` ${op.toLowerCase()}` : ""}${e.arma ? ` em ${e.arma.nome}` : ""}`;
 }
 /** Os sinais sobre o token. As duas lâminas de um par, sintonizadas com a mesma pessoa, são um sinal só, e a Sintonia diz só o nome. */
@@ -109,7 +126,7 @@ export function sinaisDosEfeitos(nele: readonly Efeito[], rodada: number): { id:
   const par = (a: Efeito, b: Efeito) => a.magia === "arma_sintonia" && b.magia === a.magia && a.de === b.de && a.em === b.em && a.arma?.nome === b.arma?.nome;
   return nele.filter((e, i) => !nele.some((o, k) => k < i && par(o, e))).map((e) => ({
     id: e.id, magia: e.magia,
-    dica: e.magia === "arma_sintonia" ? nomeDoEfeito(e).replace(/\s*\([^)]*\)$/, "") : [nomeDoEfeito(e), duracaoDe(e, rodada)].filter(Boolean).join(" · "),
+    dica: e.magia === "arma_sintonia" ? nomeDoEfeito(e) : [nomeDoEfeito(e), duracaoDe(e, rodada)].filter(Boolean).join(" · "),
   }));
 }
 
@@ -227,7 +244,7 @@ function doSusto(v: unknown): { susto?: Susto } {
   const s = obj(v), rodada = num(s?.rodada), rumo = num(s?.rumo);
   if (!s || rodada === null || rumo === null) return {};
   const resposta = s.resposta === "fugir" || s.resposta === "confrontar" || s.resposta === "ignorar" ? s.resposta : null, m = resposta ? obj(s.volta) : null, c = ponto(m?.c), teste = txt(m?.teste);
-  return { susto: { rodada, rumo, resposta, ...(m ? { volta: { ...(c ? { c } : {}), ...(teste ? { teste } : {}), abriu: m.abriu === true, gasto: num(m.gasto) ?? 0 } } : {}) } };
+  return { susto: { rodada, rumo, resposta, ...(m ? { volta: { ...(c ? { c } : {}), ...(teste ? { teste } : {}), abriu: m.abriu === true, gasto: num(m.gasto) ?? 0, ...(num(m.pago) !== null ? { pago: num(m.pago)! } : {}) } } : {}) } };
 }
 function daDivida(v: unknown): { deve?: { rodada: number; dado: string } } {
   const d = obj(v), rodada = num(d?.rodada), dado = txt(d?.dado);

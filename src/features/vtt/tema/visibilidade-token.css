@@ -6,14 +6,6 @@
 .vt-selo[data-marca="metade"] circle { stroke: #e0455e; }
 .vt-selo[data-marca="metade"] svg { color: #ff8797; }
 
-
-.vt-cartao { display: flex; flex-direction: column; gap: 7px; padding-top: 9px; }
-.vt-cl { display: flex; align-items: center; gap: 8px; white-space: nowrap; font: 500 11.5px var(--font-corpo), sans-serif; color: #b8d8e8; }
-.vt-cl i { display: grid; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; background: #0b1a22; border: 1px solid #6f9fb8; color: #dff1fa; }
-.rv-cartao-token__recursos + .vt-cartao,
-.vt-cartao + .rv-cartao-token__condicoes { margin-top: 8px; border-top: 1px solid var(--fj-fundo-7, #18263f); }
-.vt-cl b { margin-left: auto; padding-left: 14px; font: 700 11.5px var(--font-oxanium), sans-serif; color: #eaf6ff; }
-
 .pf-linhas > .vt-sug { justify-content: flex-start; gap: 10px; min-height: 44px; }
 .vt-sug-ic { display: grid; place-items: center; width: 16px; color: #6f8ba0; }
 .vt-sug[data-on] .vt-sug-ic { color: #00d4ff; }

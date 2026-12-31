@@ -6,7 +6,7 @@ import { type Deslocamento, type Participante, andarDe, opcoesDeMover } from "./
 
 export type TipoDaAcao = "arma" | "mirar" | "andar";
 /** Uma ação da ficha da máquina. `ate`: até quantos metros vai o golpe ou o passo; `null` = qualquer distância. */
-export interface AcaoDaMaquina { chave: string; tipo: TipoDaAcao; nome: string; sub: string; pa: number; ate: number | null; arma?: { id: string | null; nome: string | null; modo?: string } }
+export interface AcaoDaMaquina { chave: string; tipo: TipoDaAcao; nome: string; sub: string; pa: number; ate: number | null; arma?: { id: string | null; nome: string | null; /** Nome inteiro: é ele que escolhe o ícone. */ icone?: string; modo?: string } }
 
 /** `arsenal: null` = máquina sem ficha: só anda. */
 export function acoesDaMaquina(arsenal: Arsenal | null, p: Participante, pa: number): AcaoDaMaquina[] {
@@ -15,7 +15,7 @@ export function acoesDaMaquina(arsenal: Arsenal | null, p: Participante, pa: num
   return [
     ...usos.map((o): AcaoDaMaquina => ({
       chave: `${o.chave}:${o.golpe!.modo ?? ""}`, tipo: "arma", nome: o.nome, sub: o.golpe!.corpoACorpo ? o.alcance : o.municao ? "Um disparo" : "Arremesso", pa: o.pa!, ate: Number(/(\d+) m$/.exec(o.alcance)?.[1] ?? 1),
-      arma: { id: o.golpe!.armaInstanceId, nome: o.golpe!.armaInstanceId ? o.nome : null, ...(o.golpe!.modo ? { modo: o.golpe!.modo } : {}) },
+      arma: { id: o.golpe!.armaInstanceId, nome: o.golpe!.armaInstanceId ? o.nome : null, ...(o.icone.arma ? { icone: o.icone.arma } : {}), ...(o.golpe!.modo ? { modo: o.golpe!.modo } : {}) },
     })),
     ...(longe ? [{ chave: "mirar", tipo: "mirar" as const, nome: "Mirar", sub: "Percepção", pa: 1, ate: null }] : []),
     ...(andarDe(p) > 0 ? [{ chave: "andar", tipo: "andar" as const, nome: "Andar", sub: `Até ${andarDe(p)} m`, pa: Math.max(1, andar.pa), ate: andarDe(p) }] : []),
