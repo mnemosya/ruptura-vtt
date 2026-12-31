@@ -16,7 +16,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ImageUp, Pencil, X } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
-import { definirAjustesAction, definirRegiaoCampanhaAction, renomearCampanhaAction } from "@/features/vtt/acoes/campanhaActions";
+import { arquivarCampanhaAction, definirAjustesAction, definirRegiaoCampanhaAction, excluirCampanhaAction, passarNarracaoAction, renomearCampanhaAction } from "@/features/vtt/acoes/campanhaActions";
 import { lerAjustes, type AjustesDaCampanha } from "@/lib/campaign/ajustes";
 import { SwitchVtt } from "@/features/campanhas/global/SwitchVtt";
 import { RANKINGS_V12, REGIOES_V12, regiaoValida, type RankingV12, type RegiaoIdV12 } from "@/lib/rulesetV12";
@@ -35,7 +35,7 @@ const SAIDA_MS = 160;
 /** Vastra primeiro, como no Criar campanha. */
 const REGIOES: RegiaoIdV12[] = ["vastra", ...(Object.keys(REGIOES_V12) as RegiaoIdV12[]).filter((id) => id !== "vastra")];
 
-const PARTES = [["personagens", "Personagens"], ["mesa", "Na mesa"], ["mapa", "Jogadores no mapa"]] as const;
+const PARTES = [["personagens", "Personagens"], ["mesa", "Na mesa"], ["mapa", "Jogadores no mapa"], ["gerenciar", "Gerenciar"]] as const;
 type Parte = (typeof PARTES)[number][0];
 const QUEM_CRIA = [["narrador", "Só o narrador"], ["todos", "Narrador e jogadores"]] as const;
 const SUBIDA = [["narrador", "O narrador libera"], ["jogador", "O jogador decide"]] as const;
@@ -44,12 +44,19 @@ type ChaveLigada = { [K in keyof AjustesDaCampanha]: AjustesDaCampanha[K] extend
 const mensagemDe = (erro: unknown, padrao: string) => (erro instanceof Error ? erro.message : padrao);
 
 export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { campaignId: string; onFechar: () => void }) {
-  const { campaign, reloadCampaign } = useCampaignSession();
+  const { campaign, reloadCampaign, roster } = useCampaignSession();
   const [nome, setNome] = useState(campaign.name);
   const [regiao, setRegiao] = useState<RegiaoIdV12 | null>(regiaoValida(campaign.regiao));
   const [ranking, setRanking] = useState<RankingV12>(campaign.initial_ranking ?? "F");
   const [ajustes, setAjustes] = useState<AjustesDaCampanha>(() => lerAjustes(campaign.ajustes));
   const [parte, setParte] = useState<Parte>("personagens");
+  /** Em Gerenciar, a ação que está pedindo confirmação, na própria linha. */
+  const [confirmando, setConfirmando] = useState<"narracao" | "excluir" | null>(null);
+  const [quemAssume, setQuemAssume] = useState<string | null>(null);
+  const [nomeDigitado, setNomeDigitado] = useState("");
+  const [gerenciando, setGerenciando] = useState(false);
+  const jogadores = roster.filter((r) => r.role === "player");
+  const arquivada = !!campaign.archived_at;
   const [salvar, setSalvar] = useState<Salvar>({ tipo: "parado" });
   const [envioCapa, setEnvioCapa] = useState(false);
   const [montado, setMontado] = useState(false);
@@ -122,6 +129,28 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
       <SwitchVtt quadrado checked={ajustes[id]} nomeAcessivel={rotulo} testId={`config-ajuste-${id}`} onChange={(v) => mudarAjuste(id, v)} />
     </label>
   );
+
+  /** Ações de Gerenciar: `depois` roda só se o servidor aceitou. */
+  async function gerenciar(acao: () => Promise<{ ok: boolean; erro?: string }>, padrao: string, depois: () => void) {
+    setGerenciando(true);
+    setSalvar({ tipo: "salvando" });
+    try {
+      const r = await acao();
+      if (!r.ok) { setSalvar({ tipo: "erro", mensagem: r.erro ?? padrao }); return; }
+      depois();
+    } catch {
+      setSalvar({ tipo: "erro", mensagem: padrao });
+    } finally {
+      setGerenciando(false);
+    }
+  }
+  const cancelarConfirmacao = () => { setConfirmando(null); setQuemAssume(null); setNomeDigitado(""); };
+  const arquivar = () => gerenciar(() => arquivarCampanhaAction(campaignId, !arquivada), "Não foi possível arquivar a campanha.", () => {
+    // Arquivada, ela sai de Minhas Campanhas: a mesa fecha junto. Restaurar deixa a mesa aberta.
+    if (arquivada) { setSalvar({ tipo: "salvo" }); void reloadCampaign(); } else window.location.assign("/mesas");
+  });
+  const passarNarracao = () => quemAssume && gerenciar(() => passarNarracaoAction(campaignId, quemAssume), "Não foi possível passar a narração.", () => window.location.reload());
+  const excluir = () => gerenciar(() => excluirCampanhaAction(campaignId, nomeDigitado), "Não foi possível excluir a campanha.", () => window.location.assign("/mesas"));
 
   const trocarCapa = (arquivo: File | null) => gravar(() => setCampaignCover(campaignId, arquivo), "Não foi possível trocar a capa.");
 
@@ -235,6 +264,43 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
                   {chave("moverForaDoTurno", "Mover o token depois de encerrar o turno", "Em combate, o jogador ainda anda depois de encerrar o turno na rodada.")}
                   {chave("medir", "Medir distâncias", "Os jogadores usam a régua no mapa.")}
                   {chave("marcar", "Marcar no mapa", "Os jogadores fazem marcações que a mesa toda vê.")}
+                </>}
+                {parte === "gerenciar" && <>
+                  <div className="cfg-acao" data-aberta={confirmando === "narracao" || undefined}>
+                    <div><b>Passar a narração</b><span>Outra pessoa da mesa assume como narrador. Você continua na campanha, jogando.</span></div>
+                    {confirmando !== "narracao" && <button type="button" className="botao botao--outline botao--neutro botao--p" disabled={!jogadores.length} onClick={() => { cancelarConfirmacao(); setConfirmando("narracao"); }} data-testid="config-passar-narracao">Escolher quem assume</button>}
+                    {confirmando === "narracao" && (
+                      <div className="cfg-confirma">
+                        <div className="pt-chips" role="group" aria-label="Quem assume a narração">
+                          {jogadores.map((j) => <button key={j.userId} type="button" className="pt-chip" aria-pressed={quemAssume === j.userId} onClick={() => setQuemAssume(j.userId)}>{j.displayName}</button>)}
+                        </div>
+                        <div className="cfg-confirma-botoes">
+                          <button type="button" className="botao botao--outline botao--neutro botao--p" onClick={cancelarConfirmacao}>Cancelar</button>
+                          <button type="button" className="botao botao--solid botao--p" disabled={!quemAssume || gerenciando} onClick={passarNarracao} data-testid="config-passar-narracao-confirmar">Passar a narração</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="cfg-acao">
+                    {arquivada
+                      ? <div><b>Restaurar campanha</b><span>A campanha volta para Minhas Campanhas.</span></div>
+                      : <div><b>Arquivar campanha</b><span>A campanha some de Minhas Campanhas e pode ser restaurada depois.</span></div>}
+                    <button type="button" className="botao botao--outline botao--neutro botao--p" disabled={gerenciando} onClick={arquivar} data-testid="config-arquivar-campanha">{arquivada ? "Restaurar" : "Arquivar"}</button>
+                  </div>
+                  <div className="cfg-acao" data-aberta={confirmando === "excluir" || undefined}>
+                    <div><b>Excluir campanha</b><span>Apaga de vez as cenas e os registros. Os personagens ficam sem campanha, na conta de quem os criou.</span></div>
+                    {confirmando !== "excluir" && <button type="button" className="botao botao--outline botao--vermelho botao--p" onClick={() => { cancelarConfirmacao(); setConfirmando("excluir"); }} data-testid="config-excluir-campanha">Excluir</button>}
+                    {confirmando === "excluir" && (
+                      <div className="cfg-confirma">
+                        <label className="og-tag cfg-rotulo" htmlFor={`${idNome}-excluir`}>Digite o nome da campanha</label>
+                        <input id={`${idNome}-excluir`} className="pt-campo" value={nomeDigitado} autoFocus autoComplete="off" spellCheck={false} placeholder={campaign.name} onChange={(e) => setNomeDigitado(e.target.value)} data-testid="config-excluir-nome" />
+                        <div className="cfg-confirma-botoes">
+                          <button type="button" className="botao botao--outline botao--neutro botao--p" onClick={cancelarConfirmacao}>Cancelar</button>
+                          <button type="button" className="botao botao--solid botao--vermelho botao--p" disabled={nomeDigitado.trim() !== campaign.name.trim() || gerenciando} onClick={excluir} data-testid="config-excluir-confirmar">Excluir de vez</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </>}
               </div>
             </div>

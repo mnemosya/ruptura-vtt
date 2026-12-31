@@ -62,7 +62,7 @@ import {
   ATALHO_FERRAMENTA, HISTORICO_VAZIO, ROTULO_FERRAMENTA,
   decidirTrocaFerramenta, elementoEhEditavel, ferramentasParaPapel, interpretarAtalho, prepararRedo, prepararUndo, registrarComando,
 } from "./ferramentas/controlador";
-import { useAjustesDaMesa } from "@/features/campanhas/sessao/useAjustesDaMesa";
+import { useAjustesDaMesa, useRecarregarSeONarradorMudar } from "@/features/campanhas/sessao/useAjustesDaMesa";
 import { useMesaPausada } from "@/features/campanhas/sessao/useMesaPausada";
 import { AvisoDePausa } from "./shell/AvisoDePausa";
 import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada, expandirRota, montarRota, terrenoComCriaturas } from "./dominio/movimento";
@@ -724,6 +724,7 @@ export function VttClient({
   /** Configurações da mesa: o que o jogador faz no mapa, e a pausa sem o narrador. */
   const { ajustes: ajustesDaMesa } = useAjustesDaMesa();
   const mesaPausada = useMesaPausada();
+  useRecarregarSeONarradorMudar();
   const jogadorMede = ehNarrador || (ajustesDaMesa.medir && !mesaPausada);
   const jogadorMarca = ehNarrador || (ajustesDaMesa.marcar && !mesaPausada);
   const ferramentasDisponiveis = useMemo(() => ferramentasParaPapel(ehNarrador).filter((id) =>

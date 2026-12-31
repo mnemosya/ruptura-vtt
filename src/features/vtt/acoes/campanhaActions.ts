@@ -20,7 +20,7 @@
 import "server-only";
 import { resolveCampaignAccess } from "@/lib/campaign/access";
 import { listCharactersForNarratorCampaign, listControlledCharacters } from "@/lib/character/storage";
-import { renameCampaign, setCampaignAjustes, setCampaignRegion } from "@/lib/table/storage";
+import { deleteCampaign, renameCampaign, setCampaignAjustes, setCampaignArchived, setCampaignRegion, transferCampaign } from "@/lib/table/storage";
 import { lerAjustes, limparMudanca, type AjustesDaCampanha } from "@/lib/campaign/ajustes";
 import { REGIOES_V12 } from "@/lib/rulesetV12";
 import { compararTresVias, type ComparacaoTresVias } from "@/lib/campaignContent/campaignContentDiff";
@@ -111,6 +111,44 @@ export async function renomearCampanhaAction(
     return { ok: true, dados: { nome: campanha.name } };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao renomear a mesa." };
+  }
+}
+
+/** Arquiva (ou restaura) a campanha: some de Minhas Campanhas, continua inteira. */
+export async function arquivarCampanhaAction(campaignId: string, arquivada: boolean): Promise<ResultadoAcao> {
+  const v = await exigirNarrador(campaignId);
+  if (v.erro) return { ok: false, erro: v.erro };
+  try {
+    await setCampaignArchived(campaignId, arquivada);
+    return { ok: true };
+  } catch {
+    return { ok: false, erro: arquivada ? "Não foi possível arquivar a campanha." : "Não foi possível restaurar a campanha." };
+  }
+}
+
+/** Exclui a campanha de vez. O nome digitado é conferido aqui também, não só na janela. */
+export async function excluirCampanhaAction(campaignId: string, nomeDigitado: string): Promise<ResultadoAcao> {
+  const v = await exigirNarrador(campaignId);
+  if (v.erro) return { ok: false, erro: v.erro };
+  if (nomeDigitado.trim() !== v.acesso!.campaign.name.trim()) return { ok: false, erro: "O nome digitado não é o da campanha." };
+  try {
+    await deleteCampaign(campaignId);
+    return { ok: true };
+  } catch {
+    return { ok: false, erro: "Não foi possível excluir a campanha." };
+  }
+}
+
+/** Passa a narração a outro participante. Quem narrava continua na campanha, jogando. */
+export async function passarNarracaoAction(campaignId: string, userId: string): Promise<ResultadoAcao> {
+  const v = await exigirNarrador(campaignId);
+  if (v.erro) return { ok: false, erro: v.erro };
+  try {
+    await transferCampaign(campaignId, userId);
+    return { ok: true };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    return { ok: false, erro: /participa|já narra/.test(msg) ? msg : "Não foi possível passar a narração." };
   }
 }
 

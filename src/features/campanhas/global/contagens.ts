@@ -12,7 +12,7 @@ export interface ContagensDoMenu { campanhas: number; personagens: number; /** C
  */
 export async function contagensDoMenu(userId: string): Promise<ContagensDoMenu | null> {
   try {
-    const campanhas = await listCampaigns();
+    const campanhas = (await listCampaigns()).filter((c) => !c.archived_at);
     const porCampanha = await Promise.all(campanhas.map(async (c) => {
       try {
         return c.owner_id === userId

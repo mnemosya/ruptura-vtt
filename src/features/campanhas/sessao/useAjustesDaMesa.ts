@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import { AJUSTES_PADRAO, lerAjustes, type AjustesDaCampanha } from "@/lib/campaign/ajustes";
 import { CampaignSessionContext } from "./CampaignRealtimeProvider";
 
@@ -36,4 +36,17 @@ export function useAjustesDaMesa(): AjustesDaMesa {
 export function useVisibilidadeInicialDaRolagem(): "public" | "gm" {
   const { ajustes, ehNarrador } = useAjustesDaMesa();
   return ehNarrador && ajustes.rolagensEscondidas ? "gm" : "public";
+}
+
+/**
+ * "Passar a narração": o papel de cada um vem do carregamento da página.
+ * Quando o narrador da campanha muda, a mesa recarrega para todo mundo
+ * entrar no papel novo.
+ */
+export function useRecarregarSeONarradorMudar(): void {
+  const dono = useContext(CampaignSessionContext)?.campaign?.owner_id ?? null;
+  const inicial = useRef(dono);
+  useEffect(() => {
+    if (dono && inicial.current && dono !== inicial.current) window.location.reload();
+  }, [dono]);
 }

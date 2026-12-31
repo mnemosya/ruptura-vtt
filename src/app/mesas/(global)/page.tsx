@@ -102,9 +102,13 @@ export default async function MesasPage() {
 
   let minhasCampanhas: CampaignCardData[] = [];
   let errorMessage: string | null = null;
+  let arquivadas: { id: string; nome: string; narrador: boolean }[] = [];
   const brutos = new Map<string, ElencoCru>();
   try {
-    const todas: Campaign[] = await listCampaigns();
+    // Arquivada sai da lista e de tudo o que a página carrega por campanha; fica só o nome, para restaurar.
+    const todasComArquivadas: Campaign[] = await listCampaigns();
+    const todas = todasComArquivadas.filter((c) => !c.archived_at);
+    arquivadas = todasComArquivadas.filter((c) => c.archived_at).map((c) => ({ id: c.id, nome: c.name, narrador: c.owner_id === user.id }));
     minhasCampanhas = await Promise.all(
       todas.map(async (campaign): Promise<CampaignCardData> => {
         const sessionResult = await readOnlineSession(campaign.id);
@@ -176,6 +180,7 @@ export default async function MesasPage() {
   return (
     <MesasDashboardClient
       campanhasIniciais={minhasCampanhas}
+      arquivadas={arquivadas}
       errorInicial={errorMessage}
       currentUserId={user.id}
       currentUserName={user.displayName ?? (user.email ?? "Você").split("@")[0]}

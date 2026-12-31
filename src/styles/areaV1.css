@@ -1186,3 +1186,9 @@ body:has(.v1-chegada[data-ativa]) .v1-e3 { animation-delay: 0.54s; }
   .v1 .v1-pc-estado, .v1 .v1-pc-meta, .v1 .v1-pc-lugar,
   .v1 .v1-operador-rot, .v1 .v1-conv-papel, .v1 .v1-rotulo-sub { font-size: 10px; }
 }
+
+/* Campanhas arquivadas (Configurações da mesa): fora da grade, só o nome e Restaurar. */
+.v1 .v1-arquivadas { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(0,212,255,0.14); }
+.v1 .v1-arquivadas ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.v1 .v1-arquivadas li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; color: var(--v1-apagado); font-size: 14px; }
+.v1 .v1-arquivadas li .v1-btn-contorno { padding: 6px 14px; }

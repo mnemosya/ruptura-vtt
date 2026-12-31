@@ -66,3 +66,8 @@ label.cfg-acao { cursor: pointer; }
 .cfg-c-corpo > .cfg-acao:first-child { margin-top: 0; padding-top: 0; }
 .cfg-acao b { font: 700 13px var(--og-corpo); color: var(--og-gelo); }
 .cfg-acao > div > span { font-size: 13px; line-height: 1.4; color: var(--og-apagado); }
+
+/* Gerenciar: a confirmação abre na própria linha, embaixo do texto. */
+.cfg-acao[data-aberta] { flex-wrap: wrap; }
+.cfg-acao > .cfg-confirma { flex: 1 0 100%; display: flex; flex-direction: column; gap: 10px; }
+.cfg-confirma-botoes { display: flex; flex-direction: row; justify-content: flex-end; gap: 8px; }

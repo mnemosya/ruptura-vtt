@@ -22,6 +22,7 @@
  * sabe; "não deu para saber" jamais é exibido como "não tem ninguém".
  */
 
+import { arquivarCampanhaAction } from "@/features/vtt/acoes/campanhaActions";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -103,6 +104,34 @@ function Seta({ size = 12, stroke = 3.5 }: { size?: number; stroke?: number }) {
 }
 
 /** Ordem do destaque padrão: sessão em andamento, depois a última sessão, depois a primeira da lista. */
+/** As campanhas arquivadas, fora da grade: o nome e, para quem narra, Restaurar. */
+function Arquivadas({ lista }: { lista: { id: string; nome: string; narrador: boolean }[] }) {
+  const [restaurando, setRestaurando] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const restaurar = async (id: string) => {
+    setRestaurando(id);
+    setErro(null);
+    const r = await arquivarCampanhaAction(id, false).catch(() => ({ ok: false as const, erro: undefined }));
+    if (r.ok) { window.location.reload(); return; }
+    setRestaurando(null);
+    setErro(r.erro ?? "Não foi possível restaurar a campanha.");
+  };
+  return (
+    <section className="v1-arquivadas" aria-label="Campanhas arquivadas" data-testid="dash-arquivadas">
+      <span className="v1-estado-txt">Arquivadas</span>
+      <ul>
+        {lista.map((c) => (
+          <li key={c.id}>
+            <span>{c.nome}</span>
+            {c.narrador && <button type="button" className="v1-u v1-ghost v1-btn-contorno" disabled={restaurando !== null} onClick={() => void restaurar(c.id)} data-testid={`dash-restaurar-${c.id}`}>Restaurar</button>}
+          </li>
+        ))}
+      </ul>
+      {erro && <p role="alert" className="v1-aviso">{erro}</p>}
+    </section>
+  );
+}
+
 function destaquePadrao(lista: CampaignCardData[]): string | null {
   const comSessao = lista
     .filter((item) => !item.sessionError && item.latestSession)
@@ -113,6 +142,7 @@ function destaquePadrao(lista: CampaignCardData[]): string | null {
 
 export default function MesasDashboardClient({
   campanhasIniciais,
+  arquivadas = [],
   errorInicial,
   currentUserId,
   currentUserName,
@@ -120,6 +150,8 @@ export default function MesasDashboardClient({
   presencaIndisponivel,
 }: {
   campanhasIniciais: CampaignCardData[];
+  /** Campanhas arquivadas em Configurações da mesa: só o nome, e Restaurar para quem narra. */
+  arquivadas?: { id: string; nome: string; narrador: boolean }[];
   errorInicial: string | null;
   currentUserId: string;
   currentUserName: string;
@@ -340,6 +372,8 @@ export default function MesasDashboardClient({
             )}
           </>
         )}
+
+        {!error && arquivadas.length > 0 && <Arquivadas lista={arquivadas} />}
       </div>
 
       {!error && temCampanhas && (

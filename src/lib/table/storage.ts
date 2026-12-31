@@ -171,6 +171,38 @@ export async function setCampaignAjustes(campaignId: string, mudanca: Record<str
   return data as Campaign;
 }
 
+/** Arquiva ou restaura a campanha. Só o dono grava (RLS). Nada é apagado. */
+export async function setCampaignArchived(campaignId: string, arquivada: boolean): Promise<Campaign> {
+  const client = await getScopedTableClient();
+  const { data, error } = await client
+    .from(CAMPAIGNS_TABLE)
+    .update({ archived_at: arquivada ? new Date().toISOString() : null })
+    .eq("id", campaignId)
+    .select()
+    .single();
+  if (error) throw new TableStorageError(`Falha ao arquivar a mesa "${campaignId}": ${error.message}`, error);
+  return data as Campaign;
+}
+
+/**
+ * Exclui a campanha de vez. Só o dono (RLS `campaigns_owner_delete`).
+ * Cenas, registros e participações caem em cascata; os personagens ficam
+ * sem campanha, na conta de quem os criou.
+ */
+export async function deleteCampaign(campaignId: string): Promise<void> {
+  const client = await getScopedTableClient();
+  const { data, error } = await client.from(CAMPAIGNS_TABLE).delete().eq("id", campaignId).select("id");
+  if (error) throw new TableStorageError(`Falha ao excluir a mesa "${campaignId}": ${error.message}`, error);
+  if (!data?.length) throw new TableStorageError(`A mesa "${campaignId}" não foi excluída.`);
+}
+
+/** Passa a narração a outro participante ativo (RPC `passar_narracao_da_campanha`). */
+export async function transferCampaign(campaignId: string, userId: string): Promise<void> {
+  const client = await getScopedTableClient();
+  const { error } = await client.rpc("passar_narracao_da_campanha", { p_campaign_id: campaignId, p_user_id: userId });
+  if (error) throw new TableStorageError(error.message, error);
+}
+
 /**
  * Preflight de "posso avançar esta campanha?" — usado por
  * `endCampaignRound`/`endCampaignScene` ANTES de processar qualquer
