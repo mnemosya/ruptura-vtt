@@ -33,3 +33,19 @@ export function logWarn(scope: string, message: string, context?: LogContext): v
 export function logInfo(scope: string, message: string, context?: LogContext): void {
   emit("info", scope, message, context);
 }
+
+/**
+ * Para o `.catch(...)` de um passo que não pode derrubar a ação (espelho
+ * na ficha, devolução de custo, leitura opcional): registra o erro e
+ * segue com `valor`. Antes era `.catch(() => undefined)`, e a falha
+ * sumia sem deixar rastro — a ficha ficava diferente do token e ninguém
+ * sabia por quê.
+ */
+export function seguirSem(scope: string): (error: unknown) => undefined;
+export function seguirSem<T>(scope: string, valor: T): (error: unknown) => T;
+export function seguirSem<T>(scope: string, valor?: T) {
+  return (error: unknown) => {
+    logError(scope, error);
+    return valor;
+  };
+}

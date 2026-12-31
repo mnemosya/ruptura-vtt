@@ -52,6 +52,7 @@ import {
   listCampaignDrafts,
 } from "./campaignContentQueries";
 import type { CampaignDraftEnvelope, CampaignContentOperation } from "./campaignContentTypes";
+import { seguirSem } from "../logger";
 
 async function requireCampaignNarrator(campaignId: string): Promise<{ id: string; email: string | null }> {
   const user = await getCurrentUser();
@@ -84,7 +85,7 @@ async function inserirRascunho(
   admin: { id: string },
   extras: { baseCampaignDocumentId?: string; baseOfficialDocumentId?: string; basePayloadHash?: string; baseOfficialVersion?: string } = {},
 ): Promise<AcaoCampanhaResultado> {
-  const rascunhosAtuais = await listCampaignDrafts(campaignId).catch(() => []);
+  const rascunhosAtuais = await listCampaignDrafts(campaignId).catch(seguirSem("campaignContentServerActions.listCampaignDrafts", []));
   const limiteRascunhos = validarQuantidadeRascunhos(rascunhosAtuais.length);
   if (!limiteRascunhos.ok) return { ok: false, erro: limiteRascunhos.erro };
 
@@ -126,7 +127,7 @@ export async function criarRascunhoOverride(campaignId: string, contentType: Dra
 
     const rawOriginal = (oficial.payload as Record<string, unknown>) ?? {};
     const { camposEditaveis: camposDosAdapters, camposDesconhecidos } = montarCamposECamposDesconhecidosIniciais(contentType, rawOriginal);
-    const metadataAtual = oficial.version ? await getEditorMetadataAtual(oficial.id, oficial.version).catch(() => null) : null;
+    const metadataAtual = oficial.version ? await getEditorMetadataAtual(oficial.id, oficial.version).catch(seguirSem("campaignContentServerActions.getEditorMetadataAtual", null)) : null;
     const camposEditaveis = sobreporMetadataEditorial(camposDosAdapters, metadataAtual);
 
     const envelope: CampaignDraftEnvelope = {
@@ -294,7 +295,7 @@ export async function publicarRascunhoCampanha(draftId: string, expectedDraftVer
     if (!limitePayload.ok) return { ok: false, erro: limitePayload.erro };
 
     if (draft.operation === "novo_homebrew" || draft.operation === "copia_homebrew" || draft.operation === "novo_override") {
-      const publicadosAtuais = await listCampaignContentDocumentsForOwner(draft.campaign_id).catch(() => []);
+      const publicadosAtuais = await listCampaignContentDocumentsForOwner(draft.campaign_id).catch(seguirSem("campaignContentServerActions.listCampaignContentDocumentsForOwner", []));
       const limitePublicados = validarQuantidadePublicados(publicadosAtuais.filter((d) => d.status === "published").length);
       if (!limitePublicados.ok) return { ok: false, erro: limitePublicados.erro };
     }
@@ -305,7 +306,7 @@ export async function publicarRascunhoCampanha(draftId: string, expectedDraftVer
 
     let officialSnapshot: Record<string, unknown> | null = null;
     if (draft.base_official_document_id) {
-      const oficialAtual = await getContentDocument(draft.content_type as ContentType, draft.slug).catch(() => null);
+      const oficialAtual = await getContentDocument(draft.content_type as ContentType, draft.slug).catch(seguirSem("campaignContentServerActions.getContentDocument", null));
       if (oficialAtual) officialSnapshot = oficialAtual.payload as Record<string, unknown>;
     }
 
@@ -447,7 +448,7 @@ export async function manterOverrideAposRevisao(campaignContentDocumentId: strin
     const doc = await getCampaignContentDocumentById(campaignContentDocumentId);
     if (!doc) return { ok: false, erro: "Conteúdo de campanha não encontrado." };
     const admin = await requireCampaignNarrator(doc.campaign_id);
-    const oficialAtual = doc.official_document_id ? await getContentDocument(doc.content_type as ContentType, doc.slug).catch(() => null) : null;
+    const oficialAtual = doc.official_document_id ? await getContentDocument(doc.content_type as ContentType, doc.slug).catch(seguirSem("campaignContentServerActions.getContentDocument", null)) : null;
 
     const client = await getScopedTableClient();
     const { error } = await client.from("campaign_content_changelog").insert({
@@ -496,7 +497,7 @@ export async function criarRascunhoReconciliacao(campaignContentDocumentId: stri
     if (existente) return { ok: true, draftId: existente.id };
 
     const { camposEditaveis: camposDosAdapters, camposDesconhecidos } = montarCamposECamposDesconhecidosIniciais(doc.content_type as DraftContentType, doc.payload);
-    const metadataAtual = await getEditorMetadataAtual(doc.id, String(doc.local_version)).catch(() => null);
+    const metadataAtual = await getEditorMetadataAtual(doc.id, String(doc.local_version)).catch(seguirSem("campaignContentServerActions.getEditorMetadataAtual", null));
     const camposEditaveis = sobreporMetadataEditorial(camposDosAdapters, metadataAtual);
 
     const envelope: CampaignDraftEnvelope = {

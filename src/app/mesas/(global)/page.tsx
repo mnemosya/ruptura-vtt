@@ -40,6 +40,7 @@ import type { CharacterRecord } from "@/lib/character";
 import { enderecosFixos } from "@/lib/vtt/imageService";
 import type { Campaign } from "@/lib/table";
 import MesasDashboardClient, { type CampaignCardData, type MembroElenco } from "@/features/campanhas/MesasDashboardClient";
+import { seguirSem } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -64,10 +65,10 @@ async function loadNarratorExtras(
   userId: string,
 ): Promise<Pick<CampaignCardData, "memberCount" | "people" | "characterCount"> & { elencoCru: ElencoCru }> {
   const [members, characters, info, controles] = await Promise.all([
-    listCampaignMembers(campaignId).catch(() => []),
-    listCharactersForNarratorCampaign(campaignId).catch(() => []),
-    getCampaignParticipantInfo(campaignId).catch(() => new Map()),
-    listCharacterControllers(campaignId).catch(() => []),
+    listCampaignMembers(campaignId).catch(seguirSem("page.listCampaignMembers", [])),
+    listCharactersForNarratorCampaign(campaignId).catch(seguirSem("page.listCharactersForNarratorCampaign", [])),
+    getCampaignParticipantInfo(campaignId).catch(seguirSem("page.getCampaignParticipantInfo", new Map())),
+    listCharacterControllers(campaignId).catch(seguirSem("page.listCharacterControllers", [])),
   ]);
   const active = members.filter((m) => m.status === "active");
   const vivos = characters.filter((c) => !c.archived_at);
@@ -122,7 +123,7 @@ export default async function MesasPage() {
         const [grupo, meus] = await Promise.all([
           client.rpc("list_campaign_character_allies", { p_campaign_id: campaign.id })
             .select("id, name, avatar_image_id").order("name").order("id"),
-          listControlledCharacters(campaign.id).catch(() => []),
+          listControlledCharacters(campaign.id).catch(seguirSem("page.listControlledCharacters", [])),
         ]);
         const meusPorId = new Map(meus.map((c) => [c.id, c]));
         const aliados = (grupo.data ?? []) as Pick<CharacterRecord, "id" | "name" | "avatar_image_id">[];
@@ -155,7 +156,7 @@ export default async function MesasPage() {
     // Falhar aqui só tira o rosto do retrato (fica a reserva de iniciais).
     const idsAvatar = [...brutos.values()].flatMap((lista) => lista.slice(0, RETRATOS_NO_DESTAQUE).map((m) => m.avatarId))
       .filter((id): id is string => !!id);
-    const urls = await enderecosFixos(idsAvatar, user.id).catch(() => new Map<string, string>());
+    const urls = await enderecosFixos(idsAvatar, user.id).catch(seguirSem("page.enderecosFixos", new Map<string, string>()));
     minhasCampanhas = minhasCampanhas.map((c) => ({
       ...c,
       elenco: (brutos.get(c.campaign.id) ?? []).slice(0, RETRATOS_NO_DESTAQUE).map(({ avatarId, ...m }) => ({

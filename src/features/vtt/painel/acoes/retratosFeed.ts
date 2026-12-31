@@ -20,6 +20,7 @@ import { getAdminSupabaseClient } from "@/lib/supabase/adminClient";
 import { enderecosFixos } from "@/lib/vtt/imageService";
 import { getCurrentUser } from "@/lib/auth/session";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
+import { seguirSem } from "@/lib/logger";
 
 export interface RetratoFeed {
   avatarUrl: string | null;
@@ -55,7 +56,7 @@ export async function lerRetratosFeedAction(
     const assinados = await enderecosFixos(
       linhas.map((l) => l.avatar_image_id).filter((id): id is string => !!id),
       usuario.id,
-    ).catch(() => new Map<string, string>());
+    ).catch(seguirSem("retratosFeed.enderecosFixos", new Map<string, string>()));
 
     const dados: Record<string, RetratoFeed> = {};
     for (const l of linhas) {

@@ -31,6 +31,7 @@ import { participanteDeJson, trilhaDeJson, trilhaParaJson } from "../combate/ser
 import { trazerDaFicha } from "./corpoServidor";
 import { levarPrazos } from "./criticoServidor";
 import { cenaEhDaCampanha, espelharNasFichas, gravar, conferirFora, gravarNaCena, guardarFora, linhasFora, papel, quemEntra, registrar, tokensDaCena, valendoFora, trilhaOuLivre, type LinhaFora } from "./combateServidor";
+import { seguirSem } from "@/lib/logger";
 
 type Resultado = { ok: true; dados: TrilhaPersistida | null } | { ok: false; erro: string };
 const falha = (erro: string): Resultado => ({ ok: false, erro });
@@ -54,7 +55,7 @@ async function virarRodadaNasFichas(campaignId: string, sceneId: string, estado:
     if (!q || q.paTotal === undefined) return s;
     return receberDaFicha(s, t.id, { paTotal: q.paTotal + doRedline(s, t.id), paGasto: q.paGasto ?? 0, reacoesTotal: q.reacoesTotal ?? 0, reacoesGastas: 0, desloc: q.desloc ?? 10 }, false);
   }, e)));
-  if (r.ok && r.antes.efeitos.length !== r.depois.efeitos.length) await espelharNasFichas(campaignId, r.antes, r.depois).catch(() => undefined);
+  if (r.ok && r.antes.efeitos.length !== r.depois.efeitos.length) await espelharNasFichas(campaignId, r.antes, r.depois).catch(seguirSem("combateActions.espelharNasFichas"));
   return r.ok ? r.trilha : null;
 }
 
@@ -78,7 +79,7 @@ export async function comecarCombateAction(params: {
     if (!r.ok) return falha(r.erro ?? "Falha ao começar o combate.");
     await guardarFora(params.sceneId, efeitos, [], largarTudo(corpos));
     await registrar(params.campaignId, null, estado);
-    const renovada = await virarRodadaNasFichas(params.campaignId, params.sceneId, estado).catch(() => null);
+    const renovada = await virarRodadaNasFichas(params.campaignId, params.sceneId, estado).catch(seguirSem("combateActions.virarRodadaNasFichas", null));
     return { ok: true, dados: renovada ?? r.trilha ?? null };
   } catch (e) {
     return falha(e instanceof Error ? e.message : "Falha ao começar o combate.");
@@ -176,10 +177,10 @@ export async function aplicarNoCombateAction(params: {
     await registrar(params.campaignId, r.antes, r.depois);
     if (comando.t === "rodada") {
       await expirarMarcasDaCena({ sceneId: params.sceneId, rodadaAtual: r.depois.rodada, combateEncerrado: false }).catch(() => 0);
-      const renovada = await virarRodadaNasFichas(params.campaignId, params.sceneId, r.depois).catch(() => null);
+      const renovada = await virarRodadaNasFichas(params.campaignId, params.sceneId, r.depois).catch(seguirSem("combateActions.virarRodadaNasFichas", null));
       return { ok: true, dados: await levarPrazos(params.campaignId, params.sceneId, r.antes, r.depois) ?? renovada ?? r.trilha };
     }
-    await espelharNasFichas(params.campaignId, r.antes, r.depois).catch(() => undefined);
+    await espelharNasFichas(params.campaignId, r.antes, r.depois).catch(seguirSem("combateActions.espelharNasFichas"));
     return { ok: true, dados: await levarPrazos(params.campaignId, params.sceneId, r.antes, r.depois) ?? r.trilha };
   } catch (e) {
     return falha(e instanceof Error ? e.message : "Falha ao atualizar o combate.");
@@ -232,7 +233,7 @@ export async function restaurarCombateAction(params: {
     }
     const r = await gravar(params.sceneId, () => alvo);
     if (!r.ok) return falha(r.erro);
-    await espelharNasFichas(params.campaignId, r.antes, r.depois).catch(() => undefined);
+    await espelharNasFichas(params.campaignId, r.antes, r.depois).catch(seguirSem("combateActions.espelharNasFichas"));
     return { ok: true, dados: await levarPrazos(params.campaignId, params.sceneId, r.antes, r.depois) ?? r.trilha };
   } catch (e) {
     return falha(e instanceof Error ? e.message : "Falha ao voltar a rodada.");

@@ -20,6 +20,7 @@ import type { ResultadoValidacao } from "../contentSchema/types";
 import { findCampaignDraftBySlug, listCampaignContentDocumentsForOwner } from "./campaignContentQueries";
 import type { CampaignContentOperation } from "./campaignContentTypes";
 import { validarQuantidadeEfeitos, validarQuantidadeReferencias, validarTamanhoPayload, validarTamanhoTexto } from "./campaignContentLimits";
+import { seguirSem } from "../logger";
 
 async function slugColideNaCampanha(campaignId: string, contentType: DraftContentType, slug: string, ignorarDraftId?: string): Promise<boolean> {
   const publicados = await listCampaignContentDocumentsForOwner(campaignId, contentType);
@@ -44,7 +45,7 @@ async function resolverReferenciaCampanha(
   slug: string,
   publicadosCampanha: { content_type: string; slug: string; status: string }[],
 ): Promise<boolean> {
-  const oficial = await getContentDocument(tipoConteudo as ContentType, slug).catch(() => null);
+  const oficial = await getContentDocument(tipoConteudo as ContentType, slug).catch(seguirSem("campaignContentValidation.getContentDocument", null));
   if (oficial) return true;
   return publicadosCampanha.some((p) => p.content_type === tipoConteudo && p.slug === slug && p.status === "published");
 }
@@ -79,7 +80,7 @@ export async function validarCamposCampanha(
   } else if (!isValidSlug(comuns.slug)) {
     erros.push('Slug inválido — use letras minúsculas, números e "_", começando por letra.');
   } else if (operation !== "novo_override" && operation !== "edicao_override" && operation !== "resolucao_atualizacao") {
-    const oficialColide = await getContentDocument(contentType as ContentType, comuns.slug).catch(() => null);
+    const oficialColide = await getContentDocument(contentType as ContentType, comuns.slug).catch(seguirSem("campaignContentValidation.getContentDocument", null));
     if (oficialColide) erros.push(`Já existe conteúdo OFICIAL publicado com o slug "${comuns.slug}" — escolha outro para o homebrew local.`);
     else if (await slugColideNaCampanha(campaignId, contentType, comuns.slug, draftId)) {
       erros.push(`Já existe outro conteúdo da campanha com o slug "${comuns.slug}".`);
@@ -99,7 +100,7 @@ export async function validarCamposCampanha(
   if (!limiteRefs.ok) erros.push(limiteRefs.erro!);
 
   if (requisitos.length > 0) {
-    const publicadosCampanha = await listCampaignContentDocumentsForOwner(campaignId).catch(() => []);
+    const publicadosCampanha = await listCampaignContentDocumentsForOwner(campaignId).catch(seguirSem("campaignContentValidation.listCampaignContentDocumentsForOwner", []));
     for (const req of requisitos) {
       if (req.tipoConteudo === "desconhecido") continue;
       const resolvida = await resolverReferenciaCampanha(campaignId, req.tipoConteudo, req.slug, publicadosCampanha);

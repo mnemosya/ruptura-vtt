@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth/session";
 import { entregarImagemAutorizada, TTL_DOWNLOAD_SEGUNDOS } from "@/lib/vtt/imageService";
+import { seguirSem } from "@/lib/logger";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -18,7 +19,7 @@ export async function GET(_request: Request, context: { params: Promise<{ assetI
   if (!UUID.test(assetId)) return new Response(null, { status: 404 });
   const usuario = await getCurrentUser().catch(() => null);
   if (!usuario) return new Response(null, { status: 404 });
-  const entrega = await entregarImagemAutorizada(assetId, usuario.id).catch(() => null);
+  const entrega = await entregarImagemAutorizada(assetId, usuario.id).catch(seguirSem("route.entregarImagemAutorizada", null));
   if (!entrega) return new Response(null, { status: 404 });
   if ("desvio" in entrega) {
     return new Response(null, { status: 302, headers: { Location: entrega.desvio, "Cache-Control": `private, max-age=${TTL_DOWNLOAD_SEGUNDOS - 60}` } });

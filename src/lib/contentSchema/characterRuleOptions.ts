@@ -7,6 +7,7 @@
  */
 
 import { getCharacterRules } from "../content/queries";
+import { seguirSem } from "../logger";
 
 export interface TipoDanoOption {
   id: string;
@@ -35,7 +36,7 @@ function asRecordArray(valor: unknown): Record<string, unknown>[] {
 }
 
 export async function getOpcoesDeRegras(): Promise<OpcoesDeRegras> {
-  const doc = await getCharacterRules().catch(() => null);
+  const doc = await getCharacterRules().catch(seguirSem("characterRuleOptions.getCharacterRules", null));
   const payload = (doc?.payload as Record<string, unknown>) ?? {};
 
   const tiposDano = asRecordArray(payload.tipos_dano).map((t) => ({

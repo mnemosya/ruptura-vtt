@@ -28,6 +28,7 @@ import { distanciaAoPonto, distanciaTokens } from "../painel/acoes/distanciaToke
 import { espelharNasFichas, gravar, tokensDaCena, trilhaOuLivre } from "./combateServidor";
 import { porMana, reagirCom } from "./magiaServidor";
 import { comFichas, estadoDe, lutadorDe, manda, mudarFicha, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
+import { seguirSem } from "@/lib/logger";
 
 const nao = (erro: string): { ok: false; erro: string } => ({ ok: false, erro });
 const face = (d: unknown): d is number => typeof d === "number" && Number.isInteger(d) && d >= 1 && d <= 10;
@@ -125,7 +126,7 @@ export async function reagirComLaplace(campaignId: string, q: Quem, x: { sceneId
     return x.modo === "antecipa" ? aplicarComando(y, { t: "porEfeito", efeito: efeitoNovo({ id: `${id}:antecipa`, magia: LAPLACE, de: eu.id, em: para.id, vertente: vale.vertente, livre: 1, ate: { rodada: e.rodada, janela: "lentos" } }) }) : y;
   });
   if (!g.ok) return g;
-  await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+  await espelharNasFichas(campaignId, g.antes, g.depois).catch(seguirSem("reacaoServidor.espelharNasFichas"));
   return { ok: true, c: {
     id, passo: 0, sceneId: x.sceneId, rodada: g.antes.rodada, tipo: "conjurar", de: lutadorDe(eu), para: lutadorDe(para), magia: LAPLACE, escolha: 0, nivel: 1, vertente: vale.vertente, cd: 0, esferas: null, arma: null, emObjeto: false, lugar: null, alvo: null, porta: null,
     protegido: false, metros: null, destino: null, origem: null, teste: null, testada: null, resposta: null, freio: 0, liberada: true, dados: [], custo: { pa: 0, abriu: false, mana: 0, temporaria: 0, reacao: true }, dispositivos: [],
@@ -140,7 +141,7 @@ export const mandaNaReacao = async (q: Quem, sceneId: string, r: ReacaoNaAcao): 
 /** A ação voltou: quem reagiu recebe de volta o que gastou. */
 export async function voltarReacoes(campaignId: string, q: Quem, sceneId: string, feitas: readonly ReacaoNaAcao[]): Promise<void> {
   const l = feitas.filter((r) => !r.desfeita);
-  if (l.length) await pelaMesa(campaignId, q, sceneId, async () => { for (const r of l) await voltarReacao(campaignId, q, r.id); return { ok: true as const }; }).catch(() => undefined);
+  if (l.length) await pelaMesa(campaignId, q, sceneId, async () => { for (const r of l) await voltarReacao(campaignId, q, r.id); return { ok: true as const }; }).catch(seguirSem("reacaoServidor.pelaMesa"));
 }
 
 /** O Pacote pede 1 PA a mais de quem agiu. `null`: não dá para pagar. */
@@ -155,13 +156,13 @@ export async function cobrarPacote(campaignId: string, sceneId: string, tokenId:
     return aplicarComando(e, { t: "acao", id: tokenId, pa: 1, inteiro: true });
   });
   if (!g.ok) return g;
-  await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+  await espelharNasFichas(campaignId, g.antes, g.depois).catch(seguirSem("reacaoServidor.espelharNasFichas"));
   return { ok: true, pago };
 }
 export async function devolverPacote(campaignId: string, sceneId: string, tokenId: string, pa: number): Promise<void> {
   if (!pa) return;
   const g = await gravar(sceneId, (e) => aplicarComando(e, { t: "devolverAcao", id: tokenId, pa, fecha: false }));
-  if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+  if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(seguirSem("reacaoServidor.espelharNasFichas"));
 }
 
 /** A conjuração desta Reação, no passo mais novo dela. */
@@ -191,9 +192,9 @@ export async function voltarReacao(campaignId: string, q: Quem, id: string): Pro
     const vale = laplace ? laplaceDe(x.efeitos, de.tokenId) : null, y = laplace ? aplicarComando(x, { t: "tirarEfeito", efeitoId: `${c.id}:antecipa` }) : x;
     return vale?.usadoEm === c.rodada ? aplicarComando(y, { t: "mudarEfeito", efeitoId: vale.id, mudar: { usadoEm: laplace!.usadoEm } }) : y;
   });
-  await devolverDados(campaignId, c.pagos).catch(() => undefined);
+  await devolverDados(campaignId, c.pagos).catch(seguirSem("reacaoServidor.devolverDados"));
   const mudar = (f: Character) => porMana(f, custo.mana, custo.temporaria), mana = custo.mana + custo.temporaria > 0;
-  if (g.ok && g.depois.participantes.some((p) => p.id === de.tokenId)) await espelharNasFichas(campaignId, g.antes, g.depois, mana ? { tokenId: de.tokenId, mudar } : undefined).catch(() => undefined);
+  if (g.ok && g.depois.participantes.some((p) => p.id === de.tokenId)) await espelharNasFichas(campaignId, g.antes, g.depois, mana ? { tokenId: de.tokenId, mudar } : undefined).catch(seguirSem("reacaoServidor.espelharNasFichas"));
   else if (mana && de.characterId) await mudarFicha(campaignId, de.characterId, mudar);
   return addLog({ campaignId, characterId: manda(q, de.characterId) ? de.characterId ?? undefined : undefined, type: "magia_passo", visibility, payload: { workflowId: id, conjuracao: { ...c, passo: c.passo + 1, desfeita: true } } });
 }

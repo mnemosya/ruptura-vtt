@@ -22,6 +22,7 @@ import { exigirAcessoPainel } from "../painel/acoes/comum";
 import { regras, tokensDaCena, type LinhaToken } from "./combateServidor";
 import { limiteSobrecarga } from "@/lib/character/rupturaV12";
 import { cobrarSobrecarga, d4DoProximoPonto, type CobrancaDeSobrecarga } from "@/lib/character/sobrecargaCobranca";
+import { seguirSem } from "@/lib/logger";
 
 export interface Quem { narrador: boolean; meus: ReadonlySet<string> }
 export async function quemPede(campaignId: string): Promise<{ ok: true; quem: Quem } | { ok: false; erro: string }> {
@@ -66,7 +67,7 @@ export async function cobrarODado(campaignId: string, characterId: string, d4?: 
 
 /** O que a faixa mostra em "Onde acertou": do PN, só onde há armadura. Quem grava a defesa lê a ficha do alvo. */
 export async function armaduraDoAlvo(campaignId: string, characterId: string | null | undefined, pn: boolean): Promise<ArmaduraNoRegistro | null> {
-  const registro = characterId ? await getCharacterForCampaign(campaignId, characterId).catch(() => null) : null;
+  const registro = characterId ? await getCharacterForCampaign(campaignId, characterId).catch(seguirSem("trocaServidor.getCharacterForCampaign", null)) : null;
   if (!registro) return null;
   const c = normalizeCharacter(registro.payload), slugs = [...new Set((c.inventario ?? []).filter((i) => i.equipadoDefensivo).map((i) => i.itemSlug))];
   const itens = (await Promise.all(slugs.map(modelo))).filter((i): i is ItemContent => !!i);

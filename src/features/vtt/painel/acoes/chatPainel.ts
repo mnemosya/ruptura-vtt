@@ -35,6 +35,7 @@ import { listSpellsEffective } from "@/lib/campaignContent";
 import { catalogoAcoesPublicadas, montarAbaAcoes, type CatalogoAcoesV12 } from "@/lib/character/abaAcoes";
 import type { EtapaComando, OpcaoComando } from "../feed/comandoConteudo";
 import { normalizeCombatActionContent } from "@/lib/character/actionConsole";
+import { seguirSem } from "@/lib/logger";
 
 /** Teto de tamanho de uma mensagem — protege o payload jsonb e a renderização; o excedente é recusado, nunca truncado em silêncio. */
 const MAX_CARACTERES_MENSAGEM = 2000;
@@ -94,7 +95,7 @@ export async function lerOpcoesComandoChatV2Action(campaignId: string, character
     const catalogo = catalogoAcoesPublicadas(docsAcoes.map(doc => normalizeCombatActionContent(doc.payload as Record<string, unknown>)));
     const aba = montarAbaAcoes(catalogo, ficha, { paMax: 0, reacoesPorRodada: 0 });
     const aprendidas = new Set(getLearnedSpells(ficha).map((m) => m.spellSlug));
-    const docs = await listSpellsEffective(campaignId).catch(() => []);
+    const docs = await listSpellsEffective(campaignId).catch(seguirSem("chatPainel.listSpellsEffective", []));
     return { ok: true, dados: {
       versao: 2,
       acoes: aba.grupos.flatMap((g) => g.itens.map((i) => ({
@@ -153,7 +154,7 @@ export async function lerContextoChatAction(campaignId: string): Promise<Resulta
     const [roster, personagens, regrasDoc] = await Promise.all([
       listCampaignRoster(campaignId),
       v.acesso.role === "narrator" ? listCharactersForNarratorCampaign(campaignId) : listControlledCharacters(campaignId, { somenteEditar: true }),
-      getCharacterRules().catch(() => null),
+      getCharacterRules().catch(seguirSem("chatPainel.getCharacterRules", null)),
     ]);
     const minhaLinha = usuario ? roster.find((r) => r.userId === usuario.id) : undefined;
     return {

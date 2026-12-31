@@ -31,6 +31,7 @@ import {
 } from "./contentPackage";
 import { coletarReferenciasBrutas, resolverDependencias } from "./contentDependencies";
 import { getEditorMetadataAtual } from "./editorMetadataQueries";
+import { seguirSem } from "../logger";
 
 async function requireAdmin(): Promise<{ id: string; email: string | null }> {
   const status = await getContentAdminStatus();
@@ -67,7 +68,7 @@ async function montarDocumentoPacote(
 
   let metadataEditorial: unknown | undefined;
   if (ehContentTypeEditavel(contentType) && publicado.version) {
-    const metadata = await getEditorMetadataAtual(publicado.id, publicado.version).catch(() => null);
+    const metadata = await getEditorMetadataAtual(publicado.id, publicado.version).catch(seguirSem("packageExport.getEditorMetadataAtual", null));
     if (metadata) metadataEditorial = metadata;
     else avisos.push(`${contentType}:${slug} — sem metadata editorial completa para a versão ${publicado.version} (payload público exportado normalmente; importação futura usará o adapter legado).`);
   }
@@ -82,7 +83,7 @@ async function montarDocumentoPacote(
     return "ausente";
   });
 
-  const vinculos = await listBookLinksForDocument(publicado.id).catch(() => []);
+  const vinculos = await listBookLinksForDocument(publicado.id).catch(seguirSem("packageExport.listBookLinksForDocument", []));
   const vinculosEditoriais: VinculoEditorialPacote[] = vinculos.map((v) => ({
     capitulo: v.capitulo,
     secao: v.secao ?? undefined,

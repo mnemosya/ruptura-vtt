@@ -41,6 +41,7 @@ import {
   type PermissaoPersonagem,
 } from "@/lib/character/storage";
 import { exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
+import { seguirSem } from "@/lib/logger";
 
 export interface ParticipanteAdmin {
   userId: string;
@@ -86,7 +87,7 @@ export async function lerJogadoresConvitesAction(campaignId: string): Promise<Re
     const [roster, convites, info] = await Promise.all([
       listCampaignRoster(campaignId),
       listCampaignInvites(campaignId),
-      getCampaignParticipantInfo(campaignId).catch(() => new Map()),
+      getCampaignParticipantInfo(campaignId).catch(seguirSem("administracaoPainel.getCampaignParticipantInfo", new Map())),
     ]);
     return {
       ok: true,

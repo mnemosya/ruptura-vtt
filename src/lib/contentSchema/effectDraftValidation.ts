@@ -9,6 +9,7 @@ import { getContentDocument } from "../content/queries";
 import { diagnosticarEfeitoEditavel } from "./effectDiagnostics";
 import { RECURSOS_ALTERAR, isTipoEfeitoEditavel, type EfeitoEditavel } from "./effectDraftTypes";
 import type { ResultadoValidacao } from "./types";
+import { seguirSem } from "../logger";
 
 const RECURSOS_CURA_VALIDOS = new Set(["pv", "pe", "mana", "integridade", "pd"]);
 const RECURSOS_ALTERAR_VALIDOS = new Set<string>(RECURSOS_ALTERAR);
@@ -70,7 +71,7 @@ export async function validarEfeitosEditaveis(efeitos: EfeitoEditavel[]): Promis
         if (!c.condicaoSlug) {
           erros.push(`${rotulo}: referência de condição obrigatória.`);
         } else {
-          const condicao = await getContentDocument("condition", c.condicaoSlug).catch(() => null);
+          const condicao = await getContentDocument("condition", c.condicaoSlug).catch(seguirSem("effectDraftValidation.getContentDocument", null));
           if (!condicao) erros.push(`${rotulo}: condição "${c.condicaoSlug}" não encontrada/publicada na Biblioteca.`);
         }
         if (c.maximoDePilhas != null && c.maximoDePilhas < 1) erros.push(`${rotulo}: máximo de pilhas precisa ser ao menos 1.`);
@@ -82,11 +83,11 @@ export async function validarEfeitosEditaveis(efeitos: EfeitoEditavel[]): Promis
           erros.push(`${rotulo}: bloquear sem condição compatível é o comportamento padrão — configure uma condição, lista, seleção manual ou "remover todas".`);
         }
         if (c.condicaoSlug) {
-          const condicao = await getContentDocument("condition", c.condicaoSlug).catch(() => null);
+          const condicao = await getContentDocument("condition", c.condicaoSlug).catch(seguirSem("effectDraftValidation.getContentDocument", null));
           if (!condicao) erros.push(`${rotulo}: condição "${c.condicaoSlug}" não encontrada/publicada na Biblioteca.`);
         }
         for (const slug of c.condicoesPossiveis) {
-          const condicao = await getContentDocument("condition", slug).catch(() => null);
+          const condicao = await getContentDocument("condition", slug).catch(seguirSem("effectDraftValidation.getContentDocument", null));
           if (!condicao) erros.push(`${rotulo}: condição possível "${slug}" não encontrada/publicada na Biblioteca.`);
         }
         break;

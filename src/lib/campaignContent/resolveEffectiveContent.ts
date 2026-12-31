@@ -31,6 +31,7 @@ import { getContentDocument, listContentDocuments } from "../content/queries";
 import type { ContentDocument, ContentType } from "../content/types";
 import { listCampaignContentDocumentsPublic, getCampaignContentDocumentPublic } from "./campaignContentQueries";
 import type { CampaignContentDocumentRow, ConteudoEfetivo, EstadoAtualizacaoOficial } from "./campaignContentTypes";
+import { seguirSem } from "../logger";
 
 export function classificarEstadoAtualizacao(officialCurrent: ContentDocument | null, versionBase: string | null, hashBase: string | null): EstadoAtualizacaoOficial {
   if (!officialCurrent) return "oficial_arquivado";
@@ -94,7 +95,7 @@ export async function resolveEffectiveList(
 export async function resolveEffectiveOne(campaignId: string, contentType: ContentType, slug: string): Promise<ConteudoEfetivo | null> {
   const campanhaRow = await getCampaignContentDocumentPublic(campaignId, contentType, slug);
   if (campanhaRow) {
-    const officialCurrent = campanhaRow.official_document_id ? await getContentDocument(contentType as ContentType, slug).catch(() => null) : null;
+    const officialCurrent = campanhaRow.official_document_id ? await getContentDocument(contentType as ContentType, slug).catch(seguirSem("resolveEffectiveContent.getContentDocument", null)) : null;
     return paraConteudoEfetivoCampanha(campanhaRow, officialCurrent);
   }
   const oficial = await getContentDocument(contentType as ContentType, slug);

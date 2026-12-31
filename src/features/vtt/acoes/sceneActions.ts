@@ -111,6 +111,7 @@ import {
   expirarMarcasDaCena,
 } from "@/lib/vtt/sceneStorage";
 
+import { seguirSem } from "@/lib/logger";
 /** Dimensões padrão (em células = metros) de uma cena recém-criada, sem conteúdo. */
 const LARGURA_CENA_PADRAO = 20;
 const ALTURA_CENA_PADRAO = 20;
@@ -128,7 +129,7 @@ export async function garantirCenaSemente(campaignId: string): Promise<Resultado
   const v = await exigirAcesso(campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
 
-  const existente = await abrirMinhaCena(campaignId).catch(() => null);
+  const existente = await abrirMinhaCena(campaignId).catch(seguirSem("sceneActions.abrirMinhaCena", null));
   if (existente) return { ok: true, dados: existente };
 
   // RPC `SECURITY DEFINER` (migration 0068), não `INSERT` direto: a
@@ -991,7 +992,14 @@ export async function criarTokenAction(params: CriarTokenParams): Promise<Result
 
   const r = await criarToken(params);
   if (!r.ok || !r.token) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { token: await noPontoExato(r.token, params.pouso) } };
+  // O pouso vai primeiro: ele depende da revisão que a criação devolveu.
+  let token = await noPontoExato(r.token, params.pouso);
+  // Configurações da mesa: PN novo entra com a barra de PV à vista dos jogadores.
+  if (v.acesso!.role === "narrator" && token.lado !== "pj" && lerAjustes(v.acesso!.campaign.ajustes).pvDosPnAVista) {
+    const feito = await setSelectedTokenHudVisibility({ tokenId: token.id, resource: "pv", public: true }).then(() => true, seguirSem("sceneActions.pvDosPnAVista"));
+    if (feito === true) token = { ...token, pvPublico: true };
+  }
+  return { ok: true, dados: { token } };
 }
 
 export interface AtualizarTokenParams {
@@ -1107,7 +1115,7 @@ export async function colarTokensAction(params: { campaignId: string; sceneId: s
   if (Object.keys(marcas).length) { const r = await definirVisibilidadeTokens(sceneId, marcas); if (!r.ok) recusas.push(r.erro); }
 
   // Relidos no fim: a revisão e o retrato que valem são os do banco.
-  const lidos = new Map((await lerTokensDaCena(sceneId).catch(() => [])).map((t) => [t.id, t]));
+  const lidos = new Map((await lerTokensDaCena(sceneId).catch(seguirSem("sceneActions.lerTokensDaCena", []))).map((t) => [t.id, t]));
   return { ok: true, dados: { tokens: feitos.map((t) => t && (lidos.get(t.id) ?? t)), recusas } };
 }
 
@@ -1301,7 +1309,7 @@ export async function encerrarTrilhaAction(params: {
 }): Promise<ResultadoAcao<null>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
-  const anterior = await carregarTrilha(params.sceneId).catch(() => null);
+  const anterior = await carregarTrilha(params.sceneId).catch(seguirSem("sceneActions.carregarTrilha", null));
   const r = await encerrarTrilha(params.sceneId);
   if (r.ok) {
     await registrarEventosDaTrilha(params.campaignId, anterior?.estado ?? null, null);

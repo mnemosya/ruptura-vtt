@@ -51,6 +51,7 @@ import { blindar } from "../../combate/noAtaque";
 import { calcularDano } from "./calculoDano";
 import { decisaoPendente } from "./decisaoDano";
 import { exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
+import { seguirSem } from "@/lib/logger";
 
 const TABELA_PASSOS = "campaign_workflow_steps";
 
@@ -111,7 +112,7 @@ export async function preverDanoAction(params: { campaignId: string; logId: stri
     const dano = typeof p.dano === "number" ? p.dano : null;
     const alvoId = typeof p.alvoCharacterId === "string" ? p.alvoCharacterId : null;
     if (dano == null || !alvoId) return { ok: false, erro: "Sem dano ou alvo para prever." };
-    const [alvo, trilha] = await Promise.all([getCharacter(alvoId), lerTrilhaDaCenaAtiva(params.campaignId).catch(() => null)]);
+    const [alvo, trilha] = await Promise.all([getCharacter(alvoId), lerTrilhaDaCenaAtiva(params.campaignId).catch(seguirSem("combatePainel.lerTrilhaDaCenaAtiva", null))]);
     if (!alvo) return { ok: false, erro: "Personagem alvo não encontrado." };
     const personagem = normalizeCharacter(alvo.payload);
     const c = await calcularDano(personagem, p, dano, {
@@ -162,13 +163,13 @@ export async function aplicarDanoDoAtaqueAction(params: {
 
     const client = await getScopedTableClient();
     for (let tentativa = 0; tentativa < 2; tentativa++) {
-      const [alvo, trilha] = await Promise.all([getCharacter(alvoId), lerTrilhaDaCenaAtiva(params.campaignId).catch(() => null)]);
+      const [alvo, trilha] = await Promise.all([getCharacter(alvoId), lerTrilhaDaCenaAtiva(params.campaignId).catch(seguirSem("combatePainel.lerTrilhaDaCenaAtiva", null))]);
       if (!alvo || alvo.campaign_id !== params.campaignId || alvo.archived_at) {
         return { ok: false, erro: "O personagem alvo está indisponível nesta campanha." };
       }
       const agoraIso = new Date().toISOString();
       // A Blindagem gasta os próprios PD antes da armadura.
-      const cena = typeof p.sceneId === "string" ? p.sceneId : null, efeitosDaCena = cena && p.bloqueou !== true ? (await trilhaOuLivre(cena, []).catch(() => null))?.efeitos ?? [] : [];
+      const cena = typeof p.sceneId === "string" ? p.sceneId : null, efeitosDaCena = cena && p.bloqueou !== true ? (await trilhaOuLivre(cena, []).catch(seguirSem("combatePainel.trilhaOuLivre", null)))?.efeitos ?? [] : [];
       const blindagem = blindar(efeitosDaCena, typeof p.alvoTokenId === "string" ? p.alvoTokenId : "", typeof p.tipoDano === "string" ? p.tipoDano : null, dano);
       const calc = await calcularDano(normalizeCharacter(alvo.payload), p, blindagem?.resto ?? dano, {
         cena: v.acesso.campaign.current_scene,
@@ -223,7 +224,7 @@ export async function aplicarDanoDoAtaqueAction(params: {
           pvAntes: resultado.before, pvDepois: resultado.after, protecao: calc.protecao,
           mudancas: mudancasDaFicha(normalizeCharacter(alvo.payload), resultado.character),
           ...(blindagem ? { blindagem: { cena, efeito: blindagem.efeito, depois: blindagem.efeito.pd! - blindagem.segurou } } : {}) },
-      }).catch(() => null);
+      }).catch(seguirSem("combatePainel.addLog", null));
       if (critico) await concluirCritico(params.campaignId, p, critico, testes, entrada.visibility);
       await depoisDoTiro(params.campaignId, p, danoFinal, entrada.visibility);
       await depoisDaHabilidade(params.campaignId, p, { dano: danoFinal, caiu });
@@ -330,7 +331,7 @@ async function lembrarQuemFeriu(campaignId: string, p: Record<string, unknown>):
 
 /** Sem PD, a Blindagem se desfaz. */
 async function gastarBlindagem(cena: string, efeito: Efeito, pd: number): Promise<void> {
-  await gravarNaCena(cena, [], (e) => aplicarComando(e, pd > 0 ? { t: "porEfeito", efeito: { ...efeito, pd } } : { t: "tirarEfeito", efeitoId: efeito.id })).catch(() => null);
+  await gravarNaCena(cena, [], (e) => aplicarComando(e, pd > 0 ? { t: "porEfeito", efeito: { ...efeito, pd } } : { t: "tirarEfeito", efeitoId: efeito.id })).catch(seguirSem("combatePainel.gravarNaCena", null));
 }
 
 /** Devolve o que o dano tirou (PV, proteção, Ímpeto) ou aplica de novo. Só o narrador. */

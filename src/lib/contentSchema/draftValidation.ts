@@ -12,6 +12,7 @@ import type { CamposCapitulo, CamposComuns, CamposItem, CamposMagia, CamposRuna,
 import { validarEfeitosEditaveis } from "./effectDraftValidation";
 import { isValidSlug } from "./slug";
 import type { ResultadoValidacao } from "./types";
+import { seguirSem } from "../logger";
 
 function mesclarValidacao(erros: string[], avisos: string[], infos: string[], origem: ResultadoValidacao, prefixo: string): void {
   erros.push(...origem.erros.map((e) => `${prefixo}: ${e}`));
@@ -59,7 +60,7 @@ function validarCustoNaoNegativo(valor: number | undefined, nomeCampo: string, e
 async function validarRequisitos(requisitos: { tipoConteudo: string; slug: string }[], erros: string[]): Promise<void> {
   for (const req of requisitos) {
     if (req.tipoConteudo === "desconhecido") continue;
-    const encontrado = await getContentDocument(req.tipoConteudo as ContentType, req.slug).catch(() => null);
+    const encontrado = await getContentDocument(req.tipoConteudo as ContentType, req.slug).catch(seguirSem("draftValidation.getContentDocument", null));
     if (!encontrado) erros.push(`Referência inexistente: ${req.tipoConteudo}:${req.slug}.`);
   }
 }
@@ -102,7 +103,7 @@ export async function validarCamposItem(campos: CamposItem, draftId?: string, ba
   validarCustoNaoNegativo(campos.cargasPadrao, "Cargas padrão", erros);
 
   for (const propriedadeSlug of campos.propriedades) {
-    const encontrada = await getContentDocument("property", propriedadeSlug).catch(() => null);
+    const encontrada = await getContentDocument("property", propriedadeSlug).catch(seguirSem("draftValidation.getContentDocument", null));
     if (!encontrada) erros.push(`Propriedade referenciada não encontrada: "${propriedadeSlug}".`);
   }
 
@@ -206,7 +207,7 @@ export async function validarCamposCapitulo(campos: CamposCapitulo, draftId?: st
         continue;
       }
       chavesVistas.add(chave);
-      const encontrada = await getContentDocument(contentType as ContentType, slug).catch(() => null);
+      const encontrada = await getContentDocument(contentType as ContentType, slug).catch(seguirSem("draftValidation.getContentDocument", null));
       if (!encontrada) erros.push(`${rotulo}: referência inexistente na Biblioteca (${chave}).`);
       continue;
     }

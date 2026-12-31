@@ -13,6 +13,7 @@ import { filtrarEfeitosSomenteLeitura } from "./effectDraftMapping";
 import { validarConteudo } from "./validation";
 import type { ContentDraftRow } from "./draftTypes";
 import type { CampoDesconhecido, ConteudoCanonico, EfeitoCanonico, ResultadoValidacao } from "./types";
+import { seguirSem } from "../logger";
 
 export interface DraftEfeitosPreservados {
   nivel?: number;
@@ -79,7 +80,7 @@ export async function construirDraftViewModel(draft: ContentDraftRow): Promise<D
 
   let baseDocumentoStatus: BaseDocumentoStatus = "sem_origem";
   if (draft.base_document_id) {
-    const publicado = await getContentDocument(draft.content_type as ContentType, draft.slug).catch(() => null);
+    const publicado = await getContentDocument(draft.content_type as ContentType, draft.slug).catch(seguirSem("draftView.getContentDocument", null));
     if (!publicado) baseDocumentoStatus = "removido";
     else baseDocumentoStatus = publicado.payload_hash === draft.base_payload_hash ? "atual" : "mudou";
   }

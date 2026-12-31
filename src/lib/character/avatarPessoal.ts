@@ -25,6 +25,7 @@ import { getScopedTableClient } from "../auth/scopedClient";
 import { getAdminSupabaseClient } from "../supabase/adminClient";
 import { BUCKET_IMAGENS_VTT, caminhoDaInteira } from "../vtt/imageGc";
 import { normalizarInteira } from "../vtt/imageService";
+import { seguirSem } from "../logger";
 
 export const BUCKET_AVATAR_PESSOAL = "character-avatars";
 const BYTES_MAXIMO = 2 * 1024 * 1024;
@@ -109,7 +110,7 @@ export async function lerCaminhoAvatarPessoal(characterId: string): Promise<stri
 
 /** Bytes do avatar pessoal, para quem consegue ler o personagem. `inteira`: a imagem sem o recorte, se foi guardada. */
 export async function baixarAvatarPessoal(characterId: string, inteira = false): Promise<Blob | null> {
-  const linha = await lerLinha(characterId).catch(() => null);
+  const linha = await lerLinha(characterId).catch(seguirSem("avatarPessoal.lerLinha", null));
   const caminho = linha?.avatar_path;
   // O caminho só vale na pasta do dono e do próprio personagem.
   if (!linha || !caminho || !linha.owner_id || !caminho.startsWith(`${linha.owner_id}/${characterId}/`)) return null;
@@ -183,7 +184,7 @@ async function enviarAvatarParaCampanha(campaignId: string, characterId: string,
   const put = await fetch(reserva.dados.uploadUrl!, { method: "PUT", headers: { "content-type": "image/webp" }, body: new Uint8Array(bytes) });
   const r = put.ok ? await finalizarUploadAvatarAction(campaignId, reserva.dados.reservaId!, sha256, characterId) : { ok: false };
   if (r.ok) await guardarInteira();
-  else void cancelarUploadAction(campaignId, reserva.dados.reservaId!).catch(() => {});
+  else void cancelarUploadAction(campaignId, reserva.dados.reservaId!).catch(seguirSem("avatarPessoal.cancelarUploadAction"));
   return r.ok;
 }
 

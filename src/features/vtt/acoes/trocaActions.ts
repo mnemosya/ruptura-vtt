@@ -82,6 +82,7 @@ import {
 import { ajustarDesvios, depoisDaHabilidade } from "./habilidadeServidor";
 import { abrirToxina } from "./toxina";
 import { cobrarODado, armaUsada, armaduraDoAlvo, comFichas, comQueSeDefende, estaIncapaz, estadoDe, lutadorDe, manda, modelo, mudarFicha, quemPede, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
+import { seguirSem } from "@/lib/logger";
 
 const PASSOS = ["attack_declared", "attack_defended", "attack_resolved", "attack_damage_applied", "attack_cancelled"];
 const SEM_MUNICAO: Record<string, string> = {
@@ -359,7 +360,7 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
     const grupoId = crypto.randomUUID(), atacante = lutadorDe(eu, ctx[0].actorCharacterId);
     const visibility = ctx.some((c) => c.logVisibility === "gm") ? "gm" as const : "public" as const;
     const defesaDe = (t: LinhaToken): P => pelaPropriaMesa(g.depois, v.quem, t);
-    const desistir = () => devolver(campaignId, sceneId, eu.id, ctx[0].actorCharacterId, custo).catch(() => undefined);
+    const desistir = () => devolver(campaignId, sceneId, eu.id, ctx[0].actorCharacterId, custo).catch(seguirSem("trocaActions.devolver"));
     if (pontos.length) {
       const s = await cobrarSurtos(campaignId, visibility, ctx[0].actorCharacterId, pontos, pedido.facesDosSurtos).catch((e: unknown) => ({ ok: false as const, erro: mensagemDeErro(e, "Falha ao usar o Surto.") }));
       if (!s.ok) { await desistir(); return s; }
@@ -440,7 +441,7 @@ interface CustoDaDefesa { characterId: string; cobranca: CobrancaDeSobrecarga }
 const custoDaDefesa = (p: P): CustoDaDefesa[] => (Array.isArray(p.custoDaDefesa) ? p.custoDaDefesa as CustoDaDefesa[] : []);
 /** O golpe não vai mais acontecer: quem trocou o dado da defesa recebe o ponto de volta. */
 const devolverDaDefesa = async (campaignId: string, p: P): Promise<void> => {
-  for (const x of custoDaDefesa(p)) { const c = lerCobranca(x.cobranca); if (c) await mudarFicha(campaignId, x.characterId, (f) => devolverSobrecarga(f, c) ?? f).catch(() => undefined); }
+  for (const x of custoDaDefesa(p)) { const c = lerCobranca(x.cobranca); if (c) await mudarFicha(campaignId, x.characterId, (f) => devolverSobrecarga(f, c) ?? f).catch(seguirSem("trocaActions.mudarFicha")); }
 };
 /** O que dá para refazer a conta da defesa se o total do ataque mudar. */
 interface DaDefesa { grau: Grau; objeto: { id: string; nome: string; grande: boolean } | null; /** Quantos extras já vinham no ataque e quantos a defesa pôs. */ extras: [number, number] }
@@ -458,7 +459,7 @@ const porDesvios = (campaignId: string, q: Quem, grupo: readonly TableLogEntry[]
     await devolverDaDefesa(campaignId, l.payload);
     if (l.type !== "attack_defended" || l.payload.usouReacao !== true) return;
     const quem = (l.payload.bloqueadoPor ?? l.payload.alvoOriginal) as Lutador, g = await gravar(txt(l.payload, "sceneId")!, (e) => devolverReacoes(e, quem.tokenId, 1));
-    if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+    if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(seguirSem("trocaActions.espelharNasFichas"));
   }));
 /** O que o resultado da defesa grava, dado o total do ataque. */
 function resultadoDaDefesa(p: P, d: { tipo: TipoDeDefesa | null; total: number | null; ajustes: Parcela[]; quem: string; grau: Grau; objeto: DaDefesa["objeto"]; extras: unknown[]; depois: unknown[] }, efeitos: readonly Efeito[], rodada: number) {
@@ -776,13 +777,13 @@ async function registrarDefesa(q: Quem, pedido: PedidoDeDefesa, sozinho?: { scen
       const x = reacao ? aplicarComando(e, { t: "reagir", id: quem.tokenId, vezes: preco }) : e;
       return usadas.length ? aplicarComando(x, { t: "mudarEstado", id: quem.tokenId, mudar: { marcas: semMarcas(estadoDe(x, quem.tokenId), usadas) } }) : x;
     });
-    if (g.ok) espelho = espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+    if (g.ok) espelho = espelharNasFichas(campaignId, g.antes, g.depois).catch(seguirSem("trocaActions.espelharNasFichas"));
   }
   // O que o PN podia ter feito fica com o narrador, que ainda corrige a defesa.
-  const guarda = alvo.pn && dado !== null ? addLog({ campaignId, type: "attack_defense_proposed", visibility: "gm", payload: { workflowId, defesa, reacao, dado, dadoSobrecarga: segundo, opcoes: podia, escudo } }).catch(() => undefined) : undefined;
+  const guarda = alvo.pn && dado !== null ? addLog({ campaignId, type: "attack_defense_proposed", visibility: "gm", payload: { workflowId, defesa, reacao, dado, dadoSobrecarga: segundo, opcoes: podia, escudo } }).catch(seguirSem("trocaActions.addLog")) : undefined;
   if (falhou) return { ok: true, dados: await escrever(campaignId, q, passo, "attack_declared", { ...p, bloqueioFalhou: por }) };
   // Acertou: quem ataca escolhe a Região vendo a armadura do alvo.
-  const veste = r.acertou && !r.bloqueou ? await armaduraDoAlvo(campaignId, tokens.find((t) => t.id === alvo.tokenId)?.character_id ?? alvo.characterId, alvo.pn).catch(() => null) : null;
+  const veste = r.acertou && !r.bloqueou ? await armaduraDoAlvo(campaignId, tokens.find((t) => t.id === alvo.tokenId)?.character_id ?? alvo.characterId, alvo.pn).catch(seguirSem("trocaActions.armaduraDoAlvo", null)) : null;
   const [dados] = await Promise.all([escrever(campaignId, q, passo, "attack_defended", {
     ...(veste ? { armaduraDoAlvo: veste } : {}),
     ...p, ...cd, defesaTipo: defesa, defesaNome: defesa ? nomeDaDefesa(podia.find((o) => o.tipo === defesa) ?? { tipo: defesa }) : SEM_DEFESA, defesaOrigem: "rolagem",
@@ -878,7 +879,7 @@ export async function corrigirDefesaAction(pedido: { campaignId: string; workflo
     let espelho: Promise<void> | undefined;
     if (mais || era !== ficou) {
       const g = await gravarOuCalcular(sceneId, trilha, (e) => devolverReacoes(era === ficou ? e : ficou ? aparadaCritica(e, contra, alvo.tokenId) : semAparadaCritica(e, contra, alvo.tokenId), alvo.tokenId, -mais));
-      if (g.ok) espelho = espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+      if (g.ok) espelho = espelharNasFichas(campaignId, g.antes, g.depois).catch(seguirSem("trocaActions.espelharNasFichas"));
     }
     const [dados] = await Promise.all([escrever(campaignId, v.quem, passo, "attack_defended", nova), espelho]);
     if (!nova.acertou) { await depoisDoTiro(campaignId, nova, null, passo.visibility); await depoisDaHabilidade(campaignId, nova, null); }
@@ -1084,7 +1085,7 @@ async function engasgar(campaignId: string, q: Quem, passos: readonly TableLogEn
       const p = l.payload, alvo = p.alvoOriginal as Lutador, quem = (p.bloqueadoPor as Lutador | null) ?? alvo;
       return devolverReacoes(aparouNoCritico(p) ? semAparadaCritica(x, txt(p, "actorTokenId")!, alvo.tokenId) : x, quem.tokenId, p.usouReacao === true ? (p.duas === true ? 2 : 1) : 0);
     }, e));
-    if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+    if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(seguirSem("trocaActions.espelharNasFichas"));
   }
   return Promise.all(prontos.map((l) => escrever(campaignId, q, l, "attack_defended", {
     ...com(semADefesa(l.payload)), custoDaDefesa: [], defesaTipo: null, defesaNome: SEM_PA_DO_PACOTE, defesaOrigem: "rolagem", dadosDefesa: [], parcelasDefesa: [], ajustesDefesa: [], modificadorDefesa: 0, totalDefesa: null,
@@ -1235,7 +1236,7 @@ async function mirarEm(campaignId: string, q: Quem, l: TableLogEntry, em: Lutado
   if (l.type === "attack_declared") { if (!(await travarPasso(campaignId, chaveDaDefesa(p), "defesa", l.id, { usurpada: true }))) throw new Error("Este ataque já foi respondido."); }
   else if (p.usouReacao === true) {
     const g = await gravar(sceneId, (e) => devolverReacoes(e, ((p.bloqueadoPor as Lutador | null) ?? p.alvoOriginal as Lutador).tokenId, p.duas === true ? 2 : 1));
-    if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+    if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(seguirSem("trocaActions.espelharNasFichas"));
   }
   if (aparouNoCritico(p)) await gravar(sceneId, (e) => semAparadaCritica(e, eu, (p.alvoOriginal as Lutador).tokenId));
   await devolverDaDefesa(campaignId, p);
@@ -1569,14 +1570,14 @@ export async function cancelarAtaqueAction(pedido: { campaignId: string; grupoId
         const q = l.payload, alvo = q.alvoOriginal as Lutador, quem = (q.bloqueadoPor as Lutador | null) ?? alvo;
         return devolverReacoes(aparouNoCritico(q) ? semAparadaCritica(x, txt(q, "actorTokenId")!, alvo.tokenId) : x, quem.tokenId, q.usouReacao === true ? (q.duas === true ? 2 : 1) : 0);
       }, e));
-      if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+      if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(seguirSem("trocaActions.espelharNasFichas"));
       for (const l of feitas) await devolverDaDefesa(campaignId, l.payload);
       for (const l of feitas) if (l.payload.doTiro || l.payload.habilidade) await voltarDoTiro(campaignId, txt(p, "sceneId")!, txt(l.payload, "workflowId")!, null);
     }
     const custo = p.custo as Custo;
     await devolver(campaignId, txt(p, "sceneId")!, txt(p, "actorTokenId")!, txt(p, "atacanteCharacterId"), { ...custo, sobrecarga: lerCobranca(custo.sobrecarga) });
     // A Rajada dividida repete o recibo em cada alvo: ele volta uma vez só.
-    await devolverDados(campaignId, passos.flatMap((l) => recibosValidos(l.payload.pagos as unknown[] | undefined))).catch(() => undefined);
+    await devolverDados(campaignId, passos.flatMap((l) => recibosValidos(l.payload.pagos as unknown[] | undefined))).catch(seguirSem("trocaActions.devolverDados"));
     await voltarReacoes(campaignId, v.quem, txt(p, "sceneId")!, reacoesDeJson(p.reacoes));
     return { ok: true, dados: await Promise.all(passos.map((l) => escrever(campaignId, v.quem, l, "attack_cancelled", { ...l.payload, recusado: v.quem.narrador && !(p.atacante as Lutador).pn }))) };
   } catch (e) {

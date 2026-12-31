@@ -26,6 +26,7 @@ import { listCampaignRoster } from "@/lib/table/storage";
 import { grantCharacterControl, revokeCharacterControl, type PermissaoPersonagem } from "@/lib/character/storage";
 import type { TableLogEntry } from "@/lib/table/types";
 import { exigirAcessoPainel, exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
+import { seguirSem } from "@/lib/logger";
 
 export interface PersonagemDaMesa {
   id: string;
@@ -74,7 +75,7 @@ export async function lerPersonagensDaMesaAction(campaignId: string): Promise<Re
     const assinados = await enderecosFixos(
       linhas.map((l) => l.avatar_image_id).filter((id): id is string => !!id),
       usuario.id,
-    ).catch(() => new Map<string, string>());
+    ).catch(seguirSem("participantesJanela.enderecosFixos", new Map<string, string>()));
 
     const porPersonagem = new Map<string, PersonagemDaMesa["controladores"]>();
     for (const c of (controles.data ?? []) as { character_id: string; user_id: string; permissao: string | null }[]) {

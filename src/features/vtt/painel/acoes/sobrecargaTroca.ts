@@ -27,6 +27,7 @@ import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { addLog } from "@/lib/table/storage";
 import type { TableLogEntry } from "@/lib/table";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
+import { seguirSem } from "@/lib/logger";
 
 type P = Record<string, unknown>;
 const num = (p: P, k: string) => (typeof p[k] === "number" && Number.isFinite(p[k]) ? (p[k] as number) : null);
@@ -63,7 +64,7 @@ export async function usarSobrecargaRolagemAction(pedido: { campaignId: string; 
     const [rolagem, anterior, regrasDoc] = await Promise.all([
       lerRolagem(pedido.campaignId, pedido.logId),
       ultimaTroca(pedido.campaignId, pedido.logId),
-      getCharacterRules().catch(() => null),
+      getCharacterRules().catch(seguirSem("sobrecargaTroca.getCharacterRules", null)),
     ]);
     if (!rolagem || rolagem.type !== "rolagem_pericia") return { ok: false, erro: "Rolagem não encontrada." };
     const p = rolagem.payload as P;

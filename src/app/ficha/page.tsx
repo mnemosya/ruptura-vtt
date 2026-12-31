@@ -20,6 +20,7 @@ import type { Metadata } from "next";
 import { getCharacter } from "@/lib/character/storage";
 import { FichaEmPagina } from "@/features/ficha/FichaEmPagina";
 import { FichaPageContent, type FichaPageContentParams } from "@/features/ficha/FichaPageContent";
+import { seguirSem } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ interface PageProps {
 /** A guia leva o nome do personagem; sem acesso a ele, fica o título padrão. */
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const { characterId } = await searchParams;
-  const personagem = characterId ? await getCharacter(characterId).catch(() => null) : null;
+  const personagem = characterId ? await getCharacter(characterId).catch(seguirSem("page.getCharacter", null)) : null;
   return personagem?.name ? { title: personagem.name } : {};
 }
 

@@ -59,6 +59,7 @@ import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comu
 import {
   ATRIBUTOS, DEFESAS, MODIFICADOR_MAX, ataqueEncerrado, dadoNormalValido, lerEntrada, nomePericia, num, parcelasDoTeste, podeAgirPor, travarPasso, txt, type P, type TipoDefesaMesa, ultimaDefesa,
 } from "./ataqueComum";
+import { seguirSem } from "@/lib/logger";
 
 /* ═════════ 1. declarar ═════════ */
 
@@ -345,7 +346,7 @@ export async function resolverDanoAction(params: {
 
     const [atacante, trilha] = await Promise.all([
       txt(p, "atacanteCharacterId") ? getCharacterForCampaign(params.campaignId, txt(p, "atacanteCharacterId")!) : null,
-      lerTrilhaDaCenaAtiva(params.campaignId).catch(() => null) as Promise<{ rodada?: number } | null>,
+      lerTrilhaDaCenaAtiva(params.campaignId).catch(seguirSem("ataquePainel.lerTrilhaDaCenaAtiva", null)) as Promise<{ rodada?: number } | null>,
     ]);
     if (!(await travarPasso(params.campaignId, workflowId, "dano_rolado", entrada.id, { dano, regiao }))) {
       return { ok: false, erro: "O dano já foi rolado." };

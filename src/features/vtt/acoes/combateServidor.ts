@@ -20,6 +20,7 @@ import { gastosParaFicha, incapazPor, paDaFicha, type EstadoTrilha, type QuemEnt
 import { trilhaDeJson, trilhaParaJson } from "../combate/serializacao";
 import { diffTrilha, paraComparavel, payloadDoEvento } from "../painel/feed/eventosCombate";
 
+import { seguirSem } from "@/lib/logger";
 const TENTATIVAS = 4;
 
 export interface LinhaToken { id: string; nome: string; lado: "pj" | "pn" | "neutro"; character_id: string | null; condicoes: string[] | null }
@@ -43,7 +44,7 @@ export async function tokensDaCena(sceneId: string, ids?: readonly string[]): Pr
 }
 
 export async function regras(): Promise<CharacterRulesPayload | null> {
-  const doc = await getCharacterRules().catch(() => null);
+  const doc = await getCharacterRules().catch(seguirSem("combateServidor.getCharacterRules", null));
   return (doc?.payload as CharacterRulesPayload | undefined) ?? null;
 }
 
@@ -149,7 +150,7 @@ export async function gravar(sceneId: string, transicao: (e: EstadoTrilha) => Es
     if (depois === antes) return { ok: true, trilha: atual, antes, depois };
     const r = await atualizarTrilha({ sceneId, estado: trilhaParaJson(depois), revisionEsperada: atual.revision });
     if (r.ok && r.trilha) return { ok: true, trilha: r.trilha, antes, depois };
-    const nova = await carregarTrilha(sceneId).catch(() => null);
+    const nova = await carregarTrilha(sceneId).catch(seguirSem("combateServidor.carregarTrilha", null));
     // Mesma revisão = não foi corrida, foi recusa: repetir não adianta.
     if (nova?.revision === atual.revision) { erro = r.erro ?? erro; break; }
   }

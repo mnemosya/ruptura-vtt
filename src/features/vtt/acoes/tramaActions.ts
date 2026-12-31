@@ -27,6 +27,7 @@ import { type Escolha, aEscolher, pedirEscolha } from "../combate/dadoDeSobrecar
 import { devolverDados, recibosValidos } from "./dadoServidor";
 import { semComunicacao } from "./reacaoServidor";
 import { classificarMargem } from "@/lib/dice";
+import { seguirSem } from "@/lib/logger";
 
 type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: string };
 export interface TramaDoNarrador extends Trama { revision: number; temDesfazer: boolean }
@@ -146,7 +147,7 @@ async function naFicha(campaignId: string, f: ForaDaTrama, volta = false): Promi
     mutateSelectedTokenHudAction({ campaignId, tokenId: f.token, mutation }).catch(() => ({ ok: false as const }));
   if (f.pa && !(await muda({ type: "pa", delta: f.pa * sinal })).ok) avisos.push(volta ? "Os PA não voltaram na ficha." : `Os ${f.pa} PA não foram gastos na ficha.`);
   if (f.mana || f.dano) {
-    const hud = await readSelectedTokenHudAction({ campaignId, tokenId: f.token }).catch(() => null);
+    const hud = await readSelectedTokenHudAction({ campaignId, tokenId: f.token }).catch(seguirSem("tramaActions.readSelectedTokenHudAction", null));
     const r = hud?.ok ? hud.data?.resources : null;
     if (f.mana && !(r?.mana && (await muda({ type: "resource", resource: "mana", value: Math.max(0, r.mana.atual - f.mana * sinal) })).ok)) avisos.push("A Mana não mudou na ficha.");
     if (f.dano && !(r?.pv && (await muda({ type: "resource", resource: "pv", value: Math.max(0, r.pv.atual - f.dano * sinal) })).ok)) avisos.push("Os PV não mudaram na ficha.");
@@ -247,7 +248,7 @@ export interface OperadorDaTrama {
   personagem: string | null; nome: string; sigla: string; mente: number; pericias: Record<string, number>; interfaces: InterfaceTramaV12[]; mana: number;
 }
 async function lerOperador(campaignId: string, tokenId: string): Promise<OperadorDaTrama | null> {
-  const raw = await readSelectedTokenHud(tokenId).catch(() => null);
+  const raw = await readSelectedTokenHud(tokenId).catch(seguirSem("tramaActions.readSelectedTokenHud", null));
   if (!raw || String(raw.campaignId) !== campaignId || raw.canControl !== true || !raw.character) return null;
   const ficha = normalizeCharacter(raw.character);
   return {
@@ -346,6 +347,6 @@ export async function pedirNaTramaAction(params: { campaignId: string; sceneId: 
 export async function tirarPedidoAction(params: { campaignId: string; pedidoId: string; pagos?: string[] }): Promise<Resultado<null>> {
   if ((await resolveCampaignAccess(params.campaignId)).kind !== "ok") return { ok: false, erro: "Sem acesso à campanha." };
   const { error } = await (await getScopedTableClient()).rpc("vtt_tirar_pedido_da_trama", { p_id: params.pedidoId });
-  if (!error) await devolverDados(params.campaignId, params.pagos).catch(() => undefined);
+  if (!error) await devolverDados(params.campaignId, params.pagos).catch(seguirSem("tramaActions.devolverDados"));
   return error ? { ok: false, erro: mensagem(error) } : { ok: true, dados: null };
 }

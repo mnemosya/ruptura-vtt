@@ -50,6 +50,7 @@ import {
   type CreationItemV12,
   type QualityContentV12,
 } from "../rulesetV12";
+import { seguirSem } from "../logger";
 
 const CHARACTER_CREATION_DRAFTS_TABLE = "character_creation_drafts";
 const CHARACTER_CONTROLLERS_TABLE = "character_controllers";
@@ -440,7 +441,7 @@ export async function assignCharacterToCampaign(characterId: string, campaignId:
   }
   if (campaignId) {
     const { promoverAvatarPessoal } = await import("./avatarPessoal");
-    await promoverAvatarPessoal(characterId).catch(() => {});
+    await promoverAvatarPessoal(characterId).catch(seguirSem("storage.promoverAvatarPessoal"));
   }
   return data as CharacterRecord;
 }
@@ -630,7 +631,7 @@ export async function bringCharacterCopy(characterId: string, campaignId: string
 export async function enterCharacterIntoCampaign(characterId: string, campaignId: string): Promise<void> {
   await chamarRpcPersonagem("entrar_personagem_na_campanha", { p_character_id: characterId, p_campaign_id: campaignId }, "Falha ao levar o personagem para a campanha");
   const { promoverAvatarPessoal } = await import("./avatarPessoal");
-  await promoverAvatarPessoal(characterId).catch(() => {});
+  await promoverAvatarPessoal(characterId).catch(seguirSem("storage.promoverAvatarPessoal"));
 }
 
 async function chamarRpcPersonagem(fn: string, args: Record<string, unknown>, erro: string): Promise<void> {
@@ -652,7 +653,7 @@ export async function acceptCharacterJoin(characterId: string): Promise<void> {
   // Entrou na campanha: o avatar pessoal (conta do dono) vai para a
   // biblioteca dela. Falha aqui não desfaz a entrada.
   const { promoverAvatarPessoal } = await import("./avatarPessoal");
-  await promoverAvatarPessoal(characterId).catch(() => {});
+  await promoverAvatarPessoal(characterId).catch(seguirSem("storage.promoverAvatarPessoal"));
 }
 
 export async function rejectCharacterJoin(characterId: string): Promise<void> {

@@ -34,6 +34,7 @@ import { isDraftContentType, type DraftEnvelope } from "./draftTypes";
 import { findConfirmedSessionByHash } from "./importSessionQueries";
 import { classificarDocumentoImportado, type EstadoAtualDocumento, type PreviewDocumentoImportado } from "./importPreview";
 import { validarContraSchemaOficial } from "./officialSchemaValidator";
+import { seguirSem } from "../logger";
 
 async function requireAdmin(): Promise<{ id: string; email: string | null }> {
   const status = await getContentAdminStatus();
@@ -163,9 +164,9 @@ export async function gerarPreviewImportacao(pacote: ContentPackage): Promise<Re
 
     const previews: PreviewDocumentoImportado[] = [];
     for (const documento of pacote.documentos) {
-      const publicado = await getContentDocumentForAdmin(documento.contentType as ContentType, documento.slug).catch(() => null);
+      const publicado = await getContentDocumentForAdmin(documento.contentType as ContentType, documento.slug).catch(seguirSem("packageImport.getContentDocumentForAdmin", null));
       const rascunhoExistente = ehContentTypeEditavel(documento.contentType)
-        ? await findDraftBySlug(documento.contentType, documento.slug).catch(() => null)
+        ? await findDraftBySlug(documento.contentType, documento.slug).catch(seguirSem("packageImport.findDraftBySlug", null))
         : null;
 
       const errosSchemaOficial = ehContentTypeEditavel(documento.contentType)
@@ -178,7 +179,7 @@ export async function gerarPreviewImportacao(pacote: ContentPackage): Promise<Re
         const chave = `${ref.tipo}:${ref.slugOuId}`;
         if (slugsNoPacote.has(chave) || resolvidasContraBiblioteca.has(chave)) continue;
         if (ehTipoDeConteudoValido(ref.tipo)) {
-          const encontrado = await getContentDocumentForAdmin(ref.tipo as ContentType, ref.slugOuId).catch(() => null);
+          const encontrado = await getContentDocumentForAdmin(ref.tipo as ContentType, ref.slugOuId).catch(seguirSem("packageImport.getContentDocumentForAdmin", null));
           resolvidasContraBiblioteca.set(chave, encontrado ? "resolvida_na_biblioteca" : "ausente");
         } else {
           resolvidasContraBiblioteca.set(chave, "ausente");
@@ -236,7 +237,7 @@ export async function confirmarImportacao(
     const admin = await requireAdmin();
 
     const hashPacotePrevio = hashCanonico(pacote.documentos);
-    const sessaoExistente = await findConfirmedSessionByHash(hashPacotePrevio).catch(() => null);
+    const sessaoExistente = await findConfirmedSessionByHash(hashPacotePrevio).catch(seguirSem("packageImport.findConfirmedSessionByHash", null));
     if (sessaoExistente) {
       return {
         ok: true,

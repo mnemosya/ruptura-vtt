@@ -30,6 +30,7 @@
 import { getContentDocument } from "../content/queries";
 import { applyGmCondition } from "./gmActions";
 import type { ActiveCondition, Character } from "./types";
+import { seguirSem } from "../logger";
 
 export interface AutoriaCondicao {
   sourceCharacterId?: string | null;
@@ -59,7 +60,7 @@ export async function executarAplicarCondicao(
   }
 
   // 1. condição precisa existir e estar publicada — nunca aceita texto livre.
-  const condicaoPublicada = await getContentDocument("condition", condicaoSlug).catch(() => null);
+  const condicaoPublicada = await getContentDocument("condition", condicaoSlug).catch(seguirSem("conditionEffectExecutor.getContentDocument", null));
   if (!condicaoPublicada) {
     return { ok: false, motivo: `Condição "${condicaoSlug}" não encontrada ou não publicada na Biblioteca.` };
   }

@@ -42,6 +42,7 @@ import { condicao, mudarFichaDoToken, mudarPv, voltar, type Volta } from "./corp
 import { cobrarPacote, devolverPacote, esperar, gravarReacao, mandaNaReacao, naAcaoDe, pelaMesa, reagirNaAcao, travados, voltarReacao, voltarReacoes, type PedidoDeReacao } from "./reacaoServidor";
 import { itemDisplayName, semArmaBase } from "@/lib/character/itemDisplayName";
 import { cobrarODado, comFichas, estadoDe, lutadorDe, manda, modelo, quemPede, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
+import { seguirSem } from "@/lib/logger";
 
 type Resposta = ResultadoPainel<TableLogEntry>;
 type Visibilidade = TableLogEntry["visibility"];
@@ -194,7 +195,7 @@ export async function tentarAction(pedido: PedidoDeProva): Promise<Resposta> {
     try {
       return { ok: true, dados: await escrever(campaignId, v.quem, "public", prova) };
     } catch (e) {
-      await devolver(campaignId, prova).catch(() => undefined);
+      await devolver(campaignId, prova).catch(seguirSem("provaActions.devolver"));
       throw e;
     }
   } catch (e) {
@@ -439,7 +440,7 @@ async function aplicar(campaignId: string, q: Quem, visibility: Visibilidade, p:
     return y && y.estado !== x.estado ? [{ id: x.id, mudar: { marcas: x.estado.marcas, oculto: x.estado.oculto, agarra: x.estado.agarra, caidas: x.estado.caidas } }] : [];
   }) : [];
   const log = await escrever(campaignId, q, visibility, { ...p, fim });
-  await addLog({ campaignId, type: "prova_snapshot", visibility: "gm", payload: { workflowId: p.id, voltas: voltas.filter((x): x is Volta => !!x), estados } }).catch(() => null);
+  await addLog({ campaignId, type: "prova_snapshot", visibility: "gm", payload: { workflowId: p.id, voltas: voltas.filter((x): x is Volta => !!x), estados } }).catch(seguirSem("provaActions.addLog", null));
   return { ok: true, dados: log };
 }
 

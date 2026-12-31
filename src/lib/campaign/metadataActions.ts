@@ -6,6 +6,7 @@ import { getScopedTableClient } from "../auth/scopedClient";
 import { uploadCampaignCover, removeCampaignCover } from "./coverService";
 import type { Campaign } from "../table/types";
 import { RANKINGS_V12, type RankingV12 } from "../rulesetV12/contracts";
+import { seguirSem } from "../logger";
 
 function cleanDescription(value: string): string | null {
   const description = value.trim();
@@ -38,7 +39,7 @@ export async function createCampaignWithMetadata(form: FormData): Promise<Campai
     if (error) throw new Error(`Falha ao criar campanha: ${error.message}`);
     return data as Campaign;
   } catch (error) {
-    if (coverPath) await removeCampaignCover(coverPath).catch(() => {});
+    if (coverPath) await removeCampaignCover(coverPath).catch(seguirSem("metadataActions.removeCampaignCover"));
     throw error;
   }
 }
@@ -69,7 +70,7 @@ export async function setCampaignCover(campaignId: string, file: File | null): P
   update = current.cover_path ? update.eq("cover_path", current.cover_path) : update.is("cover_path", null);
   const { data, error } = await update.select().single();
   if (error || !data) {
-    if (nextPath) await removeCampaignCover(nextPath).catch(() => {});
+    if (nextPath) await removeCampaignCover(nextPath).catch(seguirSem("metadataActions.removeCampaignCover"));
     throw new Error("Não foi possível atualizar a capa. Tente novamente.");
   }
   if (current.cover_path) await removeCampaignCover(current.cover_path).catch(() => {

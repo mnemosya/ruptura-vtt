@@ -5,6 +5,7 @@ import { resolveCampaignAccess } from "./access";
 import { garantirPaginasDePersonagens, lerFichasDaCampanha, type Ficha } from "./fichasDoOrganizador";
 import { listCampaignRoster } from "../table/storage";
 import { listCharacterControllers, listCharactersForNarratorCampaign } from "../character/storage";
+import { seguirSem } from "../logger";
 
 /**
  * Organizador da campanha (PRD_ORGANIZADOR_DA_CAMPANHA).
@@ -117,7 +118,7 @@ export async function listarPaginas(campaignId: string): Promise<Resultado<{
     const access = await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
     // Toda ficha selada tem página (PRD 5.2); as que faltam nascem agora.
-    await garantirPaginasDePersonagens(campaignId, access.user.id).catch(() => undefined);
+    await garantirPaginasDePersonagens(campaignId, access.user.id).catch(seguirSem("narrativeActions.garantirPaginasDePersonagens"));
     const [p, o, s] = await Promise.all([
       client.from("campaign_narrative_entries").select(RESUMO)
         .eq("campaign_id", campaignId).is("excluida_em", null)
@@ -593,8 +594,8 @@ export async function lerPresentes(campaignId: string, sessionId: string): Promi
     const [part, elenco, controles, fichas] = await Promise.all([
       client.from("campaign_session_participants").select("user_id,primeiro_visto,ultimo_visto,origem,incluido").eq("session_id", sessionId),
       listCampaignRoster(campaignId),
-      listCharacterControllers(campaignId).catch(() => []),
-      listCharactersForNarratorCampaign(campaignId).catch(() => []),
+      listCharacterControllers(campaignId).catch(seguirSem("narrativeActions.listCharacterControllers", [])),
+      listCharactersForNarratorCampaign(campaignId).catch(seguirSem("narrativeActions.listCharactersForNarratorCampaign", [])),
     ]);
     if (part.error) throw part.error;
     const nomeFicha = new Map(fichas.filter((c) => c.status !== "removed" && !c.archived_at).map((c) => [c.id, c.name]));
@@ -669,9 +670,9 @@ export async function personagensDaMesa(campaignId: string): Promise<Resultado<P
     const client = await getScopedTableClient();
     const [ids, controles, elenco, fichas, viva] = await Promise.all([
       client.rpc("handout_pjs_da_campanha", { p_campaign_id: campaignId }),
-      listCharacterControllers(campaignId).catch(() => []),
-      listCampaignRoster(campaignId).catch(() => []),
-      listCharactersForNarratorCampaign(campaignId).catch(() => []),
+      listCharacterControllers(campaignId).catch(seguirSem("narrativeActions.listCharacterControllers", [])),
+      listCampaignRoster(campaignId).catch(seguirSem("narrativeActions.listCampaignRoster", [])),
+      listCharactersForNarratorCampaign(campaignId).catch(seguirSem("narrativeActions.listCharactersForNarratorCampaign", [])),
       client.from("campaign_online_sessions").select("id").eq("campaign_id", campaignId).is("ended_at", null).maybeSingle(),
     ]);
     if (ids.error) throw ids.error;

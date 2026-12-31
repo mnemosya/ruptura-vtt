@@ -23,6 +23,7 @@
  *     da mesma mesa não paga de novo.
  */
 
+import { lerAjustes } from "@/lib/campaign/ajustes";
 import { carregarDadosConsole, type DadosConsole } from "@/lib/console/dadosConsole";
 import { getCharacterForCampaign, updateCharacterSheetPayload } from "@/lib/character/storage";
 import { regrasDePersonagemGuardadas } from "@/lib/console/catalogosGuardados";
@@ -32,6 +33,7 @@ import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";
 import { addLog } from "@/lib/table/storage";
 import type { CharacterRecord, CharacterRulesPayload } from "@/lib/character";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
+import { seguirSem } from "@/lib/logger";
 
 export interface AberturaConsole {
   personagem: CharacterRecord;
@@ -53,7 +55,7 @@ export async function abrirConsoleAction(campaignId: string, characterId: string
   try {
     const [personagem, regrasDoc] = await Promise.all([
       getCharacterForCampaign(campaignId, characterId),
-      regrasDePersonagemGuardadas().catch(() => null),
+      regrasDePersonagemGuardadas().catch(seguirSem("consolePainel.regrasDePersonagemGuardadas", null)),
     ]);
     if (!personagem) return { ok: false, erro: "Personagem não encontrado ou fora do seu acesso." };
     return {
@@ -106,6 +108,7 @@ export async function definirSaldoAction(campaignId: string, characterId: string
 export async function comprarNoMercadoAction(campaignId: string, characterId: string, slug: string, quantidade: number, precoUnitario: number, regiaoArs?: ArsRegiao): Promise<ResultadoPainel<CharacterRecord>> {
   const v = await exigirAcessoPainel(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
+  if (v.acesso.role === "player" && !lerAjustes(v.acesso.campaign.ajustes).mercadoAberto) return { ok: false, erro: "O Mercado está fechado nesta campanha." };
   if (!Number.isSafeInteger(quantidade) || quantidade < 1 || quantidade > 999 || !Number.isSafeInteger(precoUnitario) || precoUnitario < 0) {
     return { ok: false, erro: "Quantidade ou preço inválido." };
   }
@@ -135,7 +138,7 @@ export async function comprarNoMercadoAction(campaignId: string, characterId: st
     const carteiraRpi = personagem.metadados?.carteira_rpi ?? null;
     const protegerRpi = carteiraRpi !== null || proximo.metadados?.carteira_rpi != null;
     const salvo = await updateCharacterSheetPayload(characterId, proximo, protegerRpi ? { carteiraRpi } : undefined);
-    await addLog({ campaignId, characterId, type: "market_purchase", visibility: "public", payload: { comprador_id: characterId, comprador: record.name, destinatario_id: characterId, destinatario: record.name, carteira: "aretz_informal", item_slug: slug, item_nome: item.nome, quantidade, preco_unitario: precoUnitario, total: compra.totalCost, regiao_ars: regiaoArs ?? null } }).catch(() => undefined);
+    await addLog({ campaignId, characterId, type: "market_purchase", visibility: "public", payload: { comprador_id: characterId, comprador: record.name, destinatario_id: characterId, destinatario: record.name, carteira: "aretz_informal", item_slug: slug, item_nome: item.nome, quantidade, preco_unitario: precoUnitario, total: compra.totalCost, regiao_ars: regiaoArs ?? null } }).catch(seguirSem("consolePainel.addLog"));
     return { ok: true, dados: salvo };
   } catch (e) {
     if (e instanceof Error && e.message.includes("rpi_conflito")) {

@@ -15,6 +15,7 @@ import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comu
 import { registrarRolagemPericiaAction } from "./rolagemPainel";
 import { ehCuraHabilidade } from "@/lib/character/classAbilityLog";
 import { normalizarComando } from "../feed/comandoPericia";
+import { seguirSem } from "@/lib/logger";
 
 type Pedido = { campaignId: string; characterId: string; id: string; visibilidade: TableLogVisibility; argumento?: string };
 type TesteAcao = { periciaId: string; atributoId: string; atributoValor: number; magista: boolean };
@@ -27,7 +28,7 @@ export async function usarSobrecargaChatAction(pedido: { campaignId: string; cha
     if ("erro" in acesso) return { ok: false, erro: acesso.erro };
     const surto = SURTOS_SOBRECARGA.find((s) => s.nome === pedido.nome);
     if (!surto || !Number.isSafeInteger(pedido.pontos) || pedido.pontos < surto.custo.min || pedido.pontos > surto.custo.max) return { ok: false, erro: "Surto ou custo inválido." };
-    const regrasDoc = await getCharacterRules().catch(() => null);
+    const regrasDoc = await getCharacterRules().catch(seguirSem("comandosChat.getCharacterRules", null));
     const regras = (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null;
     const ficha = normalizeCharacter(acesso.record.payload);
     const derivados = computeDerivedStats(ficha.atributos, regras, ficha.mana_bonus_ruptura ?? 0, characterDerivedFormulas(ficha));
@@ -45,8 +46,8 @@ export async function usarSobrecargaChatAction(pedido: { campaignId: string; cha
     const antes = ficha.sobrecarga_usada_dia ?? 0;
     for (let i = 0; i < pedido.pontos; i++) {
       const n = d4DeExcesso(atual.sobrecarga_usada_dia ?? 0, limite);
-      const resultado = useOverloadSurge(atual, surto.nome, new Date().toISOString(), sorte, regras?.sobrecarga, limite, undefined, pedido.d4Integridade?.slice(usadosD4, usadosD4 + n));
       // eslint-disable-next-line react-hooks/rules-of-hooks -- não é hook: "use" aqui é usar (regra do jogo)
+      const resultado = useOverloadSurge(atual, surto.nome, new Date().toISOString(), sorte, regras?.sobrecarga, limite, undefined, pedido.d4Integridade?.slice(usadosD4, usadosD4 + n));
       usadosD4 += n;
       if (!resultado.surge) return { ok: false, erro: resultado.warnings[0] ?? "Surto indisponível." };
       atual = resultado.character;
@@ -83,7 +84,7 @@ async function dadosAcao(pedido: Pedido): Promise<ResultadoPainel<{ item: ItemAb
   const acesso = await personagemPermitido(pedido.campaignId, pedido.characterId);
   if ("erro" in acesso) return { ok: false, erro: acesso.erro };
   const ficha = normalizeCharacter(acesso.record.payload);
-  const regrasDoc = await getCharacterRules().catch(() => null);
+  const regrasDoc = await getCharacterRules().catch(seguirSem("comandosChat.getCharacterRules", null));
   const regras = (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null;
   const derivados = computeDerivedStats(ficha.atributos, regras, ficha.mana_bonus_ruptura ?? 0, characterDerivedFormulas(ficha));
   const docsAcoes = await listCombatActions();
@@ -227,7 +228,7 @@ export async function conjurarMagiaChatAction(pedido: Pedido & { faces?: number[
     const vertenteLevel = getVertenteLevel(ficha, spell.vertente);
     const escolhaAplicada = aplicarEscolhasDeConjuracao(spell, escolhas, vertenteLevel);
     const magiaResolvida = escolhaAplicada.spell;
-    const regrasDoc = await getCharacterRules().catch(() => null);
+    const regrasDoc = await getCharacterRules().catch(seguirSem("comandosChat.getCharacterRules", null));
     const regras = (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null;
     const derivados = computeDerivedStats(ficha.atributos, regras, ficha.mana_bonus_ruptura ?? 0, characterDerivedFormulas(ficha));
     const cast = castSpell({ character: ficha, spell: magiaResolvida, paMax: derivados.pa_max, manaMax: derivados.mana_max, custoManaEscolhido });

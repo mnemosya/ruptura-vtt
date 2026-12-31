@@ -14,6 +14,7 @@ import { DraftActionsBar } from "@/features/admin/biblioteca/detalhe/DraftAction
 import { DiagnosticsPanel } from "@/features/admin/biblioteca/detalhe/DiagnosticsPanel";
 import { EffectsPanel } from "@/features/admin/biblioteca/detalhe/EffectsPanel";
 import { VinculosEditoriaisPanel } from "@/features/admin/biblioteca/detalhe/VinculosEditoriaisPanel";
+import { seguirSem } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export default async function ContentDetailPage({ params }: PageProps) {
   const payload = (documento.payload as Record<string, unknown>) ?? {};
   const admin = adaptarParaAdmin(contentType, slug, payload);
   const definicao = CONTENT_TYPE_REGISTRY[contentType];
-  const vinculosEditoriais = await listBookLinksForDocument(documento.id).catch(() => []);
+  const vinculosEditoriais = await listBookLinksForDocument(documento.id).catch(seguirSem("page.listBookLinksForDocument", []));
 
   return (
     <div>

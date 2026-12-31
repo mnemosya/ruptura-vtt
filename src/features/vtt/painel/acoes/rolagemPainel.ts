@@ -46,6 +46,7 @@ import { addLog, listCampaignRoster } from "@/lib/table/storage";
 import { TABLE_LOG_VISIBILITIES, type TableLogEntry, type TableLogVisibility } from "@/lib/table";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 import { enderecosFixos } from "@/lib/vtt/imageService";
+import { seguirSem } from "@/lib/logger";
 
 /** Teto do modificador manual — protege o payload e a leitura do card; fora disso é recusado, nunca truncado em silêncio. */
 const MODIFICADOR_MAX = 20;
@@ -162,14 +163,14 @@ export async function lerContextoRolagemAction(
   try {
     const [personagens, regrasDoc, personagemPedido] = await Promise.all([
       ehNarrador ? listCharactersForNarratorCampaign(campaignId) : listControlledCharacters(campaignId, { somenteEditar: true }),
-      getCharacterRules().catch(() => null),
+      getCharacterRules().catch(seguirSem("rolagemPainel.getCharacterRules", null)),
       characterId ? getCharacterForCampaign(campaignId, characterId) : Promise.resolve(null),
     ]);
     const regras = (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null;
     const ativos = personagens.filter((p) => !p.archived_at);
     // Sem personagem pedido, a ficha é a do primeiro controlável — o
     // mesmo que o seletor mostra —, numa ida só ao servidor.
-    const pedido = personagemPedido ?? (characterId ? null : ativos[0] ? await getCharacterForCampaign(campaignId, ativos[0].id).catch(() => null) : null);
+    const pedido = personagemPedido ?? (characterId ? null : ativos[0] ? await getCharacterForCampaign(campaignId, ativos[0].id).catch(seguirSem("rolagemPainel.getCharacterForCampaign", null)) : null);
 
     // Ninguém pra rolar: a conta rola como ela mesma, com tudo em 0 e
     // magista — a janela abre igual e o log sai no nome dela.
@@ -188,7 +189,7 @@ export async function lerContextoRolagemAction(
     // Falhar aqui só tira o rosto do cartão, nunca a rolagem.
     const idsAvatar = ativos.map((p) => p.avatar_image_id ?? null).filter((id): id is string => !!id);
     const usuario = idsAvatar.length ? await getCurrentUser().catch(() => null) : null;
-    const avatares = usuario ? await enderecosFixos(idsAvatar, usuario.id).catch(() => new Map<string, string>()) : new Map<string, string>();
+    const avatares = usuario ? await enderecosFixos(idsAvatar, usuario.id).catch(seguirSem("rolagemPainel.enderecosFixos", new Map<string, string>())) : new Map<string, string>();
 
     return {
       ok: true,
@@ -315,7 +316,7 @@ export async function registrarRolagemPericiaAction(
     if (personagem?.archived_at) return { ok: false, erro: "Este personagem está arquivado." };
     const autoria = personagem ? null : await autoriaDaConta(params.campaignId, ehNarrador);
 
-    const regrasDoc = await getCharacterRules().catch(() => null);
+    const regrasDoc = await getCharacterRules().catch(seguirSem("rolagemPainel.getCharacterRules", null));
     const regrasPersonagem = (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null;
     const ficha = personagem
       ? montarFicha(personagem.id, personagem.name, personagem.payload, regrasPersonagem)

@@ -16,6 +16,7 @@ import { type ImagemCena, imagensCenaDeJson } from "@/lib/vtt/imagemCena";
 import { assinarDownloadUrls } from "@/lib/vtt/imageService";
 import { carregarCena, type EstadoCena, idDaCenaDoUsuario } from "@/lib/vtt/sceneStorage";
 import { aberturaDeLinha, type AberturaParede, type ParedeCena, paredeDeLinha } from "../dominio/paredes";
+import { seguirSem } from "@/lib/logger";
 
 export const COLUNAS_PAREDE = "id, scene_id, tipo, pontos, bloqueia_movimento, revision";
 export const COLUNAS_ABERTURA = "id, wall_id, scene_id, tipo, segmento, t, largura_m, estado, revision";
@@ -104,12 +105,12 @@ async function assinarIniciais(imagens: ImagemCena[], estado: EstadoCena): Promi
 export async function abrirCena(campaignId: string, sceneId: string): Promise<CenaAberta | null> {
   const [estado, paredes, explorado, imagens] = await Promise.all([
     carregarCena(sceneId),
-    lerParedesDaCena(campaignId, sceneId).catch(() => null),
-    lerExploradoDaCena(campaignId, sceneId).catch(() => null),
-    lerImagens(sceneId).catch(() => null),
+    lerParedesDaCena(campaignId, sceneId).catch(seguirSem("cargaCena.lerParedesDaCena", null)),
+    lerExploradoDaCena(campaignId, sceneId).catch(seguirSem("cargaCena.lerExploradoDaCena", null)),
+    lerImagens(sceneId).catch(seguirSem("cargaCena.lerImagens", null)),
   ]);
   if (!estado) return null;
-  const iniciais = imagens ? await assinarIniciais(imagens, estado).catch(() => null) : null;
+  const iniciais = imagens ? await assinarIniciais(imagens, estado).catch(seguirSem("cargaCena.assinarIniciais", null)) : null;
   return { ...estado, inicial: { paredes, explorado, imagens: iniciais } };
 }
 

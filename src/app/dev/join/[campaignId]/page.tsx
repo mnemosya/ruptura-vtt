@@ -20,6 +20,7 @@ import { listControlledCharacters } from "@/lib/character/storage";
 import { getCurrentUser } from "@/lib/auth/session";
 import { LoginForm } from "@/features/auth/LoginForm";
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import { seguirSem } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,7 @@ export default async function DevJoinPage({ params }: PageProps) {
     );
   }
 
-  const personagens = await listControlledCharacters(campaignId).catch(() => []);
+  const personagens = await listControlledCharacters(campaignId).catch(seguirSem("page.listControlledCharacters", []));
 
   return (
     <main style={{ maxWidth: 640, margin: "0 auto", padding: "32px 20px 80px" }}>

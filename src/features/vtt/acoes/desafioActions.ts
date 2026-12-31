@@ -11,6 +11,7 @@ import {
 } from "../dominio/desafioAcesso";
 import { ESTADOS_PORTA, type EstadoPorta } from "../dominio/paredes";
 import { mutateSelectedTokenHudAction } from "./hudActions";
+import { seguirSem } from "@/lib/logger";
 
 type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: string };
 export interface PortaDepois { desafio: DesafioAcesso | null; estado: EstadoPorta; revision: number }
@@ -51,7 +52,7 @@ export async function gravarDesafioAction(params: {
 export interface OperadorDaPorta { nivel: number; temKit: boolean }
 
 async function lerOperador(campaignId: string, tokenId: string, mecanica: boolean): Promise<(OperadorDaPorta & { temFicha: boolean }) | null> {
-  const raw = await readSelectedTokenHud(tokenId).catch(() => null);
+  const raw = await readSelectedTokenHud(tokenId).catch(seguirSem("desafioActions.readSelectedTokenHud", null));
   if (!raw || String(raw.campaignId) !== campaignId || raw.canControl !== true) return null;
   if (!raw.character) return { nivel: 0, temKit: false, temFicha: false };
   const ficha = normalizeCharacter(raw.character);

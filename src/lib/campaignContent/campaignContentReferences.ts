@@ -54,6 +54,7 @@ import type { ContentType } from "../content/types";
 import { coletarReferenciasBrutas } from "../contentSchema/contentDependencies";
 import { isDraftContentType } from "../contentSchema/draftTypes";
 import { getCampaignContentDocumentPublic, listCampaignContentDocumentsForOwner } from "./campaignContentQueries";
+import { seguirSem } from "../logger";
 
 export interface ReferenciaParaIndice {
   targetScope: "official" | "campaign";
@@ -110,11 +111,11 @@ export async function coletarReferenciasParaIndice(campaignId: string, payload: 
   const brutas = [...coletarReferenciasBrutas(payload), ...coletarItemSlugsDoPayload(payload)];
   if (brutas.length === 0) return [];
 
-  const publicadosCampanha = await listCampaignContentDocumentsForOwner(campaignId).catch(() => []);
+  const publicadosCampanha = await listCampaignContentDocumentsForOwner(campaignId).catch(seguirSem("campaignContentReferences.listCampaignContentDocumentsForOwner", []));
   const referencias: ReferenciaParaIndice[] = [];
 
   for (const ref of brutas) {
-    const oficial = await getContentDocument(ref.tipo as ContentType, ref.slugOuId).catch(() => null);
+    const oficial = await getContentDocument(ref.tipo as ContentType, ref.slugOuId).catch(seguirSem("campaignContentReferences.getContentDocument", null));
     if (oficial) {
       referencias.push({
         targetScope: "official",
@@ -146,9 +147,9 @@ export async function coletarReferenciasParaIndice(campaignId: string, payload: 
 
 /** Usado por telas administrativas — confirma se um (tipo,slug) específico já resolve nesta campanha (oficial ou local). Nunca usado para autorização. */
 export async function referenciaResolveNaCampanha(campaignId: string, tipoConteudo: string, slug: string): Promise<boolean> {
-  const oficial = await getContentDocument(tipoConteudo as ContentType, slug).catch(() => null);
+  const oficial = await getContentDocument(tipoConteudo as ContentType, slug).catch(seguirSem("campaignContentReferences.getContentDocument", null));
   if (oficial) return true;
   if (!isDraftContentType(tipoConteudo)) return false;
-  const local = await getCampaignContentDocumentPublic(campaignId, tipoConteudo, slug).catch(() => null);
+  const local = await getCampaignContentDocumentPublic(campaignId, tipoConteudo, slug).catch(seguirSem("campaignContentReferences.getCampaignContentDocumentPublic", null));
   return Boolean(local);
 }

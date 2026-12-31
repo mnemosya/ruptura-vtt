@@ -21,6 +21,7 @@ import { blindar, extrasDeQuemSofre } from "../combate/noAtaque";
 import type { Lutador } from "../combate/troca";
 import { calcularDano } from "../painel/acoes/calculoDano";
 import { espelharNasFichas, gravar, gravarNaCena, recursosDaFicha, regras, trilhaOuLivre } from "./combateServidor";
+import { seguirSem } from "@/lib/logger";
 
 const NOMES: Record<string, string> = {
   agarrado: "Agarrado", atordoado: "Atordoado", caido: "Caído", cego: "Cego", contundido: "Contundido", delirando: "Delirando", envenenado: "Envenenado", imobilizado: "Imobilizado", inconsciente: "Inconsciente",
@@ -154,6 +155,6 @@ export async function trazerDaFicha(campaignId: string, sceneId: string, tokenId
   if (!g.ok) return g;
   // Acordar zera os PA da rodada, e a ficha acompanha.
   const antes = g.antes.participantes.find((p) => p.id === tokenId), depois = g.depois.participantes.find((p) => p.id === tokenId);
-  if (antes?.estado.queda && depois && !depois.estado.queda) await espelharNasFichas(campaignId, { ...g.antes, participantes: g.antes.participantes.map((p) => (p.id === tokenId ? { ...p, paGasto: f.paGasto } : p)) }, g.depois).catch(() => undefined);
+  if (antes?.estado.queda && depois && !depois.estado.queda) await espelharNasFichas(campaignId, { ...g.antes, participantes: g.antes.participantes.map((p) => (p.id === tokenId ? { ...p, paGasto: f.paGasto } : p)) }, g.depois).catch(seguirSem("corpoServidor.espelharNasFichas"));
   return { ok: true, trilha: g.trilha };
 }

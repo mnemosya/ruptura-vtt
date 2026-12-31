@@ -4,6 +4,7 @@
 
 import { getCurrentUser } from "@/lib/auth/session";
 import { enviarAvatarPessoal, lerCaminhoAvatarPessoal, removerAvatarPessoal, urlAvatarPessoal } from "@/lib/character/avatarPessoal";
+import { seguirSem } from "@/lib/logger";
 
 export async function enviarAvatarPessoalAction(characterId: string, dados: FormData): Promise<{ ok: boolean; erro?: string; url?: string }> {
   const user = await getCurrentUser();
@@ -32,6 +33,6 @@ export async function removerAvatarPessoalAction(characterId: string): Promise<{
 
 /** URL do avatar pessoal atual (versionada), ou nada. */
 export async function lerAvatarPessoalAction(characterId: string): Promise<{ url: string | null }> {
-  const caminho = await lerCaminhoAvatarPessoal(characterId).catch(() => null);
+  const caminho = await lerCaminhoAvatarPessoal(characterId).catch(seguirSem("avatarPessoalActions.lerCaminhoAvatarPessoal", null));
   return { url: urlAvatarPessoal(characterId, caminho) };
 }

@@ -18,6 +18,7 @@ import { listCampaignRoster } from "../table/storage";
 import { enderecosFixos } from "../vtt/imageService";
 import { REGIOES_V12 } from "../rulesetV12/contracts";
 import trajetorias from "../../../content/v12/db_trajetoria_v1_2.json";
+import { seguirSem } from "../logger";
 
 export interface Ficha {
   id: string;
@@ -131,13 +132,13 @@ export async function garantirPaginasDePersonagens(campaignId: string, userId: s
 export async function lerFichasDaCampanha(campaignId: string): Promise<Record<string, Ficha>> {
   const [fichas, controles, elenco, usuario] = await Promise.all([
     listCharactersForNarratorCampaign(campaignId),
-    listCharacterControllers(campaignId).catch(() => []),
-    listCampaignRoster(campaignId).catch(() => []),
+    listCharacterControllers(campaignId).catch(seguirSem("fichasDoOrganizador.listCharacterControllers", [])),
+    listCampaignRoster(campaignId).catch(seguirSem("fichasDoOrganizador.listCampaignRoster", [])),
     getCurrentUser(),
   ]);
   const nomes = new Map(elenco.map((p) => [p.userId, p]));
   const ids = fichas.map((c) => c.avatar_image_id ?? null).filter((x): x is string => !!x);
-  const urls = ids.length && usuario ? await enderecosFixos(ids, usuario.id).catch(() => new Map<string, string>()) : new Map<string, string>();
+  const urls = ids.length && usuario ? await enderecosFixos(ids, usuario.id).catch(seguirSem("fichasDoOrganizador.enderecosFixos", new Map<string, string>())) : new Map<string, string>();
   const out: Record<string, Ficha> = {};
   for (const c of fichas) {
     if (c.status === "removed") continue;

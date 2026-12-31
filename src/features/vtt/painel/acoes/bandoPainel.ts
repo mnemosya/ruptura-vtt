@@ -17,6 +17,7 @@ import { getCharacterForCampaign, listCharactersForNarratorCampaign, listControl
 import { addInstanceToInventory, normalizeCharacter, type InventoryItemInstance } from "@/lib/character";
 import { listCampaignRoster } from "@/lib/table/storage";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
+import { seguirSem } from "@/lib/logger";
 
 export interface BandoFaixa {
   nome: string;
@@ -75,7 +76,7 @@ function erroDoBanco(e: unknown, padrao: string): string {
 /** Nome exibido de cada conta, para "Mara editou há 2 min" (roster: nunca e-mail). */
 async function nomesDasContas(campaignId: string, ids: string[]): Promise<Map<string, string>> {
   if (!ids.some(Boolean)) return new Map();
-  const roster = await listCampaignRoster(campaignId).catch(() => []);
+  const roster = await listCampaignRoster(campaignId).catch(seguirSem("bandoPainel.listCampaignRoster", []));
   return new Map(roster.map((r) => [r.userId, r.role === "narrator" ? "Narrador" : r.displayName]));
 }
 

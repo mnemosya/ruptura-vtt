@@ -30,6 +30,7 @@ import { mensagemDeErro } from "../painel/acoes/comum";
 import { cenaEhDaCampanha, espelharNasFichas, gravar, regras, tokensDaCena } from "./combateServidor";
 import { comCondicao, condicao, mudarFichaDoToken, mudarPv, semCondicao, trazerDaFicha } from "./corpoServidor";
 import { lutadorDe, manda, quemPede, trilhaDaCena, type Quem } from "./trocaServidor";
+import { seguirSem } from "@/lib/logger";
 
 type Resultado = { ok: true; dados: TrilhaPersistida | null } | { ok: false; erro: string };
 const nao = (erro: string): { ok: false; erro: string } => ({ ok: false, erro });
@@ -83,7 +84,7 @@ export async function testarColapsoAction(p: { campaignId: string; sceneId: stri
       campaignId: p.campaignId, characterId: token?.character_id ?? undefined, type: nova.fim ? "collapse_outcome" : t.passou ? "collapse_held" : "collapse_advanced", visibility: "public",
       payload: { characterNome: q.nome, tipo: nova.dim === "corpo" ? "pv" : "pe", segmentos: nova.seg, dados: [t.dado], total: t.total, desfecho: nova.fim,
         motivo: (p.sobrecarga ? "Dado de Sobrecarga. " : "") + (t.ultimo ? `Último teste: ${t.dado}` : `${nova.dim === "corpo" ? "Corpo" : "Mente"}: ${t.dado} ${nova.bonus < 0 ? "–" : "+"} ${Math.abs(nova.bonus)} = ${t.total}`) },
-    }).catch(() => null);
+    }).catch(seguirSem("corpoActions.addLog", null));
     return r;
   });
 }

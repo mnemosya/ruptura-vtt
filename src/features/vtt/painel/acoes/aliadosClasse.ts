@@ -7,6 +7,7 @@ import { characterDerivedFormulas, computeDerivedStats, normalizeCharacter, type
 import { getCharacterRules } from "@/lib/content";
 import { exigirAcessoPainel, type ResultadoPainel } from "./comum";
 import type { CuraHabilidadeId } from "@/lib/character/classAbilityLog";
+import { seguirSem } from "@/lib/logger";
 
 /** `avatarUrl` já assinado; `null` quando a ficha não tem avatar (a tela cai na sigla). PV/PE com o teto calculado pelas regras. */
 export interface AliadoClasse { id: string; nome: string; avatarUrl?: string | null; pv?: number; pvMax?: number; pe?: number; peMax?: number; condicoes?: string[] }
@@ -55,7 +56,7 @@ export async function lerAliadosClasseAction(campaignId: string): Promise<Result
     const { data, error } = await client.rpc("list_campaign_character_allies", { p_campaign_id: campaignId });
     if (error) return { ok: false, erro: "Não foi possível carregar os aliados da campanha." };
     const linhas = (data ?? []) as { id: string; name: string; avatar_image_id?: string | null; vitais?: Record<string, unknown> | null }[];
-    const regras = ((await getCharacterRules().catch(() => null))?.payload as CharacterRulesPayload | undefined) ?? null;
+    const regras = ((await getCharacterRules().catch(seguirSem("aliadosClasse.getCharacterRules", null)))?.payload as CharacterRulesPayload | undefined) ?? null;
     // Mesmo par normalizar → derivados → normalizar do diretório de Personagens,
     // sobre a projeção mínima que a função devolve (não a ficha inteira).
     const vitais = (row: (typeof linhas)[number]) => {

@@ -25,6 +25,7 @@ import { type DadoExtra, type Lutador, atingiu, extrasDe } from "../combate/troc
 import { espelharNasFichas, gravar, gravarNaCena, tokensDaCena } from "./combateServidor";
 import { condicao, trazerDaFicha } from "./corpoServidor";
 import { type Quem, estadoDe, lutadorDe } from "./trocaServidor";
+import { seguirSem } from "@/lib/logger";
 
 type P = Record<string, unknown>;
 const txt = (p: P, k: string): string | null => (typeof p[k] === "string" && p[k] ? p[k] as string : null);
@@ -72,7 +73,7 @@ export async function depoisDaHabilidade(campaignId: string, p: P, golpe: { dano
       if (golpe.caiu && hostil && h?.outra && !x.efeitos.some((q) => q.magia === IMPULSO && q.em === de)) x = por(x, efeitoNovo({ id: novo("impulso"), magia: IMPULSO, de, em: de, vertente: 0, arma: h.outra, texto: "neste turno" }));
       return x;
     });
-    if (g.ok && com("neurochoque")) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+    if (g.ok && com("neurochoque")) await espelharNasFichas(campaignId, g.antes, g.depois).catch(seguirSem("habilidadeServidor.espelharNasFichas"));
     if (derrubou) await trazerDaFicha(campaignId, sceneId, para);
     if (g.ok && toxina) await abrirTeste(campaignId, p, { magia: SECRECAO, sceneId, wf, de, para, cd: cdDe(magiaDoCombate(SECRECAO)!, 0), rodada: g.depois.rodada });
   } catch (e) { console.error("[habilidade] o que a arma deixa não valeu:", e); }
@@ -158,6 +159,6 @@ export async function devolverDaHabilidade(campaignId: string, sceneId: string, 
   if (caido) { await condicao(campaignId, caido.em!, "caido", false); await trazerDaFicha(campaignId, sceneId, caido.em!); }
   if (choque) {
     const g = await gravar(sceneId, (e) => { const x = e.participantes.find((q) => q.id === choque.em); return x && choque.ate?.rodada === e.rodada ? aplicarComando(e, { t: "reacoes", id: x.id, gastas: Math.max(0, x.reacoesGastas - 1) }) : e; });
-    if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+    if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(seguirSem("habilidadeServidor.espelharNasFichas"));
   }
 }

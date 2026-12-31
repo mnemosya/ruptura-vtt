@@ -35,6 +35,7 @@ import { getEditorMetadataAtual } from "./editorMetadataQueries";
 import type { EfeitoEditavel } from "./effectDraftTypes";
 import { validarCamposCapitulo, validarCamposItem, validarCamposMagia, validarCamposRuna, validarCamposTalento } from "./draftValidation";
 import { isValidSlug, slugDuplicadoSugerido, slugify } from "./slug";
+import { seguirSem } from "../logger";
 
 async function requireAdmin(): Promise<{ id: string; email: string | null }> {
   const status = await getContentAdminStatus();
@@ -121,7 +122,7 @@ export async function criarRascunhoDeEdicao(contentType: DraftContentType, slugP
 
     const rawOriginal = (publicado.payload as Record<string, unknown>) ?? {};
     const { camposEditaveis: camposDosAdapters, camposDesconhecidos } = montarCamposECamposDesconhecidosIniciais(contentType, rawOriginal);
-    const metadataAtual = publicado.version ? await getEditorMetadataAtual(publicado.id, publicado.version).catch(() => null) : null;
+    const metadataAtual = publicado.version ? await getEditorMetadataAtual(publicado.id, publicado.version).catch(seguirSem("draftServerActions.getEditorMetadataAtual", null)) : null;
     const camposEditaveis = sobreporMetadataEditorial(camposDosAdapters, metadataAtual);
 
     const envelope: DraftEnvelope = {

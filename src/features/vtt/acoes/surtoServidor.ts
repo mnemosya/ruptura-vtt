@@ -9,6 +9,7 @@ import { cobrarSurto, devolverSurto, lerSurto, type SurtoCobrado } from "@/lib/c
 import type { TableLogEntry } from "@/lib/table";
 import { addLog } from "@/lib/table/storage";
 import { recursosDaFicha, regras } from "./combateServidor";
+import { seguirSem } from "@/lib/logger";
 
 /** `psiquicos`: o 1d4 dos PE de cada ponto. `d4`: os de Integridade dos pontos além do limite, em ordem. */
 export interface FacesDosSurtos { psiquicos: number[]; d4: number[] }
@@ -47,7 +48,7 @@ export async function pagarSurtos(campaignId: string, visibility: TableLogEntry[
       characterId, characterNome: nome, tipo, indice: z.indice, maxSurtos: limite, danoPsiquico: deles.reduce((t, s) => t + s.danoPsiquico, 0), danoDado: deles.length > 1 ? `${deles.length}d4` : getOverloadSurgeDamageDie(null),
       peAntes: a.peAntes, peDepois: z.peDepois, integridadeAntes: a.ponto.antes.integridade, integridadeDepois: z.ponto.depois.integridade, d4: deles.flatMap((s) => s.ponto.d4),
       sobrecargaAntes: a.ponto.antes.sobrecarga, sobrecargaDepois: z.ponto.depois.sobrecarga, rupturaPendente: ficha.ruptura_pendente === true, source: "vtt_combate",
-    } }).catch(() => null);
+    } }).catch(seguirSem("surtoServidor.addLog", null));
   }
 }
 /** Confere de novo sobre a ficha de agora e cobra. */

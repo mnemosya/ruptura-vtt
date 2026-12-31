@@ -22,6 +22,7 @@ import { serializarRascunhoParaPublicacao } from "./publishSerialization";
 import { validarCamposCapitulo, validarCamposItem, validarCamposMagia, validarCamposRuna, validarCamposTalento } from "./draftValidation";
 import { validarContraSchemaOficial } from "./officialSchemaValidator";
 import type { ModoAutomacao } from "./types";
+import { seguirSem } from "../logger";
 
 export interface EfeitoResumoRevisao {
   rotulo: string;
@@ -132,7 +133,7 @@ async function validarCampos(draft: ContentDraftRow): Promise<{ erros: string[];
 }
 
 export async function montarRevisaoPublicacao(draft: ContentDraftRow): Promise<RevisaoPublicacao> {
-  const publicado = await getContentDocument(draft.content_type as ContentType, draft.slug).catch(() => null);
+  const publicado = await getContentDocument(draft.content_type as ContentType, draft.slug).catch(seguirSem("publishReview.getContentDocument", null));
   const isNovo = !publicado;
 
   const { erros, avisos, infos } = await validarCampos(draft);

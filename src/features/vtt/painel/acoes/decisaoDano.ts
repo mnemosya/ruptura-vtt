@@ -16,6 +16,7 @@ import type { Campaign, TableLogEntry } from "@/lib/table";
 import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
 import { projetarEntrada, type VezNoDano } from "../feed/contratos";
 import { calcularDano } from "./calculoDano";
+import { seguirSem } from "@/lib/logger";
 
 export type OpcaoHabilidadeClasse = {
   id: string; nome: string; confirmacao?: string; dados?: number[];
@@ -49,7 +50,7 @@ export function momentoDoAtaque(campanha: Pick<Campaign, "current_scene" | "curr
 export function situarFicha(ficha: Character, campanha: Pick<Campaign, "current_scene" | "current_round">, trilha: Trilha): Character {
   return { ...ficha, current_scene: campanha.current_scene, current_round: rodadaDe(campanha, ficha.current_round, trilha?.rodada) };
 }
-export const lerTrilha = (campaignId: string) => lerTrilhaDaCenaAtiva(campaignId).catch(() => null) as Promise<Trilha>;
+export const lerTrilha = (campaignId: string) => lerTrilhaDaCenaAtiva(campaignId).catch(seguirSem("decisaoDano.lerTrilhaDaCenaAtiva", null)) as Promise<Trilha>;
 
 /** Habilidades que mudam o dano já rolado, na ordem em que o cartão as mostra. */
 export function opcoesDoAtaque(log: TableLogEntry, characterId: string, p: Progressao, st: Estado, dadoDeManobra?: number): OpcaoHabilidadeClasse[] {

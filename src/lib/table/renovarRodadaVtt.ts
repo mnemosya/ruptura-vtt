@@ -33,6 +33,7 @@ import { listCharactersForNarratorCampaign, updateCharacter } from "../character
 import { resetRoundPaWithClass } from "../character/classManagement";
 import { getCharacterRules, listConditions } from "../content";
 import { addLog } from "./storage";
+import { seguirSem } from "../logger";
 
 export async function renovarRecursosDaRodadaVtt(params: {
   campaignId: string;
@@ -84,7 +85,7 @@ export async function renovarRecursosDaRodadaVtt(params: {
           type: entry.type,
           visibility: "public",
           payload: { ...entry.payload, characterId: record.id, characterNome: character.nome },
-        }).catch(() => undefined);
+        }).catch(seguirSem("renovarRodadaVtt.addLog"));
       }
     } catch {
       falhas++;

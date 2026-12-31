@@ -34,6 +34,7 @@ import type {
   HudResourceId,
   SelectedTokenHudData,
 } from "@/lib/vtt/hudTypes";
+import { seguirSem } from "@/lib/logger";
 
 interface HudActionResult {
   ok: boolean;
@@ -90,13 +91,13 @@ function projectHud(raw: RawSelectedTokenHud, rules: CharacterRulesPayload | nul
 }
 
 async function loadRules(): Promise<CharacterRulesPayload | null> {
-  const document = await getCharacterRules().catch(() => null);
+  const document = await getCharacterRules().catch(seguirSem("hudActions.getCharacterRules", null));
   return (document?.payload as CharacterRulesPayload | undefined) ?? null;
 }
 
 async function loadAndValidate(campaignId: string, tokenId: string, rules?: CharacterRulesPayload | null) {
   if (!(await hasCampaignAccess(campaignId))) return null;
-  const raw = await readSelectedTokenHud(tokenId).catch(() => null);
+  const raw = await readSelectedTokenHud(tokenId).catch(seguirSem("hudActions.readSelectedTokenHud", null));
   if (!raw || String(raw.campaignId) !== campaignId) return null;
   const data = projectHud(raw, rules === undefined ? await loadRules() : rules);
   if (data.character) data.armadura = armaduraDe(data.character, await protecoesVestidas(data.character));
@@ -184,7 +185,7 @@ async function validateAndCanonicalizeMutation(input: HudMutationInput): Promise
   }
   if (input.type === "condition_add") {
     if (typeof input.condition?.slug !== "string" || !input.condition.slug.trim()) return null;
-    const document = (await listConditions().catch(() => [])).find((candidate) => candidate.slug === input.condition.slug);
+    const document = (await listConditions().catch(seguirSem("hudActions.listConditions", []))).find((candidate) => candidate.slug === input.condition.slug);
     if (!document) return null;
     const payload = document.payload as { descricao_curta?: unknown } | null;
     return {
@@ -200,7 +201,7 @@ async function validateAndCanonicalizeMutation(input: HudMutationInput): Promise
 }
 
 async function loadMutationContext(character: ReturnType<typeof normalizeCharacter>, rules: CharacterRulesPayload | null): Promise<ConsoleMutationContext> {
-  const combatFlow = await getCombatFlow().catch(() => null);
+  const combatFlow = await getCombatFlow().catch(seguirSem("hudActions.getCombatFlow", null));
   return {
     derived: computeDerivedStats(character.atributos, rules, character.mana_bonus_ruptura ?? 0, characterDerivedFormulas(character)),
     rules,

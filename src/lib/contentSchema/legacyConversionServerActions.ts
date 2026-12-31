@@ -35,6 +35,7 @@ import type { CamposEditaveis, DraftContentType, DraftEnvelope, DraftOrigemLegad
 import { getEditorMetadataAtual } from "./editorMetadataQueries";
 import { ADAPTER_VERSIONS, caminhosPendentesDeConfirmacao, gerarRelatorioItem, gerarRelatorioSpell, gerarRelatorioTalento, type RelatorioConversaoLegado } from "./legacyConversion";
 import type { Referencia } from "./types";
+import { seguirSem } from "../logger";
 
 async function requireAdmin(): Promise<{ id: string; email: string | null }> {
   const status = await getContentAdminStatus();
@@ -85,7 +86,7 @@ export async function diagnosticarConversaoLegado(contentType: DraftContentType,
 
     const referenciasVerificadas: ReferenciaVerificada[] = [];
     for (const r of relatorio.referencias) {
-      const doc = await getContentDocument(r.referencia.tipoConteudo as ContentType, r.referencia.slug).catch(() => null);
+      const doc = await getContentDocument(r.referencia.tipoConteudo as ContentType, r.referencia.slug).catch(seguirSem("legacyConversionServerActions.getContentDocument", null));
       referenciasVerificadas.push({ caminho: r.caminho, referencia: r.referencia, obrigatoria: r.obrigatoria, existe: doc !== null });
     }
     const referenciaQuebradaObrigatoria = referenciasVerificadas.some((r) => r.obrigatoria && !r.existe);
@@ -136,7 +137,7 @@ export async function criarRascunhoDeEdicaoLegado(
 
     // Referências obrigatórias quebradas bloqueiam antes mesmo de olhar confirmações.
     for (const r of relatorio.referencias) {
-      const doc = await getContentDocument(r.referencia.tipoConteudo as ContentType, r.referencia.slug).catch(() => null);
+      const doc = await getContentDocument(r.referencia.tipoConteudo as ContentType, r.referencia.slug).catch(seguirSem("legacyConversionServerActions.getContentDocument", null));
       if (r.obrigatoria && !doc) {
         relatorio.bloqueado = true;
         relatorio.motivosBloqueio.push(`Referência obrigatória quebrada: "${r.referencia.slug}" (${r.referencia.tipoConteudo}) não corresponde a conteúdo publicado.`);
