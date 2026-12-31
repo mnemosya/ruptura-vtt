@@ -123,6 +123,20 @@ export async function handoutsDaMesa(campaignId: string): Promise<Resultado<MeuH
   }
 }
 
+/** Quem tem o handout mostra ao grupo: todos os personagens passam a ter. */
+export async function mostrarHandoutAoGrupo(campaignId: string, entryId: string): Promise<Resultado<null>> {
+  try {
+    await exigirMembro(campaignId);
+    const client = await getScopedTableClient();
+    const { error } = await client.rpc("handout_repassar", { p_entry: entryId, p_para: [], p_grupo: true });
+    // 22023: todos já têm.
+    if (error && error.code !== "22023") throw error;
+    return { ok: true, data: null };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
 /** O documento atual, para quem tem (ou para o narrador). */
 export async function lerHandout(campaignId: string, entryId: string): Promise<Resultado<{ titulo: string; handout: DocHandout; com: string[] } | null>> {
   try {

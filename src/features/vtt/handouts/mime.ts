@@ -22,6 +22,9 @@ export function lerNaMesa(entryId: string, como: ComoChegou) {
 }
 
 /** Fechar o handout aberto na tela (outra leitura do Arquivo vai abrir no lugar). */
+/** Um handout abriu na tela: a faixa de resultado que ainda estava ali sai da frente. */
+export const EVENTO_HANDOUT_NA_TELA = "rv:handout-na-tela";
+
 export const EVENTO_FECHAR_HANDOUT = "rv:fechar-handout";
 export function fecharHandoutNaMesa() {
   window.dispatchEvent(new CustomEvent(EVENTO_FECHAR_HANDOUT));

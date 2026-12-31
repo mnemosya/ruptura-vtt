@@ -281,6 +281,8 @@ export async function ajustarItemBandoAction(
 // ── Caderno ─────────────────────────────────────────────────────────
 
 export interface EntradaCompleta extends EntradaResumo {
+  /** Só quem escreveu lê. */ privada: boolean;
+  /** Foi esta pessoa que escreveu. */ minha: boolean;
   blocos: unknown | null;
   versao: number;
   parentId: string | null;
@@ -293,8 +295,15 @@ type LinhaEntrada = {
   fixada_em: string | null; criado_em: string; atualizado_em: string; atualizado_por: string | null; criado_por: string;
 };
 
-function entradaDe(r: LinhaEntrada, nomes: Map<string, string>): EntradaCompleta {
+/** As entradas que só quem escreveu lê. Sem a coluna no banco, nenhuma. */
+async function soMinhas(client: Awaited<ReturnType<typeof getScopedTableClient>>, campaignId: string): Promise<Set<string>> {
+  const { data, error } = await client.from("campaign_bando_entradas").select("id").eq("campaign_id", campaignId).eq("privada", true);
+  return new Set(error ? [] : (data ?? []).map((r) => r.id as string));
+}
+
+function entradaDe(r: LinhaEntrada, nomes: Map<string, string>, eu: string, privadas: ReadonlySet<string>): EntradaCompleta {
   return {
+    privada: privadas.has(r.id), minha: r.criado_por === eu,
     id: r.id, titulo: r.titulo, corpo: r.corpo, blocos: r.blocos, versao: r.versao, parentId: r.parent_id,
     fixada: !!r.fixada_em, criadoEm: r.criado_em, atualizadoEm: r.atualizado_em,
     autorNome: nomes.get(r.atualizado_por ?? r.criado_por) ?? null,
@@ -314,7 +323,8 @@ export async function listarEntradasAction(campaignId: string): Promise<Resultad
     if (error) throw error;
     const linhas = (data ?? []) as LinhaEntrada[];
     const nomes = await nomesDasContas(campaignId, linhas.map((r) => r.atualizado_por ?? r.criado_por));
-    return { ok: true, dados: linhas.map((r) => entradaDe(r, nomes)) };
+    const privadas = await soMinhas(client, campaignId);
+    return { ok: true, dados: linhas.map((r) => entradaDe(r, nomes, v.acesso.user.id, privadas)) };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao carregar o caderno.") };
   }
@@ -331,7 +341,7 @@ export async function lerEntradaAction(campaignId: string, id: string): Promise<
     if (!data) return { ok: false, erro: "Esta entrada foi excluída." };
     const r = data as LinhaEntrada;
     const nomes = await nomesDasContas(campaignId, [r.atualizado_por ?? r.criado_por]);
-    return { ok: true, dados: entradaDe(r, nomes) };
+    return { ok: true, dados: entradaDe(r, nomes, v.acesso.user.id, await soMinhas(client, campaignId)) };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao abrir a entrada.") };
   }
@@ -385,6 +395,21 @@ export async function salvarEntradaAction(
     return { ok: true, dados: { versao: r.versao, atualizadoEm: r.atualizado_em } };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Não foi possível salvar a entrada.") };
+  }
+}
+
+/** "Só minha" ou "Do grupo": só quem escreveu decide (o banco confere). */
+export async function privarEntradaAction(campaignId: string, id: string, privada: boolean): Promise<ResultadoPainel> {
+  const v = await exigirAcessoPainel(campaignId);
+  if (!v.ok) return { ok: false, erro: v.erro };
+  try {
+    const client = await getScopedTableClient();
+    const { error } = await client.from("campaign_bando_entradas").update({ privada })
+      .eq("campaign_id", campaignId).eq("id", id).eq("criado_por", v.acesso.user.id);
+    if (error) throw error;
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Não foi possível mudar quem lê a entrada.") };
   }
 }
 
