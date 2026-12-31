@@ -27,3 +27,18 @@ Consulte o [mapa do repositório](docs/architecture/README.md) antes de criar m�
 - Em função do banco, conflito de revisão usa `errcode = 'check_violation'`, nunca `'40001'` nem `'serialization_failure'`: o servidor repete sem parar a gravação que falha com esse código. O app reconhece o conflito pela mensagem. `npm run verify:structure` barra migração nova que use o código.
 - Versões do VTT e do livro seguem [docs/development/VERSOES.md](docs/development/VERSOES.md): nunca escreva o número na tela; ao levar um branch para a `main`, rode `npm run versao` e mostre a prévia antes de `--lancar`.
 - Commit local é automático: ao terminar e conferir uma mudança, commite sem perguntar, só com os arquivos da conversa. Mudança visual espera a autora ver. Push, versão, migração e apagar coisas pedem o sim dela. Os casos estão na skill `ruptura-publicar`.
+
+## Skills do projeto
+
+Ficam em `.claude/skills/<nome>/SKILL.md`. Leia a que cobre a tarefa antes de começar; se a tarefa cruza assuntos, leia todas as que valem. Se a sua ferramenta não carrega skills sozinha, abra o arquivo.
+
+| Quando | Skill |
+|---|---|
+| Desenhar, avaliar ou ajustar o visual e o texto de uma tela | `ruptura-design` |
+| Escolher, criar ou trocar uma peça de interface | `ruptura-componentes` |
+| Responder, programar ou revisar regra de jogo e lore (a fonte da verdade é o Notion) | `ruptura-livro` |
+| Criar migração, tabela, função, permissão ou corrigir dados | `ruptura-banco` |
+| Ler, gravar ou sincronizar algo que várias pessoas veem na mesa | `ruptura-mesa-ao-vivo` |
+| Commit, branch, versão, publicação e volta atrás | `ruptura-publicar` |
+
+Tela nova costuma pedir `ruptura-design` e `ruptura-componentes`. Quando uma decisão da autora mudar o que a skill diz, atualize a skill no mesmo trabalho.
