@@ -8801,7 +8801,7 @@ export function VttClient({
                 <ChevronDown size={14} className="rv-tempo-chip-seta" aria-hidden="true" />
               </button>
               {/* Visão por cena: o narrador liga onde quer que paredes e portas escondam o caminho. */}
-              <button type="button" className="botao botao--neutro botao--m botao--sobre" aria-pressed={paredesCena.visaoLigada}
+              <button type="button" className="botao botao--neutro botao--m botao--sobre"
                 ref={setChipVisao} aria-haspopup="menu" aria-expanded={menuVisaoAberto}
                 aria-label={paredesCena.visaoLigada ? "Visão ligada nesta cena" : "Visão desligada nesta cena"}
                 onClick={() => setMenuVisaoAberto((v) => !v)}
