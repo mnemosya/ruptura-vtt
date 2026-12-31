@@ -33,6 +33,7 @@
  * apenas recolhe.
  */
 
+import { useAjustesDaMesa } from "@/features/campanhas/sessao/useAjustesDaMesa";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFichaCompacta } from "@/features/ficha/console/useFichaCompacta";
 import { PainelAbas } from "./PainelAbas";
@@ -426,6 +427,9 @@ export function PainelVtt({
      as mesmas janelas do outro lado da tela (ver `JanelasDaMesa`). O
      painel continua sendo quem as DESENHA. */
   const janelas = useJanelasDaMesa();
+  // Configurações da mesa: com o Mercado fechado, o jogador não chega a ele pelo Compêndio.
+  const mesa = useAjustesDaMesa();
+  const mercadoFechado = !mesa.ehNarrador && !mesa.ajustes.mercadoAberto;
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("abrir") !== "forja") return;
@@ -741,7 +745,7 @@ export function PainelVtt({
             setDestinoCompendio(null);
             janelas.abrir("novo-personagem");
           }}
-          abrirMochilaNoMercado={() => {
+          abrirMochilaNoMercado={mercadoFechado ? undefined : () => {
             setProdutoInicialMercado("ferramentas_mochila_mk_i");
             setCompendioAberto(false);
             setDestinoCompendio(null);

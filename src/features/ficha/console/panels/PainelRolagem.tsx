@@ -33,6 +33,7 @@
  * rolagem, e o aviso aparece junto do resultado.
  */
 
+import { useVisibilidadeInicialDaRolagem } from "@/features/campanhas/sessao/useAjustesDaMesa";
 import { useFichaCompacta } from "../useFichaCompacta";
 import { useCamada } from "@/hooks/camadas";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -150,7 +151,8 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken, direto }: {
   const [periciaId, setPericiaId] = useState<string>(periciaInicial);
   const [mods, setMods] = useState(0);
   const [cdInput, setCdInput] = useState("");
-  const [visibilidade, setVisibilidade] = useState<TableLogVisibility>(acaoToken?.visibilidade ?? direto?.visibilidade ?? "public");
+  const visibilidadeInicial = useVisibilidadeInicialDaRolagem();
+  const [visibilidade, setVisibilidade] = useState<TableLogVisibility>(acaoToken?.visibilidade ?? direto?.visibilidade ?? visibilidadeInicial);
   const [carga, setCarga] = useState(0);
   const [rolando, setRolando] = useState(false);
   const [landed, setLanded] = useState(false);

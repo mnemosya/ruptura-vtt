@@ -54,6 +54,11 @@ export function OnlineSessionProvider({ children }: { children: ReactNode }) {
   </Context.Provider>;
 }
 
+/** Para peças que também vivem fora da mesa (galerias de estudo): sem provider, não há sessão. */
+export function useOnlineSessionOpcional() {
+  return useContext(Context);
+}
+
 export function useOnlineSession() {
   const value = useContext(Context);
   if (!value) throw new Error("OnlineSessionProvider ausente");

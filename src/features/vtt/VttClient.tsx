@@ -50,7 +50,7 @@ import { encaixarRelidos } from "./dominio/tokensRelidos";
 import type { PintorDoCombate } from "./combate/animacao/pintorDoCombate";
 import { type NoMapa, raioDoDesenho } from "./combate/animacao/roteiro";
 import { contraOImpulso, manadaEm } from "./combate/mente";
-import { type EstadoTrilha, type FormaDeMover, custoDeMover, ehDeEfeito, paDaProximaAcao, valeSemCombate } from "./combate/modelo";
+import { type EstadoTrilha, type FormaDeMover, custoDeMover, ehDeEfeito, encerrouTurno, paDaProximaAcao, valeSemCombate } from "./combate/modelo";
 import { CAMPO_CONGELADO, FUMACA } from "./combate/arsenalNoMapa";
 import { type Lugar, dentroDoLugar, ehBarreira, emQuem, linhasDaBarreira } from "./combate/efeitos";
 import type { AreaNaMesa } from "./mapa/nevoa/useNevoaDaCena";
@@ -62,6 +62,9 @@ import {
   ATALHO_FERRAMENTA, HISTORICO_VAZIO, ROTULO_FERRAMENTA,
   decidirTrocaFerramenta, elementoEhEditavel, ferramentasParaPapel, interpretarAtalho, prepararRedo, prepararUndo, registrarComando,
 } from "./ferramentas/controlador";
+import { useAjustesDaMesa } from "@/features/campanhas/sessao/useAjustesDaMesa";
+import { useMesaPausada } from "@/features/campanhas/sessao/useMesaPausada";
+import { AvisoDePausa } from "./shell/AvisoDePausa";
 import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada, expandirRota, montarRota, terrenoComCriaturas } from "./dominio/movimento";
 import { rotaDaPosicaoAtual } from "./dominio/pathfindingHex";
 import { criarFilaDoToken } from "./dominio/filaDoToken";
@@ -718,7 +721,16 @@ export function VttClient({
   // pode criar — sem autorização explícita por jogador. Editar/
   // excluir/duplicar continua exigindo narrador OU autoria, decidido
   // sempre no servidor (`pode_editar_vtt_area`).
-  const ferramentasDisponiveis = useMemo(() => ferramentasParaPapel(ehNarrador), [ehNarrador]);
+  /** Configurações da mesa: o que o jogador faz no mapa, e a pausa sem o narrador. */
+  const { ajustes: ajustesDaMesa } = useAjustesDaMesa();
+  const mesaPausada = useMesaPausada();
+  const jogadorMede = ehNarrador || (ajustesDaMesa.medir && !mesaPausada);
+  const jogadorMarca = ehNarrador || (ajustesDaMesa.marcar && !mesaPausada);
+  const ferramentasDisponiveis = useMemo(() => ferramentasParaPapel(ehNarrador).filter((id) =>
+    ehNarrador || (mesaPausada ? id === "interagir" || id === "dados" : (id !== "medir" || jogadorMede) && (id !== "marcar" || jogadorMarca))),
+  [ehNarrador, mesaPausada, jogadorMede, jogadorMarca]);
+  // A ferramenta em uso deixou de existir para o jogador: volta para a mão.
+  useEffect(() => { if (!ferramentasDisponiveis.includes(ferramenta)) setFerramenta("interagir"); }, [ferramentasDisponiveis, ferramenta]);
 
   /**
    * O MENU DA MESA. Com a casca da campanha fora desta rota, ele é a
@@ -6439,7 +6451,7 @@ export function VttClient({
           id: "ping-foco", rotulo: "Ping de foco", icone: <Focus size={14} />,
           onSelecionar: () => onPingCelula(hex, true),
         },
-        { id: "marcar", rotulo: "Marcar", icone: <MapPin size={14} />, separadorAntes: true, onSelecionar: () => marcarCelula(hex) },
+        ...(jogadorMarca ? [{ id: "marcar", rotulo: "Marcar", icone: <MapPin size={14} />, separadorAntes: true, onSelecionar: () => marcarCelula(hex) }] : []),
         ...(ehNarrador ? [{
           id: "colar", rotulo: "Colar", icone: <ClipboardPaste size={14} />, atalho: teclasDe("V"), desabilitado: !copiados.current, dica: copiados.current ? undefined : "Nenhum token copiado.",
           onSelecionar: () => colarEm(paraHex(menuContextual.clientX, menuContextual.clientY) ?? hex),
@@ -7549,11 +7561,25 @@ export function VttClient({
       || (!!token?.characterId && controlledCharacterIds.includes(token.characterId));
   }, [ehNarrador, tokenPorId, controlledCharacterIds]);
 
+  /**
+   * Arrastar no mapa e comandar em combate. `podeMoverToken` continua
+   * dizendo de quem é o token; isto acrescenta o que a campanha combinou:
+   * mesa pausada sem o narrador, e andar depois de encerrar o turno.
+   */
+  const podeAgirComToken = useCallback((tokenId: string) => podeMoverToken(tokenId) && !mesaPausada, [podeMoverToken, mesaPausada]);
+  const podeArrastarToken = useCallback((tokenId: string) => {
+    if (!podeAgirComToken(tokenId)) return false;
+    if (ehNarrador || ajustesDaMesa.moverForaDoTurno) return true;
+    const p = trilha?.participantes.find((x) => x.id === tokenId);
+    return !p || !encerrouTurno(p);
+  }, [podeAgirComToken, ehNarrador, ajustesDaMesa.moverForaDoTurno, trilha]);
+
   /** Usa a porta no jogo. O desfazer passa por aqui também, com as mesmas regras de quem pede. */
   const usarPorta = async (id: string, estado: EstadoPorta): Promise<{ ok: boolean; erro?: string }> => {
     // Longe demais se sabe aqui, sem a porta fechar e reabrir na tela.
     const porta = portasCena.find((p) => p.abertura.id === id);
     const lugares = (estadoCenaRef.current?.tokens ?? []).filter((t) => podeMoverToken(t.id)).map((t) => ({ q: t.q + t.offsetQ, r: t.r + t.offsetR }));
+    if (mesaPausada) return { ok: false, erro: "Mesa pausada. O narrador está fora." };
     if (!ehNarrador && porta && !portaAoAlcance(porta, lugares)) return { ok: false, erro: "A porta está fora do alcance." };
     // O servidor mede pela posição gravada: o movimento em curso termina antes.
     await filaDoToken.assentar();
@@ -7656,7 +7682,7 @@ export function VttClient({
     return t ? metrosAteOPonto(t, pegadaDoBruto(t), p, usaGrade) : Infinity;
   };
   const abrirMenuPor = (botao: HTMLElement) => { disparadorMenuRef.current = botao; setMenuMesa((a) => (a ? null : posicaoAoLadoDe(botao))); };
-  const escolhaDoDado = useEscolhaDoDado({ campaignId, sceneId: estadoCena?.cena.id ?? null, narrador: ehNarrador, tokens: tokensApresentacao, rodada: rodadaAgora ?? 0, podeComandar: podeMoverToken, onErro: setErroAcao, canal: canalDoDado });
+  const escolhaDoDado = useEscolhaDoDado({ campaignId, sceneId: estadoCena?.cena.id ?? null, narrador: ehNarrador, tokens: tokensApresentacao, rodada: rodadaAgora ?? 0, podeComandar: podeAgirComToken, onErro: setErroAcao, canal: canalDoDado });
   const tramaNaMesa = useTramaNaMesa({
     escolhaDoDado,
     campaignId, sceneId: estadoCena?.cena.id ?? null, dono: ehNarrador, narrador: ehNarrador && !vistaDeJogador,
@@ -7672,11 +7698,11 @@ export function VttClient({
   // ── Combate: quem age, o menu e o custo do arrasto ─────────
   const [alvoDoMenu, setAlvoDoMenu] = useState<AlvoDoMenu | null>(null);
   const [ferramentasNoTurno, setFerramentasNoTurno] = useState(false);
-  podeMoverTokenRef.current = podeMoverToken;
+  podeMoverTokenRef.current = podeAgirComToken;
   /** Sem combate: quem escolheu algo no anel e ainda não o fez. */
   const [agindoFora, setAgindoFora] = useState<{ id: string; faz: "atacar" | "conjurar" | "item" | "acoes" | "alvo" } | null>(null);
   useEffect(() => { setAgindoFora(null); }, [trilha === null, estadoCena?.cena.id]);
-  const semCombate = useMemo(() => cenaSemCombate(tokensApresentacao.map((t) => ({ id: t.id, nome: t.nome, lado: t.lado, estado: espelhar(ESTADO_LIMPO, espelhoDoToken(t.condicoes), t.lado === "pj", 0).estado })), magiasFora.efeitos, magiasFora.corpos), [tokensApresentacao, magiasFora.efeitos, magiasFora.corpos]);
+  const semCombate = useMemo(() => ({ ...cenaSemCombate(tokensApresentacao.map((t) => ({ id: t.id, nome: t.nome, lado: t.lado, estado: espelhar(ESTADO_LIMPO, espelhoDoToken(t.condicoes), t.lado === "pj", 0).estado })), magiasFora.efeitos, magiasFora.corpos), liberacaoAutomatica: !ajustesDaMesa.liberarUmAUm }), [tokensApresentacao, magiasFora.efeitos, magiasFora.corpos, ajustesDaMesa.liberarUmAUm]);
   const emAcao = (() => {
     if (!trilha) return (agindoFora && podeMoverToken(agindoFora.id) && semCombate.participantes.find((x) => x.id === agindoFora.id)) || null;
     const do_ = (id: string | null) => trilha.participantes.find((x) => x.id === id && tokenPorId.has(x.id) && podeMoverToken(x.id)) ?? null;
@@ -7698,7 +7724,7 @@ export function VttClient({
   };
   daFichaRef.current = {
     // Fora do combate que está em curso, só atacar e usar item respondem, com o aviso de sempre: o resto fica com a ficha.
-    pode: (id, x) => podeMoverToken(id) && (!trilha ? valeSemTurno(x) : trilha.participantes.some((q) => q.id === id) || (x.faz === "opcao" && !x.chave.startsWith("magia:"))),
+    pode: (id, x) => podeAgirComToken(id) && (!trilha ? valeSemTurno(x) : trilha.participantes.some((q) => q.id === id) || (x.faz === "opcao" && !x.chave.startsWith("magia:"))),
     fazer: (id, x) => {
       if (!trilha) setAgindoFora({ id, faz: x.faz === "opcao" ? (x.chave.startsWith("magia:") ? "conjurar" : x.chave.startsWith("item:") ? "item" : "atacar") : x.faz === "prova" && x.acao !== "escapar" ? "alvo" : "acoes" });
       else if (emAcao?.id !== id) { setErroAcao(`${tokenPorId.get(id)?.nome ?? "Este token"} não está no combate.`); return; }
@@ -8504,7 +8530,7 @@ export function VttClient({
             terrenoPintado={terrenoPintado}
             objetoSelecionadoId={objetoSelecionadoId}
             ferramenta={desenhandoEfeito ? "areas" : ferramentaDoMapa === "ambiente" || ferramentaDoMapa === "luz" || ferramentaDoMapa === "pontos" ? "interagir" : ferramentaDoMapa}
-            podeMoverToken={podeMoverToken}
+            podeMoverToken={podeArrastarToken}
             onSoltarToken={onSoltarToken}
             onSoltarTokens={onSoltarTokens}
             custoDoArrasto={custoDoArrasto}
@@ -9056,6 +9082,7 @@ export function VttClient({
             está errado. Fora do trilho (esquerda) e do painel
             (direita). */}
         <AvisoSincronizacao />
+        {mesaPausada && <AvisoDePausa />}
 
         {/* Marcadores da campanha: a faixa desce para a base quando o
             HUD de rodadas ocupa o topo. */}
@@ -9078,8 +9105,8 @@ export function VttClient({
         {estadoCena && (
           <MesaDeCombate key={trilha ? "combate" : "livre"} aquecer={radialTokenId ?? meuAgente}
             verRetrato={(id) => (tokenPorId.get(id)?.retrato ? () => setVendoRetratoDe(id) : undefined)} faz={agindoFora?.faz} onParar={() => setAgindoFora(null)}
-            onComecar={(ids) => void naJanelaDoCombate(() => combate.comecar(ids, null, { defesaAutomatica: true, liberacaoAutomatica: true }))}
-            canal={canalDaTroca} escolhaDoDado={escolhaDoDado} campaignId={campaignId} sceneId={estadoCena?.cena.id ?? null} podeComandar={podeMoverToken} pedidoDeAtaque={pedidoDeAtaque} pedidoDeTela={pedidoDeTela} marcado={targets.meus.length === 1 ? targets.meus[0] : null} trilha={trilha ?? semCombate} narrador={ehNarrador} tokenPorId={tokenPorId} emAcao={emAcao} noCanto={cantoNoCombate}
+            onComecar={(ids) => void naJanelaDoCombate(() => combate.comecar(ids, null, { defesaAutomatica: true, liberacaoAutomatica: !ajustesDaMesa.liberarUmAUm }))}
+            canal={canalDaTroca} escolhaDoDado={escolhaDoDado} campaignId={campaignId} sceneId={estadoCena?.cena.id ?? null} podeComandar={podeAgirComToken} pedidoDeAtaque={pedidoDeAtaque} pedidoDeTela={pedidoDeTela} marcado={targets.meus.length === 1 ? targets.meus[0] : null} trilha={trilha ?? semCombate} narrador={ehNarrador} tokenPorId={tokenPorId} emAcao={emAcao} noCanto={cantoNoCombate}
             alvo={alvoDoMenu} onAlvo={trocarAlvoDoMenu} buscarCatalogos={buscarCatalogos}
             ferramentas={ferramentasNoTurno || faixaAcima}
             // Com uma faixa aberta a fileira fica escondida: o botão larga a ferramenta e fecha tudo.

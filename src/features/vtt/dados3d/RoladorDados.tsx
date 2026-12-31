@@ -29,6 +29,7 @@
  * automação de condições continuam no Console — aqui é o teste puro.
  */
 
+import { useVisibilidadeInicialDaRolagem } from "@/features/campanhas/sessao/useAjustesDaMesa";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Eye, Lock, Minus, Plus, Users } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -817,7 +818,8 @@ function SeletorIdentidade({ identidades, valor, onEscolher, desabilitado, onFal
  * igual nas duas peles (`classica` e `f`).
  */
 function useRolador(campaignId: string | null, personagemSugerido: PersonagemSugerido | null) {
-  const [visibilidade, setVisibilidade] = useState<TableLogVisibility>("public");
+  const visibilidadeInicial = useVisibilidadeInicialDaRolagem();
+  const [visibilidade, setVisibilidade] = useState<TableLogVisibility>(visibilidadeInicial);
   // Sem token selecionado, volta no último personagem escolhido nesta mesa.
   const [escolhido, setEscolhidoBruto] = useState<string | null>(
     () => (!personagemSugerido && campaignId ? ultimoEscolhido.get(campaignId) ?? null : null),
@@ -930,7 +932,8 @@ export function BandejaDados({ campaignId = null, personagemSugerido = null, abr
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { if (abrirSinal > 0) setOpen(true); }, [abrirSinal]);
-  const [visibilidade, setVisibilidade] = useState<TableLogVisibility>("public");
+  const visibilidadeInicial = useVisibilidadeInicialDaRolagem();
+  const [visibilidade, setVisibilidade] = useState<TableLogVisibility>(visibilidadeInicial);
   const { ctx } = useContextoRolagem(open ? campaignId : null, personagemSugerido?.id ?? null);
   return (
     /* A CAIXA responde ao mouse como os cartões do feed: o peso na

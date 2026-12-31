@@ -25,7 +25,7 @@ export interface AjustesDaCampanha {
   mercadoAberto: boolean;
   /** O Chat Log mostra também as sessões anteriores. */
   guardarChat: boolean;
-  /** Em combate, o jogador move o token com o turno fechado. */
+  /** Em combate, o jogador ainda move o token depois de encerrar o turno na rodada. */
   moverForaDoTurno: boolean;
   /** Jogadores usam a régua. */
   medir: boolean;

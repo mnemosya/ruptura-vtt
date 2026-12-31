@@ -1,4 +1,5 @@
 "use client";
+import { useAjustesDaMesa } from "@/features/campanhas/sessao/useAjustesDaMesa";
 import { itemDescription } from "@/lib/character/itemDescription";
 import { ammunitionType } from "@/lib/character/ammunitionType";
 import { itemDisplayName } from "@/lib/character/itemDisplayName";
@@ -434,6 +435,9 @@ export function produtoDoModelo(api: Pick<ConsoleApi, "catalogo" | "glossario" |
 
 export function InventarioPanel({ api, naMesa = SEM_MESA, onGerenciarSuporte }: { api: ConsoleApi; naMesa?: NaMesa; onGerenciarSuporte?: (id: string) => void }) {
   const [mercado, setMercado] = useState(false);
+  // Configurações da mesa: com o Mercado fechado, o jogador não compra pela ficha.
+  const mesa = useAjustesDaMesa();
+  const mercadoFechado = mesa.naMesa && !mesa.ehNarrador && !mesa.ajustes.mercadoAberto;
   const fecharMercado = useCallback(() => setMercado(false), []);
   const inventario = api.character.inventario ?? [];
   const mochilaEquipada = inventario.find(i => i.estado === "equipado" && ehMochilaMk(api.catalogo.get(i.itemSlug)));
@@ -582,7 +586,7 @@ export function InventarioPanel({ api, naMesa = SEM_MESA, onGerenciarSuporte }: 
             onGerenciarSuporte={api.somenteLeitura ? undefined : onGerenciarSuporte}
             // O modal de item é o MESMO da aba Equipamentos.
             fichaDe={(id) => { const inst = api.character.inventario?.find((i) => i.id === id); return inst ? pecaDe(api, inst) : null; }}
-            onAbrirMercado={api.somenteLeitura ? undefined : () => setMercado(true)}
+            onAbrirMercado={api.somenteLeitura || mercadoFechado ? undefined : () => setMercado(true)}
           />
         </div>
       </div>

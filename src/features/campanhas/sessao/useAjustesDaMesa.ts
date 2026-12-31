@@ -31,3 +31,9 @@ export function useAjustesDaMesa(): AjustesDaMesa {
     rankingInicial: sessao?.campaign?.initial_ranking ?? "F",
   };
 }
+
+/** Com "Esconder as rolagens do narrador", a rolagem do narrador já começa marcada como só dele. */
+export function useVisibilidadeInicialDaRolagem(): "public" | "gm" {
+  const { ajustes, ehNarrador } = useAjustesDaMesa();
+  return ehNarrador && ajustes.rolagensEscondidas ? "gm" : "public";
+}

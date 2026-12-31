@@ -8,6 +8,7 @@ import "server-only";
 
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { lerAjustes } from "@/lib/campaign/ajustes";
 import { characterDerivedFormulas, computeDerivedStats, normalizeCharacter, type Character, type CharacterRulesPayload } from "@/lib/character";
 import { getCharacterRules } from "@/lib/content";
 import { addLog } from "@/lib/table/storage";
@@ -19,8 +20,8 @@ import { MAGIA_FORA, type Corpos, sobrou, cenaSemCombate, corposQueMudaram, ehFo
 import { gastosParaFicha, incapazPor, paDaFicha, type EstadoTrilha, type QuemEntra } from "../combate/modelo";
 import { trilhaDeJson, trilhaParaJson } from "../combate/serializacao";
 import { diffTrilha, paraComparavel, payloadDoEvento } from "../painel/feed/eventosCombate";
-
 import { seguirSem } from "@/lib/logger";
+
 const TENTATIVAS = 4;
 
 export interface LinhaToken { id: string; nome: string; lado: "pj" | "pn" | "neutro"; character_id: string | null; condicoes: string[] | null }
@@ -195,10 +196,16 @@ export async function trilhaOuLivre(sceneId: string, ids: readonly string[], daC
   const [atual, tokens] = await Promise.all([carregarTrilha(sceneId), daCena]);
   const emCombate = trilhaDeJson(atual?.estado);
   if (emCombate) return emCombate;
-  const [quem, x] = await Promise.all([quemEntra(tokens.filter((t) => ids.includes(t.id))), valendoFora(sceneId)]);
+  const [quem, x, umAUm] = await Promise.all([quemEntra(tokens.filter((t) => ids.includes(t.id))), valendoFora(sceneId), liberaUmAUm(sceneId)]);
   // Quem segura alguém conta mesmo sem ter sido chamado; a ficha dele não interessa aqui.
   const outros = await quemEntra(tokens.filter((t) => x.corpos[t.id] && !ids.includes(t.id)).map((t) => ({ ...t, character_id: null })));
-  return cenaSemCombate([...quem, ...outros], x.efeitos, x.corpos);
+  return { ...cenaSemCombate([...quem, ...outros], x.efeitos, x.corpos), liberacaoAutomatica: !umAUm };
+}
+
+/** Configurações da mesa: sem combate aberto, a liberação segue o ajuste da campanha. O acesso já foi lido neste pedido. */
+async function liberaUmAUm(sceneId: string): Promise<boolean> {
+  const campaignId = await campanhaDaCena(sceneId), acesso = campaignId ? await resolveCampaignAccess(campaignId) : null;
+  return acesso?.kind === "ok" && lerAjustes(acesso.campaign.ajustes).liberarUmAUm;
 }
 
 /** `gravar`, que sem combate calcula o que mudaria e guarda só as magias que duram. */

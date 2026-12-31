@@ -2,6 +2,7 @@
 
 /** A janela Combate: quem entra, o que é automático, a emboscada, e depois a trégua e o fim. */
 
+import { useAjustesDaMesa } from "@/features/campanhas/sessao/useAjustesDaMesa";
 import { useState } from "react";
 import { Flag, X } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
@@ -28,8 +29,9 @@ export function JanelaDoCombate(p: JanelaDoCombateProps) {
   const [fora, setFora] = useState<ReadonlySet<string>>(new Set());
   const [emboscada, setEmboscada] = useState(false);
   const [surpreende, setSurpreende] = useState<Lado>("pj");
-  // As duas começam sempre ligadas.
-  const [escolhidas, setEscolhidas] = useState<ChavesDoCombate>({ defesaAutomatica: true, liberacaoAutomatica: true });
+  // A defesa começa ligada; a liberação, como a campanha combinou em Configurações da mesa.
+  const { ajustes } = useAjustesDaMesa();
+  const [escolhidas, setEscolhidas] = useState<ChavesDoCombate>({ defesaAutomatica: true, liberacaoAutomatica: !ajustes.liberarUmAUm });
   const { trilha } = p;
   const chaves: ChavesDoCombate = trilha ?? escolhidas;
   const dentro = new Set(trilha ? trilha.participantes.map((x) => x.id) : p.tokens.filter((t) => !fora.has(t.id)).map((t) => t.id));

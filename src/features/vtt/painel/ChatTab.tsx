@@ -19,6 +19,8 @@
  * nunca aparece e um ataque evolui dentro do mesmo card.
  */
 
+import { useAjustesDaMesa } from "@/features/campanhas/sessao/useAjustesDaMesa";
+import { useOnlineSessionOpcional } from "@/features/campanhas/sessao/OnlineSessionProvider";
 import { damageDice } from "@/lib/character/attack";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronsDown, ImagePlus, Pin } from "lucide-react";
@@ -221,7 +223,11 @@ function ChatTabImpl({
   const scrollSalvoRef = useRef<number | null>(null);
   const ultimaEnviadaRef = useRef<string | null>(null);
 
-  const cronologicos = useMemo(() => ordenarCronologicamente(logs), [logs]);
+  // Configurações da mesa: sem "Guardar o Chat Log entre sessões", só aparece o que veio desde o começo da última sessão.
+  const { ajustes: ajustesDaMesa } = useAjustesDaMesa();
+  const comecoDaSessao = useOnlineSessionOpcional()?.session?.started_at ?? null;
+  const desde = ajustesDaMesa.guardarChat ? null : comecoDaSessao;
+  const cronologicos = useMemo(() => ordenarCronologicamente(desde ? logs.filter((l) => l.created_at >= desde) : logs), [logs, desde]);
   const cartoes = useMemo(() => projetarFeed(cronologicos), [cronologicos]);
   const cartoesRef = useRef(cartoes);
   cartoesRef.current = cartoes;

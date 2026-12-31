@@ -19,6 +19,7 @@
  * fica no alto de um trilho que flutua sobre o mapa.
  */
 
+import { useAjustesDaMesa } from "@/features/campanhas/sessao/useAjustesDaMesa";
 import { Fragment, useEffect, useRef } from "react";
 import {
   FolderTree,
@@ -127,7 +128,9 @@ export function MenuDaMesa({
     };
   }, [onFechar, disparadorRef]);
 
-  const visiveis = ITENS.filter((i) => !i.soNarrador || ehNarrador);
+  // Configurações da mesa: o Mercado só aparece ao jogador com ele aberto.
+  const { ajustes } = useAjustesDaMesa();
+  const visiveis = ITENS.filter((i) => (!i.soNarrador || ehNarrador) && (i.janela !== "mercado" || ehNarrador || ajustes.mercadoAberto));
 
   return (
     <div

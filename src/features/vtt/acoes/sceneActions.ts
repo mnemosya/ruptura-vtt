@@ -21,6 +21,7 @@
 import "server-only";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { lerAjustes } from "@/lib/campaign/ajustes";
 import { getCurrentUser } from "@/lib/auth/session";
 import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
 import { listCharactersForNarratorCampaign } from "@/lib/character/storage";
@@ -110,8 +111,8 @@ import {
   type DuracaoMarca,
   expirarMarcasDaCena,
 } from "@/lib/vtt/sceneStorage";
-
 import { seguirSem } from "@/lib/logger";
+
 /** Dimensões padrão (em células = metros) de uma cena recém-criada, sem conteúdo. */
 const LARGURA_CENA_PADRAO = 20;
 const ALTURA_CENA_PADRAO = 20;
@@ -826,6 +827,7 @@ export async function criarMarcaAction(params: {
 }): Promise<ResultadoAcao<{ id: string }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
+  if (v.acesso!.role === "player" && !lerAjustes(v.acesso!.campaign.ajustes).marcar) return { ok: false, erro: "Nesta campanha, só o narrador marca no mapa." };
 
   const r = await criarMarca({
     sceneId: params.sceneId, campaignId: params.campaignId, tipo: params.tipo, pontos: params.pontos,
@@ -861,6 +863,7 @@ export async function criarMedicaoAction(params: {
 }): Promise<ResultadoAcao<{ id: string }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
+  if (v.acesso!.role === "player" && !lerAjustes(v.acesso!.campaign.ajustes).medir) return { ok: false, erro: "Nesta campanha, só o narrador mede no mapa." };
 
   const r = await criarMedicao({
     sceneId: params.sceneId, campaignId: params.campaignId,

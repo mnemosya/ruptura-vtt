@@ -232,7 +232,7 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
                   {chave("guardarChat", "Guardar o Chat Log entre sessões", "Mensagens e rolagens das sessões anteriores continuam à vista.")}
                 </>}
                 {parte === "mapa" && <>
-                  {chave("moverForaDoTurno", "Mover o token com o turno fechado", "Em combate, o jogador anda mesmo sem ter aberto o turno.")}
+                  {chave("moverForaDoTurno", "Mover o token depois de encerrar o turno", "Em combate, o jogador ainda anda depois de encerrar o turno na rodada.")}
                   {chave("medir", "Medir distâncias", "Os jogadores usam a régua no mapa.")}
                   {chave("marcar", "Marcar no mapa", "Os jogadores fazem marcações que a mesa toda vê.")}
                 </>}
