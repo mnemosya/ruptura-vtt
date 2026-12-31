@@ -6,7 +6,7 @@
  */
 
 import { type CSSProperties, type ReactNode, useRef, useState } from "react";
-import { ChevronDown, Copy, Crosshair, Eye, Pencil, Ruler, Shield, Trash2, X } from "lucide-react";
+import { ChevronDown, Copy, Crosshair, Eye, Pencil, Ruler, Shield, Trash2, Users, X } from "lucide-react";
 import { SwitchVtt } from "@/features/campanhas/global/SwitchVtt";
 import { Aviso, type TomDoAviso } from "@/components/ui/Aviso";
 import { AvisosNoTopo } from "@/components/ui/AvisosNoTopo";
@@ -26,6 +26,7 @@ import { EsqueletoLista, EstadoCarregando, EstadoErro, EstadoVazio } from "@/fea
 import { useDicaPortal } from "@/features/vtt/painel/ui/DicaPortal";
 import { DialogoConfirmar, DialogoTexto } from "@/features/vtt/painel/ui/Dialogo";
 import { MenuAncorado } from "@/features/vtt/painel/ui/MenuAncorado";
+import { Opcoes } from "@/features/vtt/painel/ui/Opcoes";
 import { JanelaFerramenta, ProvedorJanelasFerramenta } from "@/features/vtt/shell/JanelaFerramenta";
 import { MenuContextual } from "@/features/vtt/shell/MenuContextual";
 import { JanelaFicha } from "@/features/ficha/console/panels/personagem/JanelaFicha";
@@ -63,7 +64,7 @@ const VISIBILIDADE = [["mesa", "Toda a mesa"], ["narrador", "Só o narrador"], [
 
 export function Componentes() {
   const [ligado, setLigado] = useState(true), [quadrado, setQuadrado] = useState(false);
-  const [faixa, setFaixa] = useState(70), [tile, setTile] = useState("linha"), [chip, setChip] = useState("todos"), [seg, setSeg] = useState("aliado");
+  const [faixa, setFaixa] = useState(70), [tile, setTile] = useState("linha"), [seg, setSeg] = useState("aliado");
   const [cor, setCor] = useState("#00d4ff"), [corAberta, setCorAberta] = useState(false), amostra = useRef<HTMLButtonElement>(null);
   const [visivel, setVisivel] = useState("mesa"), [menu, setMenu] = useState(false), ancora = useRef<HTMLButtonElement>(null);
   const [contexto, setContexto] = useState<{ x: number; y: number } | null>(null), [ver, setVer] = useState(true);
@@ -77,6 +78,7 @@ export function Componentes() {
         <header className="cmp-topo"><h1>Componentes</h1><p>As peças que o VTT usa hoje, com o nome e o arquivo de cada uma.</p></header>
         <nav className="cmp-nav" aria-label="Grupos">{GRUPOS.map(([id, nome]) => <a key={id} href={`#${id}`}>{nome}</a>)}</nav>
         <main className="cmp-corpo">
+
           <Grupo id="botoes">
             <Peca nome="Tipos" uso="Solid é a decisão da tela. Soft confirma. Outline e ghost são ações menores." onde="src/styles/botoes.css">
               <button type="button" className="botao botao--solid">Solid</button>
@@ -118,15 +120,12 @@ export function Componentes() {
             <Peca nome="Escolha: ferramenta do mapa" uso="Poucas opções, todas à vista." onde=".jf-tile">
               <div className="rv-fp rv-fp--f cmp-fp"><div className="jf-tiles" role="group" aria-label="Forma" style={{ "--jf-n": 3 } as CSSProperties}>{[["linha", "Linha"], ["cone", "Cone"], ["circulo", "Círculo"]].map(([id, n]) => <button key={id} type="button" className="jf-tile" aria-pressed={tile === id} onClick={() => setTile(id)}>{n}</button>)}</div></div>
             </Peca>
-            <Peca nome="Escolha: Menu da mesa" uso="Filtros e opções das janelas da mesa." onde=".pt-chip em participantes.css">
-              <div className="og cmp-og"><div className="pt-chips" role="group" aria-label="Filtro">{[["todos", "Todos"], ["online", "Na mesa"], ["convites", "Convites"]].map(([id, n]) => <button key={id} type="button" className="pt-chip" aria-pressed={chip === id} onClick={() => setChip(id)}>{n}</button>)}</div></div>
+            <Peca nome="Opcoes" uso="Escolher uma entre poucas opções, fora das ferramentas do mapa." onde="src/features/vtt/painel/ui/Opcoes.tsx">
+              <Opcoes rotulo="Lado" opcoes={[["aliado", "Aliado"], ["neutro", "Neutro"], ["inimigo", "Inimigo"]]} escolhida={seg} onEscolher={setSeg} />
             </Peca>
-            <Peca nome="Escolha: combate" uso="Opções coladas, dentro dos cartões." onde=".cbt .seg em combate.css">
-              <div className="cbt"><div className="seg" role="group" aria-label="Lado">{[["aliado", "Aliado"], ["neutro", "Neutro"], ["inimigo", "Inimigo"]].map(([id, n]) => <button key={id} type="button" className="u" aria-pressed={seg === id} onClick={() => setSeg(id)}>{n}</button>)}</div></div>
-            </Peca>
-            <Peca nome="Campos de texto" uso="O primeiro é da ferramenta do mapa. O segundo, do Menu da mesa." onde=".jf-campo e .pt-campo">
+            <Peca nome="Campo de texto" uso="O campo único, reto. O segundo é da ferramenta do mapa." onde=".campo em src/styles/campo.css; .jf-campo">
+              <div className="cmp-campo"><input className="campo" aria-label="Campo" placeholder="Nome da campanha" /></div>
               <div className="rv-fp rv-fp--f cmp-fp cmp-campo"><input className="jf-campo" aria-label="Campo da ferramenta" placeholder="Nome da marcação" /></div>
-              <div className="og cmp-og cmp-campo"><input className="pt-campo" aria-label="Campo do Menu da mesa" placeholder="Nome da campanha" /></div>
             </Peca>
             <Peca nome="SeletorCor" uso="Escolher qualquer cor." onde="src/components/ui/SeletorCor.tsx">
               <button ref={amostra} type="button" className="cmp-cor" style={{ background: cor }} aria-label={`Cor ${cor}`} onClick={() => setCorAberta((v) => !v)} /><span>{cor}</span>
@@ -148,7 +147,7 @@ export function Componentes() {
 
           <Grupo id="estados">
             <Peca nome="Carregando" uso="Esqueleto para lista, linha para o resto." onde="src/features/vtt/painel/Estados.tsx"><div className="cmp-pilha"><EsqueletoLista /><EstadoCarregando /></div></Peca>
-            <Peca nome="Vazio" uso="A lista carregou e não tem nada." onde="EstadoVazio"><div className="cmp-pilha"><EstadoVazio>Nenhum personagem na campanha.</EstadoVazio></div></Peca>
+            <Peca nome="Vazio" uso="A lista carregou e não tem nada." onde="EstadoVazio"><div className="cmp-pilha"><EstadoVazio icone={<Users />} titulo="Nenhum personagem" descricao="A campanha ainda não tem personagens." /></div></Peca>
             <Peca nome="Erro de leitura" uso="Fica no lugar do conteúdo que não veio." onde="EstadoErro"><div className="cmp-pilha"><EstadoErro mensagem="Não deu para carregar os personagens." onTentarDeNovo={() => avisar("Personagens carregados.", "ok")} /></div></Peca>
           </Grupo>
 
@@ -235,7 +234,7 @@ function JanelaDaMesa({ onFechar }: { onFechar: () => void }) {
     <div className="og-fundo rc-cursor-scope" onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
       <CamadaModal fechar={onFechar} className="og og-ch cmp-janela" role="dialog" aria-modal="true" aria-label="Janela do Menu da mesa" tabIndex={-1}><div className="og-casco og-ch">
         <div className="og-janela-cab"><div className="og-marca"><div className="og-tag">{"// Mesa da campanha"}</div><h2>Configurações<span>.</span></h2></div><button type="button" className="og-quad cmp-fechar" aria-label="Fechar" onClick={onFechar}><X size={16} /></button></div>
-        <div className="cmp-janela-corpo"><label><span className="og-tag">Nome da campanha</span><input className="pt-campo" value={nome} onChange={(e) => setNome(e.target.value)} /></label></div>
+        <div className="cmp-janela-corpo"><label><span className="og-tag">Nome da campanha</span><input className="campo" value={nome} onChange={(e) => setNome(e.target.value)} /></label></div>
       </div></CamadaModal>
     </div>
   );

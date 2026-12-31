@@ -361,6 +361,5 @@ button.og-chip-p:hover { box-shadow: inset 0 0 0 1px var(--og-am); }
 .og-reg-campos { display: flex; gap: 14px; flex-wrap: wrap; }
 .og-reg-campos label { display: flex; flex-direction: column; gap: 6px; }
 .og-reg-campos .og-tag { color: var(--og-apagado); letter-spacing: .14em; }
-.og-reg-campos input { height: 36px; padding: 0 10px; background: #081925; border: 1px solid rgba(0, 212, 255, .3); color: var(--og-gelo); font: 500 14px var(--og-corpo); color-scheme: dark; outline: none; }
-.og-reg-campos input:focus { border-color: var(--og-am); }
+.og-reg-campos input { color-scheme: dark; }
 .og-reg-erro { margin: 16px 0 0; font: 500 13px var(--og-corpo); color: var(--og-perigo); }

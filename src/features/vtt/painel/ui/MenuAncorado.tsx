@@ -15,12 +15,15 @@
  * clampada ao viewport, fechamento por Esc/clique fora, navegação por
  * setas e devolução de foco ao âncora — com `preventScroll`, que é o
  * que impede o salto de rolagem que a spec manda corrigir.
+ *
+ * O desenho é o dos cartões da mesa: `Caixa` e `Linha`, dentro de `.cbt`.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
+import { Caixa, Linha } from "@/features/vtt/combate/Cartao";
 import { useDicaPortal } from "./DicaPortal";
 
 export interface ItemMenu {
@@ -34,7 +37,7 @@ export interface ItemMenu {
   desabilitado?: boolean;
   /** Cabeçalho de grupo antes deste item. */
   grupoAntes?: string;
-  /** Cor do símbolo no menu do compositor. */
+  /** Cor do símbolo: do ícone ou, sem ícone, do losango. */
   acento?: string;
   /** Item que liga e desliga: mostra o visto quando ligado. */
   ligado?: boolean;
@@ -46,13 +49,12 @@ export interface ItemMenu {
 const MARGEM = 8;
 
 /** O botão de um item, com a dica dele quando tem. */
-function BotaoDoItem({ dica: texto, onApontar, ...props }: Omit<ComponentProps<"button">, "onMouseEnter" | "onMouseLeave" | "onPointerDown"> & Pick<ItemMenu, "dica" | "onApontar">) {
+function BotaoDoItem({ dica: texto, onApontar, ...linha }: Omit<ComponentProps<typeof Linha>, "onMouseEnter" | "onMouseLeave" | "onPointerDown"> & Pick<ItemMenu, "dica" | "onApontar">) {
   const { alvo, dica } = useDicaPortal(texto, { lado: "direita", frase: true });
   return (
     <>
-      <button
-        type="button"
-        {...props}
+      <Linha
+        {...linha}
         onMouseEnter={(e) => { onApontar?.(true); if (texto) alvo.onMouseEnter(e); }}
         onMouseLeave={() => { onApontar?.(false); alvo.onMouseLeave(); }}
         onPointerDown={alvo.onPointerDown}
@@ -108,8 +110,8 @@ export function MenuAncorado({
     if (!aberto || !ancora) return;
     const r = ancora.getBoundingClientRect();
     const el = ref.current;
-    const alturaEstimada = el?.offsetHeight ?? Math.min(itens.length * (variante ? 40 : 30) + 16, 420);
-    const larguraEstimada = el?.offsetWidth ?? (variante === "autoria" ? 270 : variante === "visibilidade" ? 295 : 190);
+    const alturaEstimada = el?.offsetHeight ?? Math.min(itens.length * 46 + 2, 420);
+    const larguraEstimada = el?.offsetWidth ?? (variante ? 280 : 220);
     const abaixo = r.bottom + 6;
     const acima = r.top - alturaEstimada - 6;
     const cabeAbaixo = !variante && abaixo + alturaEstimada <= window.innerHeight - MARGEM;
@@ -223,53 +225,40 @@ export function MenuAncorado({
   return createPortal(
     <div
       ref={ref}
-      className={`pn-menu${variante ? ` pn-menu--${variante}` : ""}`}
+      className="cbt menu-ancorado"
+      data-variante={variante}
+      data-sem-icone={!itens.some((i) => i.icone || i.acento) || undefined}
       role="menu"
       aria-label={rotulo}
       style={{ left: pos.left, top: pos.top }}
       data-testid={testId}
     >
-      {itens.map((item) => (
-        <div key={item.id}>
-          {item.grupoAntes && <div className="pn-menu-cap">{item.grupoAntes}</div>}
-          <BotaoDoItem
-            dica={item.dica}
-            onApontar={item.onApontar}
-            role={item.ligado === undefined ? "menuitemradio" : "menuitemcheckbox"}
-            aria-checked={item.ligado ?? !!item.selecionado}
-            className={`pn-menu-item${variante ? " pn-menu-item--composer" : ""}`}
-            style={variante ? { ["--pn-menu-item-accent" as string]: item.acento ?? "#7f95b3" } : undefined}
-            disabled={item.desabilitado}
-            title={variante || comDescricao ? undefined : item.descricao}
-            data-com-descricao={comDescricao && item.descricao ? "true" : undefined}
-            onClick={() => {
-              item.onSelecionar();
-              fechar();
-            }}
-          >
-            {variante === "autoria" ? (
-              <>
-                <span className="pn-menu-diamante" aria-hidden="true" />
-                <span className="pn-menu-item-nome">{item.rotulo}</span>
-                <span className="pn-menu-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"><path d="M20 6 9 17l-5-5" /></svg></span>
-              </>
-            ) : variante === "visibilidade" ? (
-              <>
-                <span className="pn-menu-item-icone" aria-hidden="true">{item.icone}</span>
-                <span className="pn-menu-item-info"><span className="pn-menu-item-nome">{item.rotulo}</span><span className="pn-menu-item-desc">{item.descricao}</span></span>
-                <span className="pn-menu-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"><path d="M20 6 9 17l-5-5" /></svg></span>
-              </>
-            ) : <>{item.icone}
-            {comDescricao && item.descricao ? (
-              <span className="pn-menu-item-texto">
-                <span className="pn-menu-item-rotulo">{item.rotulo}</span>
-                <span className="pn-menu-item-desc">{item.descricao}</span>
-              </span>
-            ) : item.rotulo}
-            {item.ligado && <Check className="pn-menu-visto" strokeWidth={2.4} aria-hidden="true" />}</>}
-          </BotaoDoItem>
+      <Caixa className="mnu solto">
+        <div className="ls">
+          {itens.map((item) => (
+            <Fragment key={item.id}>
+              {item.grupoAntes && <div className="mh">{item.grupoAntes}</div>}
+              <BotaoDoItem
+                dica={item.dica}
+                onApontar={item.onApontar}
+                role={item.ligado === undefined ? "menuitemradio" : "menuitemcheckbox"}
+                aria-checked={item.ligado ?? !!item.selecionado}
+                icone={<span className="menu-ancorado-icone" style={item.acento ? { color: item.acento } : undefined} aria-hidden="true">{item.icone ?? (item.acento && <i />)}</span>}
+                nome={item.rotulo}
+                sub={comDescricao || variante === "visibilidade" ? item.descricao : undefined}
+                quebra
+                desligada={item.desabilitado}
+                title={variante || comDescricao ? undefined : item.descricao}
+                fim={(item.ligado ?? item.selecionado) ? <Check size={16} strokeWidth={2.2} aria-hidden="true" /> : null}
+                onClick={() => {
+                  item.onSelecionar();
+                  fechar();
+                }}
+              />
+            </Fragment>
+          ))}
         </div>
-      ))}
+      </Caixa>
     </div>,
     document.body,
   );

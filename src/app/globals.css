@@ -31,6 +31,7 @@
 @import "../styles/rolagem.css";
 /* O pack de botões. */
 @import "../styles/botoes.css";
+@import "../styles/campo.css";
 
 :root {
   color-scheme: dark;

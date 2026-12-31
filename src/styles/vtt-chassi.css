@@ -23,8 +23,7 @@
       botão — e o chrome é `#182338`. É o que devolve hierarquia.
 
    2. RAIO 2–3px. A mesa usava 6/8/10px e lia como cartão de dashboard.
-      O chassi da referência é reto, com chanfro angular opcional
-      (`rup-clip`), não com canto redondo.
+      O chassi da referência é reto, não com canto redondo.
 
    3. ACENTO SOFT A 9%, não 14%. Preenchimento mais discreto: a cor
       aparece na linha e no texto, não no fundo.
@@ -37,7 +36,6 @@
 
 .rv-mesa,
 .pn-jan,
-.pn-menu,
 .rv-modal-fundo,
 /* A gaveta de cenas é montada por portal no `body`, fora de `.rv-mesa`:
    ela é do TOPO DA TELA e dentro do palco herdaria a largura dele. Fora
@@ -124,8 +122,6 @@
   --rv-r-md: 0;
   --rv-r-xl: 0;
   --rv-r-pill: 999px;
-  --rv-notch: 10px;
-  --rv-notch-sm: 6px;
 
   /* ── Sombra ─────────────────────────────────────────────────── */
   --rv-shadow-win: 0 30px 70px rgba(0, 0, 0, 0.55);
@@ -134,35 +130,22 @@
 }
 
 /* =====================================================================
-   CHANFRO GLOBAL DO VTT
+   CANTO RETO EM TODO O VTT
 
-   As superfícies reais do VTT — controles, cards, menus, modais e
-   janelas — usam a geometria de `.rup-clip`: superior esquerdo e
-   inferior direito com raio de 4px; superior direito e inferior
-   esquerdo cortados. Filhos internos (ícones, SVGs, imagens, texto e wrappers)
-   ficam deliberadamente fora: chanfro pertence à CASCA, nunca ao seu
-   conteúdo. A dimensão continua vindo da escala consolidada entre
-   `rup-clip` e `rup-clip-sm`.
-   `corner-shape` faz a própria borda acompanhar o mesmo polígono;
-   diferente de aplicar `clip-path` cegamente, não amputa o fio, o
-   outline de foco nem a pintura dos estados hover/selecionado.
+   Controles, cards, menus, modais e janelas têm os quatro cantos retos.
+   O corte em dois cantos opostos, que esta regra aplicava, saiu em
+   31/12/2026: é a marca das peças antigas. Quem tem corte próprio (um
+   canto só, hexágono) o declara na própria folha.
 
    A lista repete as raízes acima porque menus, janelas, gavetas, modais
-   e dados são portais montados diretamente no `body`. Sem elas, só o
-   palco receberia a geometria e o mesmo componente mudaria de linguagem
-   ao sair para um portal.
-
-   Os recortes assimétricos já consolidados (`rup-clip` e os cards do
-   Console) continuam usando seu polígono próprio; esta regra não os
-   reinterpreta nem substitui suas diagonais reconstruídas. */
-:is(.pn-jan, .pn-menu, .rv-gaveta),
+   e dados são portais montados diretamente no `body`. */
+:is(.pn-jan, .rv-gaveta),
 :is(
   .rv-mesa,
   /* A rolagem da ficha mora no Console (fora da mesa) e tem que ter a
      mesma geometria da ferramenta Rolar Dados. */
   .rv-moldura-rolagem,
   .pn-jan,
-  .pn-menu,
   .rv-modal-fundo,
   .rv-gaveta,
   .rup-mesa-arena,
@@ -186,8 +169,7 @@
   .pn-cartao,
   .rv-pn-chat .pn-msg,
   .pn-card,
-  .pn-jan,
-  .pn-menu
+  .pn-jan
 ):not(:is(
   /* Gaveta do Montar: geometria própria, portada das pranchetas. */
   [class*="rv-mt-"],
@@ -212,17 +194,10 @@
   .rv-cena-palco,
   .rc-picker-fechar,
   .rc-arma-fechar,
-  /* Combate: canto reto em tudo; o que é chanfrado tem corte próprio (combate.css). */
+  /* Combate: o que é chanfrado tem corte próprio (combate.css). */
   .cbt *,
-  /* Pack de botões: canto reto (botoes.css). */
-  .botao,
-  /* O campo INTERNO da busca: a moldura é da caixa em volta
-     (`.rv-pn-busca`). Chanfrado, o corte do canto inferior esquerdo
-     recortava o pé do cursor de digitação, que parecia "subir". */
-  .rv-pn-busca-input,
   /* Marcadores (`vtt.css`): o anel é redondo, e os controles da
-     criação têm a geometria própria do desenho — só "Criar" é
-     chanfrado, com corte proporcional à altura dele. */
+     criação têm a geometria própria do desenho. */
   /* Abas do painel: peças da barra de ferramentas, chanfro só no canto (barra-compacta.css). */
   .rv-aba,
   .rv-mk-anel,
@@ -230,63 +205,12 @@
   .rv-mk-chip,
   .rv-mk-passo,
   .rv-mk-input,
-  .rv-mk-criar,
-  /* O compositor do HTML original tem popover e linhas retangulares. */
-  .pn-menu--autoria,
-  .pn-menu--visibilidade,
-  .pn-menu-item--composer
+  .rv-mk-criar
 )):not(button[aria-label]:has(svg)) {
-  /* ordem: superior esquerdo, superior direito, inferior direito,
-     inferior esquerdo — exatamente `rup-clip`. */
-  border-radius: 0 var(--rv-notch, 10px) 0 var(--rv-notch, 10px) !important;
-  corner-shape: round bevel round bevel;
+  border-radius: 0 !important;
 }
 
-/* Peças baixas: o corte fixo de 10px chegava a 40–70% da altura e
-   comia o rótulo. Aqui o chanfro acompanha a altura (~¼ dela), na
-   mesma proporção que a área autenticada já usa. */
-/* ── O PADRÃO DO CORTE É POR TIPO, não 10px para tudo ─────────────
-   Os 10px de `--rv-notch` servem às SUPERFÍCIES (cartão, janela, menu,
-   modal). Um CONTROLE tem 24–32px de altura, e 10px comia um terço dele
-   — o que obrigava cada botão novo a entrar na lista de exceções abaixo.
-   Agora controle nasce com 7px; superfície continua com 10px.
-
-   `:where()` zera a especificidade: qualquer exceção por classe abaixo
-   (ex.: `.rv-dados-tabs button`, 10px nas abas de 50px) continua
-   ganhando. Só ajuste aqui um controle GRANDE (>40px) ou MUITO pequeno
-   (<20px); os do meio já saem certos. */
-:where(.rv-mesa, .rv-moldura-rolagem, .pn-jan, .pn-menu, .rv-modal-fundo, .rv-gaveta, .rup-mesa-arena, .rv-mesa-dados-overlay)
-  :where(button, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemradio"]) {
-  --rv-notch: 7px;
-}
-
-.pn-cartao-expandir { --rv-notch: 5px; } /* 21px */
-.pn-chipbtn { --rv-notch: 6px; }         /* 26px */
-.rv-cena-chip { --rv-notch: 8px; }  /* 28–29px — Nova cena, Arquivo, Reagrupar */
-.rv-pasta-degrau { --rv-notch: 7px; }    /* 27px — trilha de pastas */
-.rv-pasta-nome { --rv-notch: 4px; }      /* 15px — nome da pasta na árvore */
-.rv-cena-busca-casca { --rv-notch: 7px; } /* 29px — Abrir Personagens… */
-.rv-pn-input { --rv-notch: 6px; }            /* ~22px — campos compactos do painel */
-.pn-dialogo .rv-pn-input { --rv-notch: 7px; } /* ~30px — campo dos diálogos (Nome…) */
-/* Toda superfície de rolagem (ferramenta Rolar Dados, rolagem da ficha,
-   bandeja do chat): os controles não têm
-   classe própria, então o corte é herdado da raiz — 7px pra seletores,
-   stepper, campo de CD e o botão de rolar (30–38px); 6px nos pares
-   baixos de 25px (visibilidade, Somar/Maior). */
-.rv-dados-painel,
-.rv-moldura-rolagem,
-.rv-bandeja-casca { --rv-notch: 7px; }  /* ferramenta, rolagem da ficha, bandeja do chat */
-.rv-dados-visib button,
-.rv-dados-modo button { --rv-notch: 6px; }
-.rv-dados-tabs button { --rv-notch: 10px; }  /* abas do topo: 50px, corte padrão */
-/* A moldura das abas herdava os 7px do painel (`.rv-dados-painel`) e
-   ficava com um corte menor que o das abas que ela abraça. */
-.rv-dados-tabs { --rv-notch: 10px; }
-
-/* Caixas compostas só por ícone são exceção deliberada. O pictograma
-   já concentra toda a leitura dentro de uma área pequena; chanfrar a
-   caixa em volta reduz área útil e cria ruído. Inclui os dois trilhos,
-   controles de janela e ações quadradas de fechar/trocar. */
+/* Botões só de ícone. */
 .rv-ferr-btn,
 .rc-tabrail-btn,
 .rc-winbtn,
@@ -303,21 +227,6 @@
   corner-shape: round !important;
 }
 
-/* A variante compacta já consolidada continua em 6px. A especificidade
-   e o `!important` existem somente para vencer a normalização global
-   acima sem depender da ordem em que a folha do componente é carregada. */
-:is(
-  .rv-mesa,
-  .pn-jan,
-  .pn-menu,
-  .rv-modal-fundo,
-  .rv-gaveta,
-  .rup-mesa-arena,
-  .rv-mesa-dados-overlay
-) .rup-clip-sm {
-  border-radius: 0 var(--rv-notch-sm, 6px) 2px var(--rv-notch-sm, 6px) !important;
-}
-
 /* =====================================================================
    UTILITÁRIOS — as regras `rup-*` do estudo, trazidas para o
    repositório.
@@ -332,7 +241,6 @@
 /* Barra de rolagem invisível até o hover (o desenho vem de `rolagem.css`). */
 :is(.rup-scroll, .rv-jan-corpo, .rv-fp-corpo, .pn-jan-corpo, .rv-modal-corpo):not(:hover) { --rolagem-parada: transparent; }
 
-/* Chanfro angular do chassi. */
 /* ── VÉU DE ROLAGEM ──────────────────────────────────────────────────
    O degradê nas pontas de uma lista que rola: diz que há mais conteúdo
    sem depender de a barra de rolagem ser notada.
@@ -379,15 +287,6 @@
    fim não há nada abaixo — e um véu permanente ali vira vinheta. */
 [data-inicio]::before,
 [data-fim]::after { opacity: 0; }
-
-.rup-clip {
-  border-radius: 0 0 0 0;
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-}
-.rup-clip-sm {
-  border-radius: 0 0 0 0;
-  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
-}
 
 /* Animações da bandeja de dados. */
 @keyframes rup-land {
@@ -586,13 +485,8 @@
   border-radius: 0 !important;
 }
 
-/* Botão Rolar: só o chanfro, sem o arredondado dos outros cantos. */
-.rv-botao-rolar:not(#_) { border-radius: 0 var(--rv-notch, 12px) !important; }
-
-/* Dentro das janelas de ferramenta (e da rolagem da ficha): controles SEM
-   chanfro — seletores, campos, steppers, blocos de opção, segmentados e
-   botões internos. A moldura da janela mantém o corte, e o botão Rolar
-   (ação principal) também. `:not(#_)` só vence a regra geral do chassi. */
+/* Dentro das janelas de ferramenta (e da rolagem da ficha), as opções e o
+   controle de número também são retos. `:not(#_)` vence as folhas de cada janela. */
 :is(.rv-fp, .rv-moldura-rolagem)
   :is(button, input, select, textarea, [role="button"], [role="radio"], [role="option"], .rv-numero-controle):not(.rv-botao-rolar):not([role="tab"]):not(.rv-dados-tabs button):not(.rv-fp-fechar):not(#_):not(#_) {
   corner-shape: round !important;

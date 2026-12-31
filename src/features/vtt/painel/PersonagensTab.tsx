@@ -57,7 +57,7 @@ import {
 } from "lucide-react";
 import { MenuContextual, type ItemMenuContextual } from "../shell/MenuContextual";
 import { BotaoAba, BuscaDiretorio, CabecalhoGrupo, LinhaDiretorio, RodapeAcoes } from "./Diretorio";
-import { EsqueletoLista, EstadoCarregando, EstadoErro, EstadoVazio } from "./Estados";
+import { EsqueletoLista, EstadoCarregando, EstadoErro } from "./Estados";
 import { BotaoTecnico, SecaoDossie } from "./ui/primitivas";
 import { PedidosEntrada } from "./PedidosEntrada";
 import {
@@ -1172,7 +1172,7 @@ export function PersonagensTab({
 
                       <SecaoDossie n="03" titulo="Condições">
                         {previaAtual.condicoesAtivas.length === 0 ? (
-                          <EstadoVazio>Sem condições ativas.</EstadoVazio>
+                          <p className="rv-fg-nada">Sem condições ativas.</p>
                         ) : (
                           <div className="rv-fg-chips">
                             {previaAtual.condicoesAtivas.map((c, i) => (

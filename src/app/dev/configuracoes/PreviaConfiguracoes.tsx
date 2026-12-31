@@ -8,6 +8,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ImageUp, Pencil, X } from "lucide-react";
+import { Opcoes } from "@/features/vtt/painel/ui/Opcoes";
 import { SwitchVtt } from "@/features/campanhas/global/SwitchVtt";
 import { RANKINGS_V12, REGIOES_V12, type RankingV12, type RegiaoIdV12 } from "@/lib/rulesetV12";
 
@@ -92,11 +93,7 @@ function BotoesDaCapa({ r, sobre }: { r: Rascunho; sobre?: boolean }) {
 
 function Rankings({ r }: { r: Rascunho }) {
   return (
-    <div className="pt-chips dcf-ranks" role="group" aria-label="Ranking em que os personagens começam">
-      {RANKINGS_V12.map((rank) => (
-        <button key={rank} type="button" aria-pressed={r.ranking === rank} className="pt-chip" onClick={() => r.mudarRanking(rank)}>{rank}</button>
-      ))}
-    </div>
+    <Opcoes rotulo="Ranking em que os personagens começam" iguais opcoes={RANKINGS_V12.map((rank) => [rank, rank] as const)} escolhida={r.ranking} onEscolher={r.mudarRanking} />
   );
 }
 
@@ -106,9 +103,7 @@ function Secao({ nome }: { nome: string }) {
 
 function Chips<T extends string>({ nome, opcoes, valor, onMudar }: { nome: string; opcoes: readonly (readonly [T, string])[]; valor: T; onMudar: (v: T) => void }) {
   return (
-    <div className="pt-chips" role="group" aria-label={nome}>
-      {opcoes.map(([id, rotulo]) => <button key={id} type="button" aria-pressed={valor === id} className="pt-chip" onClick={() => onMudar(id)}>{rotulo}</button>)}
-    </div>
+    <Opcoes rotulo={nome} opcoes={opcoes} escolhida={valor} onEscolher={onMudar} />
   );
 }
 

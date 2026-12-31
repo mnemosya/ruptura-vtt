@@ -4,7 +4,7 @@
 .rc-body:has(> .rc-casca) { padding: 0; }
 .rc-casca { position: relative; flex: 1; width: 100%; min-height: 0; overflow: hidden; container-type: inline-size; }
 .rc-casca > .mo-boot-stage { position: relative; height: 100%; }
-.rc-casca > .rv-pn-estado { margin: 16px; }
+.rc-casca > .rv-pn-falha { margin: 16px; }
 /* As medidas da grade de `.pf-aba`. */
 .rc-casca > .pf-id { position: absolute; top: 0; left: 0; width: clamp(252px, 100% - 512px, 320px); height: max(100%, 868px); }
 .rc-casca > .pf-id ~ .mo-boot-stage { padding-left: clamp(252px, 100% - 512px, 320px); }

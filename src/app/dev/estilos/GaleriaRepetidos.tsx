@@ -177,7 +177,6 @@ const BOTOES: Botao[] = [
   { c: "pn-jan-btn", n: 3, sis: "pn", folha: "vtt-chassi.css", papel: "Fechar janela interna", icone: "X" },
   { c: "pn-chipbtn", n: 3, sis: "pn", folha: "painel.css", papel: "Chip clicável do composer", rotulo: "Mesa" },
   { c: "pn-jan-dock", n: 1, sis: "pn", folha: "painel.css", papel: "Atalho para reabrir janela minimizada", rotulo: "Console" },
-  { c: "pn-menu-item", n: 1, sis: "pn", folha: "painel.css", papel: "Item do menu ancorado", rotulo: "Abrir ficha" },
   { c: "pn-cartao-expandir", n: 1, sis: "pn", folha: "painel.css", papel: "Abrir os detalhes de um card do feed", rotulo: "[ + ]" },
   { c: "pn-composer-enviar", pai: "rv-pn-chat", n: 1, sis: "pn", folha: "painel.css", papel: "Enviar mensagem", icone: "Send" },
   { c: "rc-ghost", n: 9, sis: "rc", folha: "console.css", papel: "Botão discreto do Console", rotulo: "Tentar de novo", nota: "“Botão discreto reutilizável”, diz a folha — é o BotaoTecnico do Console, sem componente." },
@@ -388,8 +387,8 @@ export function RepetidosEstados() {
         <code>Estados.tsx</code>, e só dentro do painel do VTT.
       </p>
       <Fileira titulo="Vazio e erro" contagem="5 de 33">
-        <Especime classe="rv-pn-estado" folha="_painel/painel.css" raiz="rv-painel" nota="Tem componente: EstadoVazio / EstadoErro / EstadoCarregando.">
-          <p className="rv-pn-estado rv-pn-estado--vazio">Nenhuma mensagem ainda.</p>
+        <Especime classe="rv-pn-estado" folha="_painel/painel.css" raiz="rv-painel" nota="Tem componente: EstadoCarregando.">
+          <p className="rv-pn-estado">Carregando…</p>
         </Especime>
         <EspecimeIsolado classe="rm-vazio · rm-erro" folha="styles/mesa.css" sistema="mesa" familia="estados" altura={100} />
         <EspecimeIsolado classe="ra-empty" folha="styles/app.css" sistema="app" familia="estados" altura={170} />

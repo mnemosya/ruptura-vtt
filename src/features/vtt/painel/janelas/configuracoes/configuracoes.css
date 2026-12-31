@@ -1,7 +1,7 @@
 /* CONFIGURAÇÕES DA MESA — direção A do estudo em /dev/configuracoes: o
    cartão da campanha no topo (o nome se escreve em cima da capa) e os
-   ajustes embaixo. A moldura, o campo e os chips são os de Participantes
-   e do Organizador (`organizador.css`, `participantes.css`). */
+   ajustes embaixo. A moldura é a de Participantes e do Organizador
+   (`organizador.css`); as opções são `Opcoes` e o campo é `.campo`. */
 
 .og.cfg { width: min(820px, calc(100vw - 48px)); height: auto; max-height: calc(100dvh - 48px); }
 .og.cfg[data-simples] { width: min(560px, calc(100vw - 48px)); }
@@ -14,8 +14,6 @@
 /* Comuns às duas. */
 .cfg-rotulo { color: var(--og-apagado); letter-spacing: .16em; }
 .cfg-grupo { display: flex; flex-direction: column; gap: 8px; }
-.cfg-ranks { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
-.cfg-ranks .pt-chip { height: 36px; padding: 0; justify-content: center; font: 700 13px var(--og-display); }
 
 /* ── A · O cartão da campanha ── */
 .cfg-a { display: flex; flex-direction: column; }
@@ -52,7 +50,6 @@
 /* O fio é translúcido: sem o clip, a última fileira da arte aparecia por baixo dele. */
 .cfg-a-capa { border-bottom: 1px solid rgba(0, 212, 255, .1); background-clip: padding-box; }
 .cfg-sobre { font-size: 12px; line-height: 1.4; color: var(--og-faint); }
-.cfg-grupo .pt-chip { height: 36px; padding: 0 14px; }
 
 /* ── A com o que pode entrar ── */
 /* Altura fixa: a janela não muda de tamanho ao trocar de parte; o que passar rola por dentro. */

@@ -553,15 +553,13 @@ export function MolduraRolagem({ indice, codigo, titulo, modo, acento = ACCENTS.
       role="group"
       aria-label={titulo}
       data-testid={testId}
-      // Chanfro das janelas da mesa: o raio está aqui, o `corner-shape`
-      // (que o React não tipa) vem da classe, em console.css.
       className="rv-moldura-rolagem"
       style={{
         transform: `translate(${desloc.x}px, ${desloc.y}px)`,
         position: "relative", width: `min(${largura}px, calc(100vw - 32px))`,
         maxHeight: "min(660px, calc(100dvh - 32px))",
         display: "flex", flexDirection: "column", overflow: "hidden",
-        paddingLeft: 36, borderRadius: "0 10px 0 10px",
+        paddingLeft: 36, borderRadius: 0,
         background: "linear-gradient(160deg, var(--fj-fundo-4, #0b1424), var(--fj-fundo-2, #080e19))",
         border: "1px solid var(--fj-fundo-6, #182338)",
         boxShadow: "0 30px 70px rgba(0, 0, 0, 0.55)",
@@ -1093,8 +1091,6 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
         transition: batendo ? "none" : "transform .09s ease-out, color .12s, background .15s, border-color .12s",
         boxShadow: brilho > 0 ? `0 0 ${brilho}px ${corCarga}55, 0 0 ${brilho * 2}px ${corCarga}18` : undefined,
         touchAction: "none", userSelect: "none", ...skin,
-        // Chanfro maior que o padrão dos controles (7px): é o botão principal.
-        ["--rv-notch" as string]: "12px",
       };
   const classeBotao = variante === "ficha" || variante === "acao"
     ? `${variante === "ficha" ? "botao botao--solid botao--neutro" : "botao"}${noMaximo ? " rup-charge-shake" : ""}`

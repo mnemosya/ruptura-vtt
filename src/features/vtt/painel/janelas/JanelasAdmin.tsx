@@ -83,9 +83,7 @@ export function JanelaAcessoPersonagem({
       {!dados ? (
         <EstadoCarregando />
       ) : dados.jogadores.length === 0 ? (
-        <EstadoVazio testId="painel-acesso-vazio">
-          Nenhum jogador participa desta campanha ainda. Convide alguém em “Jogadores e convites”.
-        </EstadoVazio>
+        <EstadoVazio icone={<UserRound />} titulo="Nenhum jogador" descricao="Convide alguém em Participantes para dar acesso a este personagem." testId="painel-acesso-vazio" />
       ) : (
         <>
           <div className="rv-perm-cab">
@@ -138,7 +136,7 @@ export function JanelaAcessoPersonagem({
           />
 
           {dados.controladores.length === 0 ? (
-            <EstadoVazio testId="painel-acesso-ninguem">Ninguém tem acesso a este personagem ainda.</EstadoVazio>
+            <EstadoVazio icone={<ShieldCheck />} titulo="Ninguém tem acesso" descricao="Só você abre este personagem. Use Adicionar para escolher um jogador." testId="painel-acesso-ninguem" />
           ) : (
             <ul className="rv-pn-lista" style={{ marginTop: 10 }} data-testid="painel-acesso-lista">
               {dados.controladores.map((c) => {

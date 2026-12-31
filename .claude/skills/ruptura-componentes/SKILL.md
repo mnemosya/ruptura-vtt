@@ -18,18 +18,21 @@ O Ruptura já tem uma peça para quase todo controle. O erro que mais se repete 
 
 Todas estão montadas em `/dev/componentes`.
 
+**Canto reto.** Caixa, campo, opção e botão têm os quatro cantos retos. Dois cantos opostos cortados são a marca de peça antiga: a regra geral que fazia isso saiu de `vtt-chassi.css` em 31/12/2026, e não deve voltar numa folha própria. Estar em uso não prova que uma peça é atual; quando a autora disser que uma é velha, ela é, e a troca vai nas telas e nesta tabela.
+
 | Preciso de | Use | Onde |
 |---|---|---|
 | Botão | classe `.botao` e variantes | `src/styles/botoes.css`, prévia em `/dev/botoes` |
 | Botão de rolar dado | `BotaoDeRolar` (segurar carrega a força) | `src/features/vtt/combate/mao.tsx` |
 | Liga/desliga | `SwitchVtt` (`quadrado` nas ferramentas) | `src/features/campanhas/global/SwitchVtt.tsx` |
 | Slider | `label.jf-faixa` + `--jf-p` | `src/features/vtt/tema/janelas-f.css`; exemplo em `painel/ImagensTab.tsx` |
-| Escolha entre poucas opções | depende da família: veja abaixo | |
+| Escolha entre poucas opções | `Opcoes`; na ferramenta do mapa, `.jf-tile` | `src/features/vtt/painel/ui/Opcoes.tsx` |
+| Campo de texto | classe `.campo` | `src/styles/campo.css` |
 | Lista longa de opções | lista que rola, sem botão de "outras" | `src/features/vtt/combate/ListaDePericias.tsx` |
 | Cor | `SeletorCor` | `src/components/ui/SeletorCor.tsx` |
 | Dica (tooltip) | `useDicaPortal` | `src/features/vtt/painel/ui/DicaPortal.tsx` |
 | Recusa, falha, estado da mesa | `avisar(frase)` ou `Aviso` em `AvisosNoTopo` | `src/components/ui/` |
-| Vazio, carregando, erro de leitura | `EstadoVazio`, `EsqueletoLista`, `EstadoErro`… | `src/features/vtt/painel/Estados.tsx` |
+| Vazio, carregando, erro de leitura | `EstadoVazio` (ícone, título, frase), `EsqueletoLista`, `EstadoErro` | `src/features/vtt/painel/Estados.tsx` |
 | Menu do botão direito | `MenuContextual` | `src/features/vtt/shell/MenuContextual.tsx` |
 | Menu preso a um botão, no lugar de `<select>` | `MenuAncorado` | `src/features/vtt/painel/ui/MenuAncorado.tsx` |
 | Pedir um texto ou confirmar | `DialogoTexto`, `DialogoConfirmar` | `src/features/vtt/painel/ui/Dialogo.tsx` |
@@ -71,9 +74,9 @@ Cada lugar da mesa tem uma moldura. Misturar as famílias é o que faz uma janel
 
 | Onde abre | Moldura | Escolha | Campo |
 |---|---|---|---|
-| Menu da mesa (Configurações, Participantes, Organizador) | `.og-fundo` > `.og.og-ch` > `.og-casco.og-ch` > `.og-janela-cab` | `.pt-chip` com `aria-pressed` | `.pt-campo` |
+| Menu da mesa (Configurações, Participantes, Organizador) | `.og-fundo` > `.og.og-ch` > `.og-casco.og-ch` > `.og-janela-cab` | `Opcoes` | `.campo` |
 | Ferramenta do mapa (medir, áreas, objetos…) | `JanelaFerramenta` | `.jf-tile` | ver `janelas-f.css` |
-| Cartão, menu e faixa do combate e do mapa | `Caixa`, `Cabecalho`, `Linha` de `combate/Cartao.tsx` | `.seg` com `aria-pressed` | |
+| Cartão, menu e faixa do combate e do mapa | `Caixa`, `Cabecalho`, `Linha` de `combate/Cartao.tsx` | `.seg` com `aria-pressed` | `.campo` |
 | Ficha do personagem | `JanelaFicha`, sobre `ModalFichaHud` | ver a janela vizinha | |
 
 - Família `og`: o modelo atual é `painel/janelas/configuracoes/JanelaConfiguracoes.tsx`. Importe `organizador.css` e `participantes.css`, e não recrie os valores. Rótulo é `.og-tag`; fechar é `.og-quad`.
@@ -91,7 +94,7 @@ Cada lugar da mesa tem uma moldura. Misturar as famílias é o que faz uma janel
 
 - O que a mesa recusou ou não conseguiu fazer: `avisar("Frase.")`. Sai no topo, por cima de tudo, e some sozinho.
 - Estado que dura (pausa, sem conexão): `<Aviso tom rotulo>` como filho de `AvisosNoTopo`.
-- Falha de **leitura** fica no lugar do conteúdo que não veio, com "Tentar de novo" (`EstadoErro`).
+- Falha de **leitura** fica no lugar do conteúdo que não veio: `EstadoErro`, com "Tentar de novo". Vazio dentro de uma seção pequena é só uma frase, sem o hexágono.
 - Nada de pílula arredondada, aviso no rodapé ou caixa vermelha dentro da janela.
 
 ## Regras de CSS que quebram fácil

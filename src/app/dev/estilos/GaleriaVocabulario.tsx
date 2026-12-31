@@ -25,7 +25,7 @@ import {
   type Acento,
 } from "@/features/vtt/painel/ui/primitivas";
 import {
-  EstadoCarregando, EstadoConectando, EstadoErro, EstadoIndisponivel, EstadoVazio,
+  EstadoCarregando, EstadoErro, EstadoVazio,
 } from "@/features/vtt/painel/Estados";
 import {
   BotaoAba, BuscaDiretorio, CabecalhoGrupo, LinhaDiretorio, RodapeAcoes,
@@ -160,9 +160,7 @@ export function VitrineEstados() {
   return (
     <div className="rv-painel gal-vitrine">
       <Bancada nome="EstadoCarregando"><EstadoCarregando /></Bancada>
-      <Bancada nome="EstadoConectando"><EstadoConectando /></Bancada>
-      <Bancada nome="EstadoVazio"><EstadoVazio>Nenhuma mensagem nesta mesa ainda.</EstadoVazio></Bancada>
-      <Bancada nome="EstadoIndisponivel"><EstadoIndisponivel>Tempo real indisponível — recarregue a página.</EstadoIndisponivel></Bancada>
+      <Bancada nome="EstadoVazio"><EstadoVazio icone={<Package />} titulo="Nenhuma mensagem" descricao="As conversas da mesa aparecem aqui." /></Bancada>
       <Bancada nome="EstadoErro" nota="com e sem a ação de tentar de novo">
         <div className="gal-empilha">
           <EstadoErro mensagem="Falha ao carregar o compêndio da mesa." onTentarDeNovo={SEM_EFEITO} />
@@ -235,14 +233,13 @@ export function VitrineSobreposicoes() {
         />
       </Bancada>
 
-      <Bancada nome="DialogoConfirmar" nota="acento perigo para o que não volta atrás">
+      <Bancada nome="DialogoConfirmar" nota="para o que não volta atrás">
         <BotaoTecnico acento="perigo" onClick={() => setQual("confirmar")}>Abrir</BotaoTecnico>
         <DialogoConfirmar
           aberto={qual === "confirmar"}
           titulo="Encerrar a cena"
           mensagem="Efeitos de cena expiram e a Ruptura pendente é cobrada. Não dá pra desfazer."
           rotuloConfirmar="Encerrar"
-          acento="perigo"
           onConfirmar={() => setQual(null)}
           onCancelar={() => setQual(null)}
         />

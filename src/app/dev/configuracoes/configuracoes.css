@@ -20,7 +20,6 @@
 .dcf-rotulo { color: var(--og-apagado); letter-spacing: .16em; }
 .dcf-grupo { display: flex; flex-direction: column; gap: 8px; }
 .dcf-ranks { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
-.dcf-ranks .pt-chip { height: 36px; padding: 0; justify-content: center; font: 700 13px var(--og-display); }
 
 /* ── A · O cartão da campanha ── */
 .dcf-a { display: flex; flex-direction: column; }
@@ -57,7 +56,6 @@
 /* O fio é translúcido: sem o clip, a última fileira da arte aparecia por baixo dele. */
 .dcf-a-capa { border-bottom: 1px solid rgba(0, 212, 255, .1); background-clip: padding-box; }
 .dcf-sobre { font-size: 12px; line-height: 1.4; color: var(--og-faint); }
-.dcf-grupo .pt-chip { height: 36px; padding: 0 14px; }
 
 /* ── A com o que pode entrar ── */
 /* Altura fixa: a janela não muda de tamanho ao trocar de parte; o que passar rola por dentro. */

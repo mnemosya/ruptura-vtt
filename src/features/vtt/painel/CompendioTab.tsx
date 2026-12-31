@@ -12,7 +12,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import Image from "next/image";
-import { ArrowUpRight, BookOpen, CloudDownload, Loader2 } from "lucide-react";
+import { ArrowUpRight, BookOpen, CloudDownload, Loader2, Search } from "lucide-react";
 import { tituloCapitulo } from "@/features/compendio/modelo";
 import { ultimoLidoNoLivro } from "@/features/compendio/ultimoLido";
 import { BotaoParteLivro } from "@/features/compendio/BotaoParteLivro";
@@ -123,11 +123,11 @@ export function CompendioTab({
       <div className="rv-pn-scroll rv-pn-scroll--comp">
         {(estado.fase === "ocioso" || estado.fase === "carregando") && <EsqueletoLista forma="linha" rotulo="Carregando o livro" />}
         {estado.fase === "erro" && <EstadoErro mensagem={estado.mensagem} />}
-        {estado.fase === "pronto" && linhas.length === 0 && <EstadoVazio>O livro ainda não foi sincronizado.</EstadoVazio>}
+        {estado.fase === "pronto" && linhas.length === 0 && <EstadoVazio icone={<BookOpen />} titulo="Livro indisponível" descricao="O livro ainda não foi sincronizado." />}
 
         {estado.fase === "pronto" && buscando && (
           resultados.length === 0 ? (
-            <EstadoVazio>Nada encontrado em títulos e verbetes. A busca no texto completo fica dentro do livro.</EstadoVazio>
+            <EstadoVazio icone={<Search />} titulo="Nada encontrado" descricao="Esta busca olha títulos e verbetes. A do texto completo fica dentro do livro." />
           ) : (
             <ul className="rv-pn-lista">
               {resultados.map((r, i) => r.tipo !== "texto" && (

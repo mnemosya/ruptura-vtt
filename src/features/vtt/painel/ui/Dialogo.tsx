@@ -10,16 +10,16 @@
  * bloqueiam a thread — congelando mapa, Realtime e animações enquanto
  * estão abertos.
  *
- * Estes vivem na mesma moldura das janelas internas: portal, foco
+ * Estes usam o cartão da mesa (`Caixa` e `Cabecalho`): portal, foco
  * contido, Esc para cancelar, Enter para confirmar, e o foco devolvido
  * ao abridor com `preventScroll`.
  */
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useCamada } from "@/hooks/camadas";
-import { BotaoTecnico } from "./primitivas";
-import type { Acento } from "./primitivas";
+import { SwitchVtt } from "@/features/campanhas/global/SwitchVtt";
+import { Cabecalho, Caixa } from "@/features/vtt/combate/Cartao";
 import { ehEnter } from "@/components/ui/teclado";
 
 function useMoldura(aoFechar: () => void, aberto: boolean) {
@@ -42,6 +42,29 @@ function useMoldura(aoFechar: () => void, aberto: boolean) {
   useCamada({ aberta: aberto, fechar, raiz: ref, modal: true });
 
   return { ref, fechar, montado };
+}
+
+/** O cartão dos dois diálogos: título com o ✕, o conteúdo e dois botões iguais. */
+function CartaoDialogo({ raiz, papel, titulo, rotuloConfirmar, perigo, desabilitado, onConfirmar, onFechar, testId, children }: {
+  raiz: RefObject<HTMLDivElement | null>; papel: "dialog" | "alertdialog"; titulo: string; rotuloConfirmar: string;
+  perigo?: boolean; desabilitado?: boolean; onConfirmar: () => void; onFechar: () => void; testId?: string; children: ReactNode;
+}) {
+  return createPortal(
+    <>
+      <div className="pn-jan-fundo" role="presentation" onClick={onFechar} />
+      <div ref={raiz} className="cbt dialogo" role={papel} aria-modal="true" aria-label={titulo} data-testid={testId}>
+        <Caixa>
+          <Cabecalho titulo={titulo} onFechar={onFechar} />
+          {children}
+          <div className="dialogo-acoes">
+            <button type="button" className="botao botao--neutro botao--outline botao--m" onClick={onFechar} data-testid="painel-dialogo-cancelar">Cancelar</button>
+            <button type="button" className={`botao botao--m${perigo ? " botao--vermelho" : ""}`} onClick={onConfirmar} disabled={desabilitado} data-testid="painel-dialogo-confirmar">{rotuloConfirmar}</button>
+          </div>
+        </Caixa>
+      </div>
+    </>,
+    document.body,
+  );
 }
 
 /** Pedido de TEXTO — o que era `window.prompt`. */
@@ -74,8 +97,6 @@ export function DialogoTexto({
   const [marcado, setMarcado] = useState(marcacao?.inicial ?? false);
   const enviando = useRef(false);
   const campoRef = useRef<HTMLInputElement>(null);
-  const idCampo = useId();
-  const idTitulo = useId();
 
   useEffect(() => {
     if (!aberto) { enviando.current = false; return; }
@@ -104,57 +125,26 @@ export function DialogoTexto({
     onConfirmar(v, marcado);
   };
 
-  return createPortal(
-    <>
-      <div className="pn-jan-fundo" role="presentation" onClick={fechar} />
-      <div
-        ref={ref}
-        className="pn-jan pn-dialogo"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={idTitulo}
-        data-testid={testId}
-      >
-        <div className="pn-jan-top">
-          <span className="pn-jan-titulo" id={idTitulo}>{titulo}</span>
-        </div>
-        <div className="pn-jan-corpo">
-          <label className="rv-pn-campo" style={{ marginTop: 0 }} htmlFor={idCampo}>
-            <span>{rotulo}</span>
-            <input
-              id={idCampo}
-              ref={campoRef}
-              className="rv-pn-input"
-              value={valor}
-              placeholder={placeholder}
-              onChange={(e) => setValor(e.target.value)}
-              onKeyDown={(e) => {
-                if (ehEnter(e)) {
-                  e.preventDefault();
-                  confirmar();
-                }
-              }}
-              data-testid="painel-dialogo-campo"
-            />
-          </label>
-          {marcacao && (
-            <label className="rv-pn-check" style={{ marginTop: 10 }}>
-              <input type="checkbox" checked={marcado} onChange={(e) => setMarcado(e.target.checked)} data-testid="painel-dialogo-marcacao" />
-              {marcacao.rotulo}
-            </label>
-          )}
-        </div>
-        <div className="pn-dialogo-acoes">
-          <BotaoTecnico acento="neutro" onClick={fechar} testId="painel-dialogo-cancelar">
-            Cancelar
-          </BotaoTecnico>
-          <BotaoTecnico acento="cy" onClick={confirmar} desabilitado={!valor.trim()} testId="painel-dialogo-confirmar">
-            {rotuloConfirmar}
-          </BotaoTecnico>
-        </div>
-      </div>
-    </>,
-    document.body,
+  return (
+    <CartaoDialogo raiz={ref} papel="dialog" titulo={titulo} rotuloConfirmar={rotuloConfirmar} desabilitado={!valor.trim()}
+      onConfirmar={confirmar} onFechar={fechar} testId={testId}>
+      <input
+        ref={campoRef}
+        className="campo"
+        aria-label={rotulo}
+        value={valor}
+        placeholder={placeholder ?? rotulo}
+        onChange={(e) => setValor(e.target.value)}
+        onKeyDown={(e) => {
+          if (ehEnter(e)) {
+            e.preventDefault();
+            confirmar();
+          }
+        }}
+        data-testid="painel-dialogo-campo"
+      />
+      {marcacao && <SwitchVtt rotulo={marcacao.rotulo} checked={marcado} onChange={setMarcado} testId="painel-dialogo-marcacao" />}
+    </CartaoDialogo>
   );
 }
 
@@ -164,7 +154,6 @@ export function DialogoConfirmar({
   titulo,
   mensagem,
   rotuloConfirmar = "Confirmar",
-  acento = "perigo",
   onConfirmar,
   onCancelar,
   testId,
@@ -173,13 +162,11 @@ export function DialogoConfirmar({
   titulo: string;
   mensagem: ReactNode;
   rotuloConfirmar?: string;
-  acento?: Acento;
   onConfirmar: () => void;
   onCancelar: () => void;
   testId?: string;
 }) {
   const { ref, fechar, montado } = useMoldura(onCancelar, aberto);
-  const idTitulo = useId();
 
   useEffect(() => {
     if (!aberto) return;
@@ -191,33 +178,10 @@ export function DialogoConfirmar({
 
   if (!aberto || !montado) return null;
 
-  return createPortal(
-    <>
-      <div className="pn-jan-fundo" role="presentation" onClick={fechar} />
-      <div ref={ref} className="pn-jan pn-dialogo" role="alertdialog" aria-modal="true" aria-labelledby={idTitulo} data-testid={testId}>
-        <div className="pn-jan-top">
-          <span className="pn-jan-titulo" id={idTitulo}>{titulo}</span>
-        </div>
-        <div className="pn-jan-corpo">
-          <p className="pn-texto">{mensagem}</p>
-        </div>
-        <div className="pn-dialogo-acoes">
-          <BotaoTecnico acento="neutro" onClick={fechar} testId="painel-dialogo-cancelar">
-            Cancelar
-          </BotaoTecnico>
-          <BotaoTecnico
-            acento={acento}
-            onClick={() => {
-              onConfirmar();
-              fechar();
-            }}
-            testId="painel-dialogo-confirmar"
-          >
-            {rotuloConfirmar}
-          </BotaoTecnico>
-        </div>
-      </div>
-    </>,
-    document.body,
+  return (
+    <CartaoDialogo raiz={ref} papel="alertdialog" titulo={titulo} rotuloConfirmar={rotuloConfirmar} perigo
+      onConfirmar={() => { onConfirmar(); fechar(); }} onFechar={fechar} testId={testId}>
+      <p className="dialogo-frase">{mensagem}</p>
+    </CartaoDialogo>
   );
 }

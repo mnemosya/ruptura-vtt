@@ -62,9 +62,9 @@ export function RegistrarSessao({ campaignId, onRegistrar, onCancelar }: {
           <h2 className="og-titulo">Registrar sessão</h2>
           <p className="og-reg-x">Para sessões fora do VTT, presenciais ou em outro programa. As sessões online aparecem aqui sozinhas.</p>
           <div className="og-reg-campos">
-            <label><span className="og-tag">Dia</span><input type="date" value={dia} max={hojeLocal()} onChange={(e) => setDia(e.target.value)} data-testid="organizador-reg-dia" /></label>
-            <label><span className="og-tag">Começo</span><input type="time" value={comeco} onChange={(e) => setComeco(e.target.value)} /></label>
-            <label><span className="og-tag">Fim</span><input type="time" value={fim} onChange={(e) => setFim(e.target.value)} /></label>
+            <label><span className="og-tag">Dia</span><input className="campo" type="date" value={dia} max={hojeLocal()} onChange={(e) => setDia(e.target.value)} data-testid="organizador-reg-dia" /></label>
+            <label><span className="og-tag">Começo</span><input className="campo" type="time" value={comeco} onChange={(e) => setComeco(e.target.value)} /></label>
+            <label><span className="og-tag">Fim</span><input className="campo" type="time" value={fim} onChange={(e) => setFim(e.target.value)} /></label>
           </div>
           <div className="og-cab-pres" style={{ marginTop: 22 }}>
             <span className="og-tag">Presentes · {marcados.length + 1}</span><i />

@@ -21,6 +21,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Copy, Crosshair, Link2, MessageSquare, RotateCw, UserPlus, Users, X } from "lucide-react";
+import { Opcoes } from "../../ui/Opcoes";
 import { useCamada } from "@/hooks/camadas";
 import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
 import { estadoPresenca, presencaDisponivel, ordenarParticipantes, type EstadoPresenca } from "@/features/vtt/painel/participantesModelo";
@@ -481,12 +482,8 @@ export function JanelaParticipantes({
         <div className="pt-det-corpo">
           {frase && <p className="pt-frase">{frase}</p>}
           {chars.length > 1 && (
-            <div className="pt-chips" role="group" aria-label="Personagens">
-              {chars.map((k, i) => (
-                <button key={k.id} type="button" className="pt-chip" aria-pressed={i === idx}
-                  onClick={() => { setCharIdx(i); setTrocar(false); }}>{k.nome}</button>
-              ))}
-            </div>
+            <Opcoes rotulo="Personagens" opcoes={chars.map((k, i) => [String(i), k.nome] as const)} escolhida={String(idx)}
+              onEscolher={(i) => { setCharIdx(Number(i)); setTrocar(false); }} />
           )}
           <dl className="pt-kv">
             <dt>Conexão</dt>
@@ -524,7 +521,7 @@ export function JanelaParticipantes({
           {suss && podeSussurrar && (
             <form className="pt-comp" onSubmit={(e) => { e.preventDefault(); void enviarSussurro(); }}>
               <span className="og-tag">Sussurro para {narrador ? "o narrador" : pessoa.displayName}</span>
-              <textarea className="pt-campo" autoFocus maxLength={2000} placeholder="Só essa pessoa e você veem."
+              <textarea className="campo" autoFocus maxLength={2000} placeholder="Só essa pessoa e você veem."
                 value={texto} onChange={(e) => setTexto(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void enviarSussurro(); } }}
                 data-testid="participantes-sussurro-texto" />
@@ -669,7 +666,7 @@ export function JanelaParticipantes({
                   {aba === "email" ? (
                     <form className="pt-form" onSubmit={(e) => { e.preventDefault(); void enviarConvite(); }}>
                       <label>E-mail do jogador
-                        <input className="pt-campo" type="email" autoComplete="email" maxLength={254} placeholder="nome@exemplo.com"
+                        <input className="campo" type="email" autoComplete="email" maxLength={254} placeholder="nome@exemplo.com"
                           value={email} onChange={(e) => setEmail(e.target.value)} disabled={ocupado === "email"}
                           data-testid="participantes-convite-email" />
                       </label>
@@ -680,7 +677,7 @@ export function JanelaParticipantes({
                   ) : (
                     <form className="pt-form" onSubmit={(e) => { e.preventDefault(); void gerarLink(); }}>
                       <label>Rótulo (opcional)
-                        <input className="pt-campo" maxLength={80} placeholder="Ex.: grupo da terça"
+                        <input className="campo" maxLength={80} placeholder="Ex.: grupo da terça"
                           value={rotulo} onChange={(e) => setRotulo(e.target.value)} disabled={ocupado === "link"} />
                       </label>
                       <button type="submit" className="botao botao--solid botao--largo" disabled={ocupado === "link"}>

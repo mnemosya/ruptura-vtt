@@ -23,7 +23,8 @@ import { useAjustesDaMesa } from "@/features/campanhas/sessao/useAjustesDaMesa";
 import { useOnlineSessionOpcional } from "@/features/campanhas/sessao/OnlineSessionProvider";
 import { damageDice } from "@/lib/character/attack";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronsDown, ImagePlus, Pin } from "lucide-react";
+import { ChevronDown, ChevronsDown, ImagePlus, MessageSquare, Pin } from "lucide-react";
+import { Aviso } from "@/components/ui/Aviso";
 import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
 import type { TableLogVisibility } from "@/lib/table";
 import {
@@ -1138,12 +1139,9 @@ function ChatTabImpl({
         </div>
       )}
       {canalDegradado && (
-        <p className="rv-pn-estado rv-pn-estado--indisponivel" role="status">
-          <span className="rv-pn-estado-texto">Sincronização interrompida — eventos novos podem demorar.</span>
-          <button type="button" className="botao botao--neutro botao--ghost botao--p rv-pn-retry" onClick={() => reloadLogs()}>
-            Atualizar
-          </button>
-        </p>
+        <Aviso tom="atencao" encaixado className="rv-pn-aviso" testId="painel-chat-degradado" acao={{ rotulo: "Atualizar", onClick: () => reloadLogs() }}>
+          Sincronização interrompida: eventos novos podem demorar.
+        </Aviso>
       )}
       {erroContexto && <EstadoErro mensagem={erroContexto} onTentarDeNovo={carregarContexto} testId="painel-chat-erro-contexto" />}
 
@@ -1151,10 +1149,7 @@ function ChatTabImpl({
           é o que ancora o botão logo acima do composer sem depender de
           adivinhar a altura dele (que muda quando os chips quebram). */}
       {erroMenu && (
-        <p className="rv-pn-estado rv-pn-estado--indisponivel" role="alert">
-          <span className="rv-pn-estado-texto">{erroMenu}</span>
-          <button type="button" className="botao botao--neutro botao--ghost botao--p rv-pn-retry" onClick={() => setErroMenu(null)}>Fechar</button>
-        </p>
+        <Aviso tom="erro" encaixado className="rv-pn-aviso" onFechar={() => setErroMenu(null)}>{erroMenu}</Aviso>
       )}
       {fixados.length > 0 && (
         <section className="pn-fixados" aria-label="Cards fixados" data-testid="painel-chat-fixados">
@@ -1192,7 +1187,7 @@ function ChatTabImpl({
         data-testid="painel-chat-scroll"
       >
         {todos.length === 0 ? (
-          <EstadoVazio testId="painel-chat-vazio">Nenhum evento nesta campanha ainda.</EstadoVazio>
+          <EstadoVazio icone={<MessageSquare />} titulo="Nenhuma mensagem" descricao="As conversas e as rolagens da mesa aparecem aqui." testId="painel-chat-vazio" />
         ) : (
           <>
           {inicioVisivel > 0 && (

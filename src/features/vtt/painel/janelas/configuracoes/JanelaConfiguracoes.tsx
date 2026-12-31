@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ImageUp, Pencil, X } from "lucide-react";
+import { Opcoes } from "../../ui/Opcoes";
 import { useCamada } from "@/hooks/camadas";
 import { arquivarCampanhaAction, definirAjustesAction, definirRegiaoCampanhaAction, excluirCampanhaAction, passarNarracaoAction, renomearCampanhaAction } from "@/features/vtt/acoes/campanhaActions";
 import { lerAjustes, type AjustesDaCampanha } from "@/lib/campaign/ajustes";
@@ -236,23 +237,15 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
                   </div>
                   <div className="cfg-grupo">
                     <span className="og-tag cfg-rotulo">Ranking em que começam</span>
-                    <div className="pt-chips cfg-ranks" role="group" aria-label="Ranking em que os personagens começam" data-testid="config-ranking-campanha">
-                      {RANKINGS_V12.map((rank) => (
-                        <button key={rank} type="button" aria-pressed={ranking === rank} className="pt-chip" onClick={() => mudarRanking(rank)}>{rank}</button>
-                      ))}
-                    </div>
+                    <Opcoes rotulo="Ranking em que os personagens começam" iguais testId="config-ranking-campanha" opcoes={RANKINGS_V12.map((rank) => [rank, rank] as const)} escolhida={ranking} onEscolher={mudarRanking} />
                   </div>
                   <div className="cfg-grupo">
                     <span className="og-tag cfg-rotulo">Quem cria personagem</span>
-                    <div className="pt-chips" role="group" aria-label="Quem cria personagem">
-                      {QUEM_CRIA.map(([id, rotulo]) => <button key={id} type="button" aria-pressed={ajustes.quemCria === id} className="pt-chip" onClick={() => mudarAjuste("quemCria", id)}>{rotulo}</button>)}
-                    </div>
+                    <Opcoes rotulo="Quem cria personagem" opcoes={QUEM_CRIA} escolhida={ajustes.quemCria} onEscolher={(id) => mudarAjuste("quemCria", id)} />
                   </div>
                   <div className="cfg-grupo">
                     <span className="og-tag cfg-rotulo">Subida de ranking</span>
-                    <div className="pt-chips" role="group" aria-label="Subida de ranking">
-                      {SUBIDA.map(([id, rotulo]) => <button key={id} type="button" aria-pressed={ajustes.subidaDeRanking === id} className="pt-chip" onClick={() => mudarAjuste("subidaDeRanking", id)}>{rotulo}</button>)}
-                    </div>
+                    <Opcoes rotulo="Subida de ranking" opcoes={SUBIDA} escolhida={ajustes.subidaDeRanking} onEscolher={(id) => mudarAjuste("subidaDeRanking", id)} />
                   </div>
                   {chave("aceitaTrazidos", "Aceitar personagens de outras campanhas", "O jogador traz uma cópia de um personagem que já tem.")}
                 </>}
@@ -275,9 +268,7 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
                     {confirmando !== "narracao" && <button type="button" className="botao botao--outline botao--neutro botao--p" disabled={!jogadores.length} onClick={() => { cancelarConfirmacao(); setConfirmando("narracao"); }} data-testid="config-passar-narracao">Escolher quem assume</button>}
                     {confirmando === "narracao" && (
                       <div className="cfg-confirma">
-                        <div className="pt-chips" role="group" aria-label="Quem assume a narração">
-                          {jogadores.map((j) => <button key={j.userId} type="button" className="pt-chip" aria-pressed={quemAssume === j.userId} onClick={() => setQuemAssume(j.userId)}>{j.displayName}</button>)}
-                        </div>
+                        <Opcoes rotulo="Quem assume a narração" opcoes={jogadores.map((j) => [j.userId, j.displayName] as const)} escolhida={quemAssume} onEscolher={setQuemAssume} />
                         <div className="cfg-confirma-botoes">
                           <button type="button" className="botao botao--outline botao--neutro botao--p" onClick={cancelarConfirmacao}>Cancelar</button>
                           <button type="button" className="botao botao--solid botao--p" disabled={!quemAssume || gerenciando} onClick={passarNarracao} data-testid="config-passar-narracao-confirmar">Passar a narração</button>
@@ -297,7 +288,7 @@ export function JanelaConfiguracoes({ campaignId, onFechar: fecharDeVez }: { cam
                     {confirmando === "excluir" && (
                       <div className="cfg-confirma">
                         <label className="og-tag cfg-rotulo" htmlFor={`${idNome}-excluir`}>Digite o nome da campanha</label>
-                        <input id={`${idNome}-excluir`} className="pt-campo" value={nomeDigitado} autoFocus autoComplete="off" spellCheck={false} placeholder={campaign.name} onChange={(e) => setNomeDigitado(e.target.value)} data-testid="config-excluir-nome" />
+                        <input id={`${idNome}-excluir`} className="campo" value={nomeDigitado} autoFocus autoComplete="off" spellCheck={false} placeholder={campaign.name} onChange={(e) => setNomeDigitado(e.target.value)} data-testid="config-excluir-nome" />
                         <div className="cfg-confirma-botoes">
                           <button type="button" className="botao botao--outline botao--neutro botao--p" onClick={cancelarConfirmacao}>Cancelar</button>
                           <button type="button" className="botao botao--solid botao--vermelho botao--p" disabled={nomeDigitado.trim() !== campaign.name.trim() || gerenciando} onClick={excluir} data-testid="config-excluir-confirmar">Excluir de vez</button>

@@ -27,6 +27,7 @@
 import { damageDice } from "@/lib/character/attack";
 import { useEffect, useState } from "react";
 import { Dices, Loader2, Swords } from "lucide-react";
+import { Aviso } from "@/components/ui/Aviso";
 import { CartaoBase } from "../ui/CartaoBase";
 import { BotaoTecnico, Chip, Chips, FaixaResultado } from "../ui/primitivas";
 import { RollButton } from "@/features/vtt/dados3d/ResultadoRolagem";
@@ -245,9 +246,7 @@ export function AttackWorkflowCard({
       acoes={
         <>
           {erro && (
-            <p className="rv-pn-estado rv-pn-estado--erro" role="alert" style={{ margin: 0 }} data-testid="painel-feed-ataque-erro">
-              <span className="rv-pn-estado-texto">{erro}</span>
-            </p>
+            <Aviso tom="erro" encaixado testId="painel-feed-ataque-erro">{erro}</Aviso>
           )}
           {resolvido ? (
             <div className="pn-ataque-passo">

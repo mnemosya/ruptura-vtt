@@ -24,7 +24,7 @@ Os valores vivos estão no código. Quando esta página e o código discordarem,
 
 - **Borda suave.** Contorno forte em volta de tudo pesa; prefira o fio `#1a3a4b` e deixe o ícone ou o nome carregar a cor. A borda fica na mesma matiz da peça, nunca branca.
 - Canto reto. Avatar é redondo. Aviso, chip e painel não são arredondados.
-- **Chanfro:** nas janelas da ficha e no botão solid, só no canto de cima à direita. A família `og` corta também o de baixo à esquerda. Siga a família.
+- **Chanfro:** um canto só, o de cima à direita, nas janelas da ficha e no botão solid. Dois cantos opostos cortados leem como peça velha; não use em desenho novo. Ainda há alguns em janelas já aprovadas (moldura `og`, faixa do combate, gaveta do Montar): não os copie.
 - `clip-path` corta `border` e `box-shadow` na diagonal. Faça a borda em duas camadas: a de trás na cor da borda, a da frente recuada 1px com o mesmo recorte. Não resolva tirando o chanfro.
 
 ## Estados

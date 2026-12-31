@@ -476,13 +476,10 @@ html:has(.rc-backdrop) { overflow: hidden; }
   border-radius: 3px; background: rgba(0, 212, 255, .1); color: #7fb9cc;
 }
 .rc-troca-rosto img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
-[data-testid="ficha-menu-personagens"] { min-width: 240px; max-width: 300px; }
+[data-testid="ficha-menu-personagens"] { min-width: 240px; }
+[data-testid="ficha-menu-personagens"] .lg { grid-template-columns: 32px minmax(0, 1fr) auto; }
 [data-testid="ficha-menu-personagens"] .rc-troca-rosto { width: 32px; height: 32px; }
-[data-testid="ficha-menu-personagens"] .pn-menu-item { align-items: center; gap: 10px; }
-[data-testid="ficha-menu-personagens"] .rc-troca-rosto svg { margin: 0; width: 16px; height: 16px; }
-[data-testid="ficha-menu-personagens"] .pn-menu-item[aria-checked="true"] {
-  border-color: color-mix(in srgb, var(--rv-cy) 45%, transparent); background: var(--rv-cy-soft);
-}
+[data-testid="ficha-menu-personagens"] .rc-troca-rosto svg { width: 16px; height: 16px; }
 .rc-topbar-chip {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 10px; letter-spacing: 0.1em; color: rgba(211, 244, 255, 0.6);
@@ -1682,11 +1679,6 @@ button.rc-modo-chip[data-evolucao="true"]:hover { --rc-card-fio: var(--rc-am); }
   background-color: rgba(5, 20, 29, 0.7);
   box-sizing: border-box;
   position: relative;
-  /* Este card participa de um diagrama com posicionamento absoluto.
-     `clip-path` cria uma nova camada e desloca os slots; o chanfro
-     precisa pertencer à própria borda, sem mudar a geometria. */
-  border-radius: 0 9px 0 9px;
-  corner-shape: round bevel round bevel;
   overflow: hidden;
 }
 /* Fio do Console: 1px, em cima da moldura, desenhando-se do meio para
@@ -1898,8 +1890,6 @@ button.rc-modo-chip[data-evolucao="true"]:hover { --rc-card-fio: var(--rc-am); }
   background-color: rgba(5, 20, 29, 0.7);
   box-sizing: border-box;
   position: relative;
-  border-radius: 0 9px 0 9px;
-  corner-shape: round bevel round bevel;
   overflow: hidden;
 }
 .rc-eq-quick::before {
@@ -3723,7 +3713,6 @@ span.rc-ncond-abrir { cursor: default; }
   position: fixed; z-index: 1000; max-width: 260px;
   padding: 8px 10px;
   background: #0d1d26; border: 1px solid var(--rc-line);
-  border-radius: 0 10px 0 10px; corner-shape: round bevel round bevel;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
@@ -4520,20 +4509,14 @@ span.rc-ncond-abrir { cursor: default; }
 .rc-arma-fechar:hover { color: var(--rc-cy); background: rgba(0, 212, 255, 0.06); }
 .rc-arma-fechar:focus-visible { outline: 1px solid var(--rc-cy); outline-offset: -2px; }
 
-/* ── Chanfro dos botões de modais e janelas da ficha ──────────────
-   A regra global do VTT (`vtt-chassi.css`) só alcança o que mora
-   dentro das raízes da mesa. A ficha e seus modais (defesa, recorte do
-   avatar, modais auxiliares, confirmação de remover avatar) são
-   portais no `body`, então esses botões ficavam de canto redondo.
-   Mesma geometria do VTT: raio de 4px nos cantos retos, chanfro nos
-   outros dois. Botões só de ícone continuam fora, como no VTT. */
+/* Botões de modais e janelas da ficha: canto reto. Eles são portais no
+   `body`, fora das raízes que a regra do VTT (`vtt-chassi.css`) alcança. */
 .rc-picker-aplicar,
 .rc-recorte__acoes button,
 .rc-ghost,
 .rc-aux-item,
 .rc-avatar-confirmar-acoes button {
-  border-radius: 0 8px 0 8px !important;
-  corner-shape: round bevel round bevel;
+  border-radius: 0 !important;
 }
 
 /* ── Ficha SOMENTE LEITURA (permissão "visualizar", migration 0151) ──
@@ -4590,8 +4573,6 @@ span.rc-acao-carga, span.rc-nsob-pip { cursor: default; }
   position: relative; display: flex; align-items: stretch; gap: 12px; width: 100%; min-height: 48px;
   padding: 0 14px 0 0; overflow: hidden; text-align: left; cursor: pointer;
   border: 1px solid #162d3a;
-  /* O chanfro do cartão da aba (raio nos cantos retos, corte nos outros). */
-  border-radius: 0 8px 0 8px; corner-shape: round bevel round bevel;
   background: #0c1c26; color: #b8d8e8;
   transition: background-color .16s, border-color .16s, color .16s;
 }
@@ -4664,10 +4645,6 @@ span.rc-acao-carga, span.rc-nsob-pip { cursor: default; }
    janela — em ciano e caixa alta. */
 .rv-token-picker__resumo h3 { color: var(--rc-cy); text-transform: uppercase; letter-spacing: .06em; }
 
-/* Moldura da janela "Rolar Dados" (`MolduraRolagem`): o chanfro das
-   janelas da mesa. O raio vem inline; aqui só a forma dos cantos. */
-.rv-moldura-rolagem { corner-shape: round bevel round bevel; }
-
 /* HISTÓRIA (IdentityAside): textos livres vindos da Forja de Refratário. */
 .rc-historia { margin: 2px 0 6px; border-top: 1px solid var(--rc-line-soft, #162d3a); padding-top: 6px; }
 .rc-historia-resumo {
@@ -4709,7 +4686,6 @@ span.rc-acao-carga, span.rc-nsob-pip { cursor: default; }
   position: absolute; z-index: 30; top: calc(100% + 6px); right: 0;
   display: grid; gap: 8px; padding: 10px;
   border: 1px solid #00d4ff; background: #07141b; box-shadow: 0 14px 30px #000a;
-  border-radius: 0 10px 0 10px; corner-shape: bevel;
 }
 .rc-rank-menu__titulo { font: 600 10px/1 var(--font-mono, ui-monospace), monospace; letter-spacing: 0.2em; text-transform: uppercase; color: #00d4ff; }
 .rc-rank-menu__grade { display: grid; grid-template-columns: repeat(4, 42px); gap: 4px; }

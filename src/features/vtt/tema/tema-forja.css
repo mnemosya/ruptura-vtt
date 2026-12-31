@@ -19,7 +19,7 @@
    A troca de linguagem, em resumo: o azul-marinho frio vira o petróleo
    da Forja (`--fj-abismo`/`--fj-fundo`), o ciano dessaturado `#45b8c9`
    vira o ciano pleno da marca, e as linhas ganham o tom esverdeado. */
-[data-tema="forja"] :is(.rv-mesa, .pn-jan, .pn-menu, .rv-modal-fundo, .rv-gaveta, .rv-dica-portal, .rv-moldura-rolagem, .rup-mesa-arena) {
+[data-tema="forja"] :is(.rv-mesa, .pn-jan, .rv-modal-fundo, .rv-gaveta, .rv-dica-portal, .rv-moldura-rolagem, .rup-mesa-arena) {
   /* Fundos — --fj-abismo #06121c, --fj-fundo #0c1f2b */
   --rv-ground: #06121c;
   --rv-ground-2: #081925;
@@ -97,8 +97,8 @@
    testadas ao vivo na mesa. Retratos, chips flutuantes e títulos
    ficaram só com os tokens acima.
 
-   `border-radius`/`corner-shape` levam `!important` porque o chanfro
-   global do chassi os força assim (ver `vtt-chassi.css`). */
+   `border-radius`/`corner-shape` levam `!important` porque o
+   canto reto do chassi também leva (ver `vtt-chassi.css`). */
 
 /* ── Trilho de ferramentas · Faixa ─────────────────────────────────
    A coluna vira UMA peça de vidro e os botões perdem a caixa. O ativo
@@ -111,7 +111,7 @@
 }
 :root[data-tema="forja"] .rv-ferr-btn {
   border-color: transparent; background: transparent;
-  border-radius: 0 10px !important; corner-shape: round bevel !important;
+  border-radius: 0 10px 0 0 !important; corner-shape: round bevel round round !important;
 }
 
 /* Painel RECOLHIDO = o mesmo trilho de vidro das ferramentas: a coluna
@@ -139,7 +139,7 @@
 
 /* ── Abas do painel · Chanfro cheio ───────────────────────────── */
 :root[data-tema="forja"] .rv-aba.rv-aba {
-  border-radius: 0 10px !important; corner-shape: round bevel !important;
+  border-radius: 0 10px 0 0 !important; corner-shape: round bevel round round !important;
 }
 :root[data-tema="forja"] .rv-aba.rv-aba[aria-selected="true"],
 :root[data-tema="forja"] .rv-aba.rv-aba[aria-selected="true"]:hover {
@@ -217,21 +217,18 @@
   position: static; max-width: 100%; min-width: 0; margin: 0;
 }
 /* Cena e relógio: chanfro só no canto superior direito — a barra ciano
-   da esquerda já marca a peça, e o corte em dois cantos brigava com
-   ela. `!important` porque o chanfro global do chassi também usa. */
+   da esquerda já marca a peça. `!important` porque o canto reto do
+   chassi também usa. */
 :root[data-tema="forja"] .rv-tempo-chip.rv-tempo-chip {
-  border-radius: 0 var(--rv-notch, 10px) 0 0 !important;
+  border-radius: 0 7px 0 0 !important;
   corner-shape: round bevel round round !important;
 }
 :root[data-tema="forja"] .rv-contexto-cena__nome {
   min-width: 0; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--rv-ink); font-size: 12px; font-weight: 500;
 }
-/* O `<p>` do jogador não é controle, e o chanfro global do chassi só
-   pega controles: repete aqui o corte que o botão do relógio recebe. */
 :root[data-tema="forja"] .rv-contexto-cena[data-estatico="true"] {
   cursor: default;
-  border-radius: 0 var(--rv-notch, 10px) 0 var(--rv-notch, 10px); corner-shape: round bevel round bevel;
 }
 :root[data-tema="forja"] .rv-contexto-cena[data-estatico="true"]:hover {
   border-color: var(--rv-line); border-left-color: var(--rv-cy); background: var(--rv-panel);

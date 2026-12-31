@@ -16,8 +16,10 @@
  * preservado, nunca no lugar dele.
  */
 
-import { AlertTriangle, Loader2, PlugZap, Inbox } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { Aviso } from "@/components/ui/Aviso";
+import { EstadoVazioHud } from "@/features/ficha/console/panels/hud/EstadoVazioHud";
 
 export function EstadoCarregando({ rotulo = "Carregando…", testId }: { rotulo?: string; testId?: string }) {
   return (
@@ -48,53 +50,30 @@ export function EsqueletoLista({ forma = "cartao", rotulo = "Carregando", testId
   );
 }
 
-export function EstadoVazio({ children, testId }: { children: ReactNode; testId?: string }) {
+/** A lista foi lida e não tem nada. O desenho é o mesmo da ficha. */
+export function EstadoVazio({ icone, titulo, descricao, testId }: { icone: ReactNode; titulo: string; descricao: ReactNode; testId?: string }) {
   return (
-    <p className="rv-pn-estado rv-pn-estado--vazio" data-testid={testId}>
-      <Inbox size={14} aria-hidden="true" />
-      {children}
-    </p>
+    <div className="rv-pn-vazio" data-testid={testId}>
+      <EstadoVazioHud icone={icone} cor="#00d4ff" titulo={titulo} descricao={descricao} />
+    </div>
   );
 }
 
-export function EstadoErro({
-  mensagem,
-  onTentarDeNovo,
-  testId,
-}: {
+/** A leitura falhou: o aviso da mesa e, quando dá, o botão de tentar de novo. */
+export function EstadoErro({ mensagem, rotulo = "Não carregou", onTentarDeNovo, testId }: {
   mensagem: string;
+  rotulo?: string;
   onTentarDeNovo?: () => void;
   testId?: string;
 }) {
   return (
-    <p className="rv-pn-estado rv-pn-estado--erro" role="alert" data-testid={testId}>
-      <AlertTriangle size={14} aria-hidden="true" />
-      <span className="rv-pn-estado-texto">{mensagem}</span>
+    <div className="rv-pn-falha" data-testid={testId}>
+      <Aviso tom="erro" rotulo={rotulo} encaixado>{mensagem}</Aviso>
       {onTentarDeNovo && (
-        <button type="button" className="botao botao--neutro botao--ghost botao--p rv-pn-retry" onClick={onTentarDeNovo}>
+        <button type="button" className="botao botao--neutro botao--outline botao--m rv-pn-retry" onClick={onTentarDeNovo}>
           Tentar de novo
         </button>
       )}
-    </p>
-  );
-}
-
-/** Canal ainda subindo — nunca use isto pra afirmar ausência de dado. */
-export function EstadoConectando({ rotulo = "Conectando…", testId }: { rotulo?: string; testId?: string }) {
-  return (
-    <p className="rv-pn-estado" role="status" aria-live="polite" data-testid={testId}>
-      <PlugZap size={14} aria-hidden="true" />
-      {rotulo}
-    </p>
-  );
-}
-
-/** Recurso existe mas não pode ser lido agora (canal caído, permissão) — diferente de vazio e de erro de leitura pontual. */
-export function EstadoIndisponivel({ children, testId }: { children: ReactNode; testId?: string }) {
-  return (
-    <p className="rv-pn-estado rv-pn-estado--indisponivel" role="status" data-testid={testId}>
-      <PlugZap size={14} aria-hidden="true" />
-      {children}
-    </p>
+    </div>
   );
 }

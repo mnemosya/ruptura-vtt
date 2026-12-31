@@ -21,6 +21,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Dices, Eye, ImagePlus, Loader2, Lock, ShieldAlert, Sparkles, User, X, Zap } from "lucide-react";
+import { Aviso } from "@/components/ui/Aviso";
 
 /**
  * Seta de enviar — exportada do Figma (Button - Enviar, nó 467:5993),
@@ -313,7 +314,7 @@ export function Composer({
   const itensAutoria: ItemMenu[] = [
     {
       id: "__auto__",
-      rotulo: "AUTOMÁTICO",
+      rotulo: "Automático",
       descricao: "Segue o token selecionado no mapa quando ele tem um personagem que você controla.",
       acento: "#7f95b3",
       selecionado: escolhaIdentidade === null,
@@ -324,7 +325,7 @@ export function Composer({
       ? [
           {
             id: "narrador",
-            rotulo: "NARRADOR",
+            rotulo: "Narrador",
             acento: "#f5a200",
             selecionado: escolhaIdentidade === "narrador",
             onSelecionar: () => onEscolherIdentidade("narrador"),
@@ -333,7 +334,7 @@ export function Composer({
       : [
           {
             id: "conta",
-            rotulo: identidade.modo === "conta" ? identidade.nome.toLocaleUpperCase("pt-BR") : "MINHA CONTA",
+            rotulo: identidade.modo === "conta" ? identidade.nome : "Minha conta",
             acento: "#7f95b3",
             selecionado: escolhaIdentidade === "conta",
             onSelecionar: () => onEscolherIdentidade("conta"),
@@ -341,7 +342,7 @@ export function Composer({
         ]),
     ...identidadesDisponiveis.map((p, i) => ({
       id: p.id,
-      rotulo: p.nome.toLocaleUpperCase("pt-BR"),
+      rotulo: p.nome,
       acento: "#00d4ff",
       selecionado: escolhaIdentidade === p.id,
       onSelecionar: () => onEscolherIdentidade(p.id),
@@ -358,7 +359,7 @@ export function Composer({
   const itensVis: ItemMenu[] = (papel === "narrator" ? (["public", "gm", "private"] as const) : (["public", "private"] as const)).map(
     (v) => ({
       id: v,
-      rotulo: ROTULO_VIS[v],
+      rotulo: v === "public" ? "Todos" : v === "gm" ? "Narrador" : "Reservada",
       icone: v === "public" ? <Eye /> : v === "gm" ? <ShieldAlert /> : <Lock />,
       acento: v === "public" ? "#7f95b3" : v === "gm" ? "#f5a200" : "#00d4ff",
       descricao:
@@ -444,12 +445,7 @@ export function Composer({
       </div>
 
       {erro && (
-        <p className="rv-pn-estado rv-pn-estado--erro" role="alert" style={{ margin: 0 }} data-testid="painel-composer-erro">
-          <span className="rv-pn-estado-texto">{erro}</span>
-          <button type="button" className="botao botao--neutro botao--ghost botao--p rv-pn-retry" onClick={onEnviar}>
-            Tentar de novo
-          </button>
-        </p>
+        <Aviso tom="erro" encaixado testId="painel-composer-erro" acao={{ rotulo: "Tentar de novo", onClick: onEnviar }}>{erro}</Aviso>
       )}
 
       {anexo && (

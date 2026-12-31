@@ -296,7 +296,7 @@ async function enviarNoChat(page: Page, texto: string) {
 async function escolherNoChip(page: Page, chipTestId: string, menuTestId: string, rotulo: string | RegExp) {
   await page.locator(`[data-testid="${chipTestId}"]`).click();
   await page.waitForSelector(`[data-testid="${menuTestId}"]`, { timeout: 8000 });
-  await page.locator(`[data-testid="${menuTestId}"] .pn-menu-item`).filter({ hasText: rotulo }).first().click();
+  await page.locator(`[data-testid="${menuTestId}"] [role^="menuitem"]`).filter({ hasText: rotulo }).first().click();
   await page.waitForTimeout(180);
 }
 
@@ -547,7 +547,7 @@ async function main() {
     // Opções de visibilidade do jogador: sem "Narrador".
     await jogador.locator('[data-testid="painel-composer-visibilidade"]').click();
     await jogador.waitForSelector('[data-testid="painel-composer-menu-visibilidade"]', { timeout: 8000 });
-    const opcoes = await jogador.locator('[data-testid="painel-composer-menu-visibilidade"] .pn-menu-item').allTextContents();
+    const opcoes = await jogador.locator('[data-testid="painel-composer-menu-visibilidade"] [role^="menuitem"]').allTextContents();
     // `MenuAncorado` move o foco pro primeiro item num `requestAnimationFrame`
     // — sem esperar isso, o Esc pode chegar com o foco AINDA no botão que
     // abriu o menu (dentro do painel), e aí é o painel inteiro que recolhe
@@ -622,7 +622,7 @@ async function main() {
     // que a entrega por Realtime tem de verificável é a mensagem
     // CHEGAR, e é isso que 2c2 faz logo abaixo. Um critério sem
     // observável é um critério que passa sozinho.
-    const sincDegradada = (await narrador.locator(".rv-pn-estado--indisponivel").count()) > 0;
+    const sincDegradada = (await narrador.locator('[data-testid="painel-chat-degradado"]').count()) > 0;
     registrar(
       "2h (a gravação do jogador foi aceita, pré-requisito da entrega por Realtime)",
       gravouDoJogador,

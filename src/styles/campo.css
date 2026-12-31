@@ -1,0 +1,17 @@
+/*
+ * CAMPO DE TEXTO — o único do VTT: reto, fio de 1px, da altura do botão médio.
+ * Veio do nome do ponto de interesse (`.pi-nome`, em `pontos.css`).
+ */
+.campo {
+  box-sizing: border-box; display: block; width: 100%; height: 36px; margin: 0; padding: 0 12px;
+  border: 1px solid #1a3a4b; border-radius: 0; background: #06121c; color: #eaf6ff;
+  font: 600 14px var(--font-corpo), sans-serif; letter-spacing: normal; outline: none;
+  transition: border-color 120ms ease-out;
+}
+.campo::placeholder { color: #7f95b3; font-weight: 500; }
+.campo:hover:not(:disabled) { border-color: #05576d; }
+.campo:focus { border-color: #00d4ff; }
+/* A borda já marca o foco: vence o contorno que cada janela põe nos campos. */
+:is(input, textarea).campo.campo:focus-visible { outline: none; }
+.campo:disabled { opacity: .5; cursor: not-allowed; }
+textarea.campo { height: 72px; padding: 9px 12px; line-height: 1.45; resize: none; }
