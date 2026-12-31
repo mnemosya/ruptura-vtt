@@ -540,7 +540,6 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
           <ContextoMencoes.Provider value={contexto}>
           <div className="og-corpo">
             <nav className="og-trilha" aria-label="Menus">
-              <div className="og-tag">Menus</div>
               {MENUS.map((m) => {
                 const I = ICONES[m.id];
                 return (
