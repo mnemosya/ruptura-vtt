@@ -29,6 +29,7 @@ import "server-only";
 import sharp from "sharp";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { getAdminSupabaseClient } from "../supabase/adminClient";
+import { enderecoFixoDaImagem } from "./enderecoImagem";
 import { BUCKET_IMAGENS_VTT, type ResultadoColeta, caminhoDaInteira, coletarLixoCom } from "./imageGc";
 
 export type { ResultadoColeta };
@@ -158,6 +159,40 @@ export async function validarEReencodar(storagePath: string): Promise<MedidaImag
   };
 }
 
+interface AssetAutorizado { id: string; path: string; bytes: number | null }
+
+/** Dos ids pedidos, os que ESTA pessoa pode ver, com o caminho no bucket. */
+async function autorizarAssets(
+  client: SupabaseClient,
+  unicos: string[],
+  userId: string,
+): Promise<AssetAutorizado[]> {
+  /* Uma consulta para TODOS os caminhos e as autorizações em paralelo.
+     Antes era um laço com DUAS idas sequenciais por asset (a RPC de
+     autorização e um `select` do caminho): 20 imagens = 40 viagens em
+     fila, e a biblioteca levava segundos para pintar as miniaturas. A
+     regra de autorização continua sendo a mesma RPC, por asset — o que
+     mudou foi a espera, não o critério. */
+  const { data: linhas } = await client
+    .from("vtt_image_assets")
+    .select("id, storage_path, bytes")
+    .in("id", unicos);
+  const caminhoPorId = new Map<string, { path: string; bytes: number | null }>(
+    (linhas ?? []).map((l) => [l.id as string, { path: l.storage_path as string, bytes: l.bytes === null ? null : Number(l.bytes) }]),
+  );
+
+  const vistos = await Promise.all(unicos.map(async (id) => {
+    if (!caminhoPorId.has(id)) return null;
+    const { data: podeVer, error } = await client.rpc("vtt_asset_assinavel_para", {
+      p_asset_id: id,
+      p_user_id: userId,
+    });
+    if (error || podeVer !== true) return null;
+    return { id, ...caminhoPorId.get(id)! };
+  }));
+  return vistos.filter((a): a is AssetAutorizado => a !== null);
+}
+
 /**
  * Assina downloads resolvendo a autorização **id por id**. Um id que o
  * usuário não pode ver simplesmente não aparece na resposta — não vira
@@ -173,31 +208,7 @@ export async function assinarDownloadUrls(
   if (unicos.length === 0) return resultado;
 
   const client = admin();
-
-  /* Uma consulta para TODOS os caminhos e as autorizações em paralelo.
-     Antes era um laço com DUAS idas sequenciais por asset (a RPC de
-     autorização e um `select` do caminho): 20 imagens = 40 viagens em
-     fila, e a biblioteca levava segundos para pintar as miniaturas. A
-     regra de autorização continua sendo a mesma RPC, por asset — o que
-     mudou foi a espera, não o critério. */
-  const { data: linhas } = await client
-    .from("vtt_image_assets")
-    .select("id, storage_path")
-    .in("id", unicos);
-  const caminhoPorId = new Map<string, string>(
-    (linhas ?? []).map((l) => [l.id as string, l.storage_path as string]),
-  );
-
-  const vistos = await Promise.all(unicos.map(async (id) => {
-    if (!caminhoPorId.has(id)) return null;
-    const { data: podeVer, error } = await client.rpc("vtt_asset_assinavel_para", {
-      p_asset_id: id,
-      p_user_id: userId,
-    });
-    if (error || podeVer !== true) return null;
-    return { id, path: caminhoPorId.get(id)! };
-  }));
-  const autorizados = vistos.filter((a): a is { id: string; path: string } => a !== null);
+  const autorizados = await autorizarAssets(client, unicos, userId);
   if (autorizados.length === 0) return resultado;
 
   const { data, error } = await client.storage
@@ -213,6 +224,49 @@ export async function assinarDownloadUrls(
     if (alvo) resultado.set(alvo.id, assinada.signedUrl);
   }
   return resultado;
+}
+
+/**
+ * Mesma forma e mesmo silêncio de `assinarDownloadUrls` (id que a pessoa
+ * não pode ver some da resposta), mas devolvendo o endereço fixo, que
+ * não vence — ver `enderecoImagem.ts`.
+ */
+export async function enderecosFixos(
+  assetIds: string[],
+  userId: string,
+): Promise<Map<string, string>> {
+  const unicos = Array.from(new Set(assetIds.filter(Boolean)));
+  if (unicos.length === 0) return new Map();
+  const autorizados = await autorizarAssets(admin(), unicos, userId);
+  return new Map(autorizados.map((a) => [a.id, enderecoFixoDaImagem(a.id)]));
+}
+
+/**
+ * Acima disto a rota não repassa o arquivo: desvia para uma URL
+ * assinada. A resposta de uma função na Vercel tem teto de 4,5 MB, e um
+ * mapa pode ter 10.
+ */
+const BYTES_MAXIMO_PELA_ROTA = 4 * 1024 * 1024;
+
+/**
+ * O que a rota `/api/imagens/<id>` entrega, só se ESTA pessoa pode ver a
+ * imagem (senão `null`): o arquivo, ou o desvio para uma URL assinada
+ * recém-emitida quando ele é grande demais para passar pela função.
+ */
+export async function entregarImagemAutorizada(
+  assetId: string,
+  userId: string,
+): Promise<{ arquivo: Blob } | { desvio: string } | null> {
+  const client = admin();
+  const [autorizado] = await autorizarAssets(client, [assetId], userId);
+  if (!autorizado) return null;
+  const bucket = client.storage.from(BUCKET_IMAGENS_VTT);
+  if (autorizado.bytes === null || autorizado.bytes > BYTES_MAXIMO_PELA_ROTA) {
+    const { data } = await bucket.createSignedUrl(autorizado.path, TTL_DOWNLOAD_SEGUNDOS);
+    return data?.signedUrl ? { desvio: data.signedUrl } : null;
+  }
+  const { data, error } = await bucket.download(autorizado.path);
+  return error || !data ? null : { arquivo: data };
 }
 
 /** Teto da imagem inteira do retrato, o mesmo do recorte. */

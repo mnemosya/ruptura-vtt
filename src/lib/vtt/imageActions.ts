@@ -32,6 +32,7 @@ import { getCurrentUser } from "../auth/session";
 import {
   ImagemIndisponivelError,
   assinarDownloadUrls,
+  enderecosFixos,
   assinarInteira,
   assinarUploadUrl,
   guardarInteira,
@@ -378,7 +379,7 @@ export async function lerAvatarAssinadoAction(
   if (!imageId) return { ok: true, dados: { imageId: null, url: null } };
 
   try {
-    const mapa = await assinarDownloadUrls([imageId], usuario.id);
+    const mapa = await enderecosFixos([imageId], usuario.id);
     return { ok: true, dados: { imageId, url: mapa.get(imageId) ?? null } };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Não foi possível carregar o avatar.") };
@@ -452,7 +453,7 @@ export async function lerImagemCompanheiroAction(
   if (!imageId) return { ok: true, dados: { imageId: null, url: null } };
 
   try {
-    const mapa = await assinarDownloadUrls([imageId], usuario.id);
+    const mapa = await enderecosFixos([imageId], usuario.id);
     return { ok: true, dados: { imageId, url: mapa.get(imageId) ?? null } };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Não foi possível carregar a imagem do companheiro.") };
@@ -536,6 +537,29 @@ export async function assinarImagensAction(
   try {
     const mapa = await assinarDownloadUrls(assetIds, usuario.id);
     return { ok: true, dados: Object.fromEntries(mapa) };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Não foi possível carregar as imagens.") };
+  }
+}
+
+/**
+ * Como `assinarImagensAction`, mas devolvendo o endereço FIXO de cada
+ * imagem (`/api/imagens/<id>`), que não vence. É o que serve a quem
+ * guarda o endereço e desenha depois — chat, miniaturas de cena,
+ * menções —, onde uma URL de 5 min aparecia quebrada. O mapa continua
+ * em `assinarImagensAction`, com a renovação de `useImagensDaCena`.
+ */
+export async function enderecosImagensAction(
+  campaignId: string,
+  assetIds: string[],
+): Promise<ResultadoAcao<Record<string, string>>> {
+  const v = await exigirAcesso(campaignId);
+  if (v.erro) return { ok: false, erro: v.erro };
+  const usuario = await getCurrentUser();
+  if (!usuario) return { ok: false, erro: "Sessão expirada." };
+
+  try {
+    return { ok: true, dados: Object.fromEntries(await enderecosFixos(assetIds, usuario.id)) };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Não foi possível carregar as imagens.") };
   }

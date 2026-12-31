@@ -45,7 +45,7 @@ import { FACES_DO_TESTE, ROTULO_MARGEM, resolverPericia } from "@/lib/dice";
 import { addLog, listCampaignRoster } from "@/lib/table/storage";
 import { TABLE_LOG_VISIBILITIES, type TableLogEntry, type TableLogVisibility } from "@/lib/table";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
-import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { enderecosFixos } from "@/lib/vtt/imageService";
 
 /** Teto do modificador manual — protege o payload e a leitura do card; fora disso é recusado, nunca truncado em silêncio. */
 const MODIFICADOR_MAX = 20;
@@ -188,7 +188,7 @@ export async function lerContextoRolagemAction(
     // Falhar aqui só tira o rosto do cartão, nunca a rolagem.
     const idsAvatar = ativos.map((p) => p.avatar_image_id ?? null).filter((id): id is string => !!id);
     const usuario = idsAvatar.length ? await getCurrentUser().catch(() => null) : null;
-    const avatares = usuario ? await assinarDownloadUrls(idsAvatar, usuario.id).catch(() => new Map<string, string>()) : new Map<string, string>();
+    const avatares = usuario ? await enderecosFixos(idsAvatar, usuario.id).catch(() => new Map<string, string>()) : new Map<string, string>();
 
     return {
       ok: true,

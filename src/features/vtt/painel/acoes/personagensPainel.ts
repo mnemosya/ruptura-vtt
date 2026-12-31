@@ -46,7 +46,7 @@ import {
   type CharacterRulesPayload,
 } from "@/lib/character";
 import { getCharacterRules } from "@/lib/content";
-import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { enderecosFixos } from "@/lib/vtt/imageService";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listCampaignRoster } from "@/lib/table/storage";
 import { exigirAcessoPainel, exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
@@ -148,7 +148,7 @@ async function avataresAssinados(registros: CharacterRecord[]): Promise<Map<stri
   try {
     const usuario = await getCurrentUser();
     if (!usuario) return new Map();
-    return await assinarDownloadUrls(ids, usuario.id);
+    return await enderecosFixos(ids, usuario.id);
   } catch {
     return new Map();
   }
@@ -588,7 +588,7 @@ export async function lerPersonagensParaTrazerAction(
     ]);
     // Imagens da biblioteca assinadas numa ida só; avatar pessoal sai pela rota própria.
     const ids = lista.map((p) => p.avatarImageId).filter((id): id is string => !!id);
-    const assinados = ids.length ? await assinarDownloadUrls(ids, v.acesso.user.id).catch(() => new Map<string, string>()) : new Map<string, string>();
+    const assinados = ids.length ? await enderecosFixos(ids, v.acesso.user.id).catch(() => new Map<string, string>()) : new Map<string, string>();
     const { urlAvatarPessoal } = await import("@/lib/character/avatarPessoal");
     return {
       ok: true,

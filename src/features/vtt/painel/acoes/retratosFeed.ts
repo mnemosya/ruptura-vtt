@@ -17,7 +17,7 @@
  */
 
 import { getAdminSupabaseClient } from "@/lib/supabase/adminClient";
-import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { enderecosFixos } from "@/lib/vtt/imageService";
 import { getCurrentUser } from "@/lib/auth/session";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
@@ -52,7 +52,7 @@ export async function lerRetratosFeedAction(
     if (error) throw new Error(error.message);
 
     const linhas = (data ?? []) as { id: string; avatar_image_id: string | null; tipo: string | null }[];
-    const assinados = await assinarDownloadUrls(
+    const assinados = await enderecosFixos(
       linhas.map((l) => l.avatar_image_id).filter((id): id is string => !!id),
       usuario.id,
     ).catch(() => new Map<string, string>());

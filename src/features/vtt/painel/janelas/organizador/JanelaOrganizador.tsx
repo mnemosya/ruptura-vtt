@@ -38,7 +38,7 @@ import type { Ficha } from "@/lib/campaign/fichasDoOrganizador";
 import { exportarMarkdown, importarMarkdown, nomeDeArquivo, type AlvoWiki } from "./markdown";
 import { ContextoMencoes, NOME_TIPO, normalizar, type AlvoMencao, type ContextoMencoesValor } from "./editor/mencoes";
 import { listarCenasAction, listarPastasAction } from "@/features/vtt/acoes/sceneActions";
-import { assinarImagensAction } from "@/lib/vtt/imageActions";
+import { enderecosImagensAction } from "@/lib/vtt/imageActions";
 import { EVENTO_ABRIR_ORGANIZADOR, porNoMapa, tirarPedidoOrganizador } from "@/features/vtt/handouts/mime";
 import "./organizador.css";
 
@@ -156,7 +156,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
       setCenas(lista);
       const ids = c.dados.cenas.map((x) => x.miniaturaImageId).filter((x): x is string => !!x);
       if (!ids.length) return;
-      const u = await assinarImagensAction(campaignId, ids);
+      const u = await enderecosImagensAction(campaignId, ids);
       if (!vivo || !u.ok || !u.dados) return;
       const urls = u.dados;
       const porCena = new Map(c.dados.cenas.map((x) => [x.id, x.miniaturaImageId ? urls[x.miniaturaImageId] ?? null : null]));

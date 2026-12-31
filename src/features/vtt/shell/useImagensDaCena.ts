@@ -41,7 +41,6 @@ import {
 } from "@/lib/vtt/imagePreparation";
 import {
   type AjusteImagemCena,
-  assinarImagensAction,
   atualizarImagemCenaAction,
   cancelarUploadAction,
   criarImagemCenaAction,
@@ -61,6 +60,7 @@ import {
   imagensCenaDeJson,
   larguraInicialM,
 } from "@/lib/vtt/imagemCena";
+import { manterEnderecos } from "./enderecosEstaveis";
 import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import type { ImagensIniciais } from "../acoes/cargaCena";
 import type { PontoAxial } from "../dominio/escalaMapa";
@@ -109,10 +109,15 @@ export function useImagensDaCena(params: {
     setSemeado(inicial);
     setSemeadoEm(Date.now());
     setImagens(inicial.imagens);
-    setUrls(inicial.urls);
+    // Imagem que a cena anterior já tinha na tela fica com o endereço dela.
+    setUrls((atual) => ({ ...inicial.urls, ...Object.fromEntries(Object.entries(atual).filter(([id]) => id in inicial.urls)) }));
   }
   const urlsRef = useRef(urls);
   urlsRef.current = urls;
+  /** Quando cada endereço em uso foi adotado — ver `manterEnderecos`. */
+  const nascidosRef = useRef(new Map<string, number>());
+  // Aqui em cima porque as miniaturas entram na mesma leva de assinatura.
+  const [biblioteca, setBiblioteca] = useState<ImagemBiblioteca[] | null>(null);
 
   // Espelho para os callbacks lerem a lista corrente sem virar
   // dependência de cada `useCallback` (e sem recriar handlers a cada
@@ -144,8 +149,10 @@ export function useImagensDaCena(params: {
 
   // ── Assinatura das URLs ────────────────────────────────────────────
   const idsNecessarios = useMemo(
-    () => Array.from(new Set([...imagens.map((i) => i.imageId), ...(idsExtras ?? [])])),
-    [imagens, idsExtras],
+    // A biblioteca aberta entra junto: fora da leva, a renovação seguinte
+    // tirava do mapa as miniaturas do que não está colocado na cena.
+    () => Array.from(new Set([...imagens.map((i) => i.imageId), ...(idsExtras ?? []), ...(biblioteca ?? []).map((i) => i.id)])),
+    [imagens, idsExtras, biblioteca],
   );
   // Chave estável: o efeito precisa disparar quando o CONJUNTO muda, não
   // quando o array ganha identidade nova por uma releitura idêntica.
@@ -158,11 +165,11 @@ export function useImagensDaCena(params: {
     async function assinar() {
       const r = await lerDaMesa(campaignId, "imagens", idsNecessarios).catch(() => null);
       if (!vivo || !r?.ok || !r.dados) return;
-      // Substitui, não mescla: um id que deixou de ser assinável
-      // (camada escondida, colocação removida) precisa SUMIR do cache,
-      // senão a imagem continuaria desenhada com a URL antiga até ela
-      // vencer.
-      setUrls(r.dados);
+      // Um id que deixou de ser assinável (camada escondida, colocação
+      // removida) precisa SUMIR do cache, senão a imagem continuaria
+      // desenhada. Quem continua assinável mantém o endereço que tinha.
+      const novas = r.dados;
+      setUrls((atual) => manterEnderecos(atual, novas, nascidosRef.current, Date.now()));
     }
 
     // Assinar de novo trocaria o endereço e o navegador baixaria o mapa duas vezes.
@@ -404,7 +411,6 @@ export function useImagensDaCena(params: {
      sozinho quando reconhece o `sha256`; aqui ele vira escolha
      explícita, em vez de depender de a pessoa achar o arquivo
      original no computador. */
-  const [biblioteca, setBiblioteca] = useState<ImagemBiblioteca[] | null>(null);
   const [carregandoBiblioteca, setCarregandoBiblioteca] = useState(false);
 
   /* Participante também lê: a RPC devolve só o que ELE enviou. */
@@ -419,12 +425,8 @@ export function useImagensDaCena(params: {
         : [];
       setBiblioteca(lista);
       // As miniaturas usam o MESMO mapa de URLs assinadas das imagens
-      // da cena: uma imagem colocada e a mesma imagem na biblioteca
-      // são o mesmo asset, e assinar duas vezes seria desperdício.
-      if (lista.length > 0) {
-        const assinadas = await assinarImagensAction(campaignId, lista.map((i) => i.id));
-        if (assinadas.ok && assinadas.dados) setUrls((atual) => ({ ...atual, ...assinadas.dados }));
-      }
+      // da cena: a lista entra em `idsNecessarios` e é assinada (e
+      // renovada) na mesma leva.
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível ler a biblioteca.");
     } finally {

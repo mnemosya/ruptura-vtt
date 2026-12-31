@@ -10,7 +10,7 @@
  *     A leitura passa pelo cliente ADMIN porque o jogador não lê (RLS) a
  *     ficha de quem não controla — e a decisão de produto é que a mesa
  *     toda sabe quem joga quem. Sai SÓ isso: nada de atributos, recursos
- *     ou inventário. O retrato é assinado por `assinarDownloadUrls`, que
+ *     ou inventário. O retrato é assinado por `enderecosFixos`, que
  *     só devolve endereço do que a pessoa já pode ver (migration 0114);
  *     sem endereço, o card cai na sigla.
  *   · sussurro (RPC `enviar_sussurro`, migration 20261213010000).
@@ -19,7 +19,7 @@
  */
 
 import { getAdminSupabaseClient } from "@/lib/supabase/adminClient";
-import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { enderecosFixos } from "@/lib/vtt/imageService";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { listCampaignRoster } from "@/lib/table/storage";
@@ -71,7 +71,7 @@ export async function lerPersonagensDaMesaAction(campaignId: string): Promise<Re
     // PN é do narrador e não tem jogador: fica fora da janela.
     const linhas = ((personagens.data ?? []) as Linha[]).filter((l) => l.tipo !== "pn");
 
-    const assinados = await assinarDownloadUrls(
+    const assinados = await enderecosFixos(
       linhas.map((l) => l.avatar_image_id).filter((id): id is string => !!id),
       usuario.id,
     ).catch(() => new Map<string, string>());

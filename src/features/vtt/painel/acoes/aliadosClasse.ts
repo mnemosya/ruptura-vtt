@@ -2,7 +2,7 @@
 
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { getCurrentUser } from "@/lib/auth/session";
-import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { enderecosFixos } from "@/lib/vtt/imageService";
 import { characterDerivedFormulas, computeDerivedStats, normalizeCharacter, type CharacterRulesPayload } from "@/lib/character";
 import { getCharacterRules } from "@/lib/content";
 import { exigirAcessoPainel, type ResultadoPainel } from "./comum";
@@ -75,7 +75,7 @@ export async function lerAliadosClasseAction(campaignId: string): Promise<Result
     if (ids.length) {
       try {
         const usuario = await getCurrentUser();
-        if (usuario) urls = await assinarDownloadUrls(ids, usuario.id);
+        if (usuario) urls = await enderecosFixos(ids, usuario.id);
       } catch { /* sem avatar, segue com a sigla */ }
     }
     return { ok: true, dados: linhas.map(row => ({ id: row.id, nome: row.name, avatarUrl: row.avatar_image_id ? urls.get(row.avatar_image_id) ?? null : null, ...vitais(row) })) };

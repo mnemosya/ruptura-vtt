@@ -48,7 +48,7 @@ import {
   reordenarCenasAction, restaurarCenaAction, salvarConfigCenaAction,
 } from "../acoes/sceneActions";
 import {
-  assinarImagensAction, cancelarUploadAction, criarImagemCenaAction,
+  enderecosImagensAction, cancelarUploadAction, criarImagemCenaAction,
   finalizarUploadCenaAction, reservarUploadAction,
 } from "@/lib/vtt/imageActions";
 import {
@@ -409,7 +409,7 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
     const faltando = ids.filter((id) => !(id in miniaturas));
     if (faltando.length === 0) return;
     let cancelado = false;
-    void assinarImagensAction(p.campaignId, faltando)
+    void enderecosImagensAction(p.campaignId, faltando)
       .then((r) => {
         if (cancelado || !r.ok || !r.dados) return;
         setMiniaturas((m) => ({ ...m, ...r.dados }));

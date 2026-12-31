@@ -27,7 +27,7 @@ import { FichaHeader } from "./FichaHeader";
 import { MesaDaFicha } from "./MesaDaFicha";
 import { ProvedorDaTroca, type PersonagemDaTroca } from "./console/TrocarPersonagem";
 import { CLASSES } from "@/lib/campaign/fichasDoOrganizador";
-import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { enderecosFixos } from "@/lib/vtt/imageService";
 
 export interface FichaPageContentParams {
   campaignId?: string;
@@ -39,7 +39,7 @@ async function paraTroca(personagens: CharacterRecord[]): Promise<PersonagemDaTr
   const vivos = personagens.filter((c) => !c.archived_at && c.status !== "removed");
   const ids = vivos.map((c) => c.avatar_image_id).filter((id): id is string => !!id);
   const usuario = ids.length ? await getCurrentUser() : null;
-  const urls = usuario ? await assinarDownloadUrls(ids, usuario.id).catch(() => null) : null;
+  const urls = usuario ? await enderecosFixos(ids, usuario.id).catch(() => null) : null;
   return vivos.map((c) => {
     const p = c.payload as { progressao?: { classe_id?: string; ranking?: string }; metadados?: { tipo_personagem?: string } } | null;
     const { classe_id: classe, ranking } = p?.progressao ?? {};

@@ -3,8 +3,8 @@
 /**
  * Bloco de imagem (PRD 3.6): arquivo da campanha pelo pipeline do VTT
  * (WebP, 10 MB, SVG e GIF recusados), legenda opcional, três tamanhos,
- * clique abre grande. A URL é assinada na hora (vence em 5 min); o
- * documento guarda só o id do arquivo.
+ * clique abre grande. O documento guarda só o id do arquivo; a imagem
+ * sai pelo endereço fixo dele.
  */
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
@@ -12,8 +12,9 @@ import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
 import { ImageIcon, ImageUp, Trash2, X } from "lucide-react";
 import { MenuContexto, type MenuContextoEstado } from "../MenuContexto";
 import {
-  assinarImagensAction, cancelarUploadAction, finalizarUploadChatAction, reservarUploadAction,
+  cancelarUploadAction, finalizarUploadChatAction, reservarUploadAction,
 } from "@/lib/vtt/imageActions";
+import { enderecoFixoDaImagem } from "@/lib/vtt/enderecoImagem";
 import { enviarParaUrlAssinada, prepararImagem, validarArquivo } from "@/lib/vtt/imagePreparation";
 import type { TamanhoImagem } from "./extensoes";
 
@@ -40,18 +41,16 @@ export async function enviarImagem(campaignId: string, arquivo: File) {
   }
 }
 
-const cache = new Map<string, { url: string; ate: number }>();
-
-async function urlDe(campaignId: string, assetId: string): Promise<string | null> {
-  const c = cache.get(assetId);
-  if (c && c.ate > Date.now()) return c.url;
-  const r = await assinarImagensAction(campaignId, [assetId]);
-  const url = r.ok ? r.dados?.[assetId] ?? null : null;
-  if (url) cache.set(assetId, { url, ate: Date.now() + 4 * 60 * 1000 });
-  return url;
+/**
+ * Endereço da imagem na campanha. É fixo (`/api/imagens/<id>`): antes
+ * era uma URL assinada de 5 min pedida ao servidor uma a uma, que
+ * quebrava em documento aberto por mais tempo. Continua assíncrona só
+ * para quem chama não mudar.
+ */
+async function urlDe(_campaignId: string, assetId: string): Promise<string | null> {
+  return enderecoFixoDaImagem(assetId);
 }
 
-/** URL assinada de uma imagem da campanha (com cache de 4 min). */
 export const urlDaImagem = urlDe;
 
 const TAMANHOS: { id: TamanhoImagem; nome: string }[] = [
@@ -116,7 +115,7 @@ export function ImagemBloco({ node, updateAttributes, selected, editor, getPos }
       <div className="og-ed-imagem-quadro" style={{ aspectRatio: url ? undefined : ratio }} data-drag-handle>
         {url ? (
           <button type="button" className="og-ed-imagem-abrir" onClick={() => setGrande(true)} aria-label="Abrir a imagem grande">
-            <img src={url} alt={(node.attrs.legenda as string) || ""} draggable={false} onError={() => { cache.delete(assetId!); setFalhou(true); setUrl(null); }} />
+            <img src={url} alt={(node.attrs.legenda as string) || ""} draggable={false} onError={() => { setFalhou(true); setUrl(null); }} />
           </button>
         ) : (
           <span className="og-ed-imagem-vazia">

@@ -26,7 +26,7 @@ import {
   listMyLooseCharacters,
 } from "@/lib/character/storage";
 import type { CharacterRecord } from "@/lib/character";
-import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { enderecosFixos } from "@/lib/vtt/imageService";
 import PersonagensGlobaisClient, { type CampanhaDestino, type PersonagemLinha } from "@/features/personagens/PersonagensGlobaisClient";
 
 export const dynamic = "force-dynamic";
@@ -71,7 +71,7 @@ export default async function PersonagensGlobaisPage() {
     // Retratos assinados em lote — a mesma via do diretório da mesa.
     // Falhar aqui só tira o rosto da linha, nunca a lista.
     const idsAvatar = todos.map(({ c }) => c.avatar_image_id ?? null).filter((id): id is string => !!id);
-    const avatares = await assinarDownloadUrls(idsAvatar, user.id).catch(() => new Map<string, string>());
+    const avatares = await enderecosFixos(idsAvatar, user.id).catch(() => new Map<string, string>());
 
     personagens = todos
       .map(({ c, campaign, role }): PersonagemLinha => {

@@ -13,7 +13,7 @@
 import "server-only";
 import { arquivoDoJogador } from "@/lib/campaign/arquivoActions";
 import { handoutsDaMesa, meusHandouts, pinosDaCena } from "@/lib/campaign/handoutMesaActions";
-import { assinarImagensAction, lerAvatarAssinadoAction, lerImagensCenaAction } from "@/lib/vtt/imageActions";
+import { assinarImagensAction, enderecosImagensAction, lerAvatarAssinadoAction, lerImagensCenaAction } from "@/lib/vtt/imageActions";
 import { lerAnotacoesAction } from "../acoes/annotationActions";
 import { lerMarcadoresAction } from "../acoes/marcadoresActions";
 import { lerDesafiosAction } from "../acoes/desafioActions";
@@ -39,6 +39,8 @@ export const LEITURAS = {
   retratos: (campaignId: string, ids: string[]) => lerRetratosFeedAction(campaignId, ids),
   lanternas: (campaignId: string, ids: string[]) => lerLanternasAction(campaignId, ids),
   imagens: (campaignId: string, ids: string[]) => assinarImagensAction(campaignId, ids),
+  /** Endereço que não vence — para quem guarda e desenha depois (chat). */
+  imagensFixas: (campaignId: string, ids: string[]) => enderecosImagensAction(campaignId, ids),
   avatar: (campaignId: string, characterId: string) => lerAvatarAssinadoAction(campaignId, characterId),
   resumo: (campaignId: string, characterId: string) => lerResumoPersonagemAction(campaignId, characterId),
   arquivo: (campaignId: string) => arquivoDoJogador(campaignId),

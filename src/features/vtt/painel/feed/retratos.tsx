@@ -71,7 +71,7 @@ export function RetratosFeedProvider({
     const novos = imagemIds.filter((id) => !imagensPedidas.current.has(id));
     if (novos.length === 0) return;
     for (const id of novos) imagensPedidas.current.add(id);
-    lerDaMesa(campaignId, "imagens", novos).then((r) => {
+    lerDaMesa(campaignId, "imagensFixas", novos).then((r) => {
       if (!montado.current || !r.ok) return;
       setImagens((atual) => {
         const prox = new Map(atual);

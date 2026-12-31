@@ -37,7 +37,7 @@ import {
   listControlledCharacters,
 } from "@/lib/character/storage";
 import type { CharacterRecord } from "@/lib/character";
-import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { enderecosFixos } from "@/lib/vtt/imageService";
 import type { Campaign } from "@/lib/table";
 import MesasDashboardClient, { type CampaignCardData, type MembroElenco } from "@/features/campanhas/MesasDashboardClient";
 
@@ -155,7 +155,7 @@ export default async function MesasPage() {
     // Falhar aqui só tira o rosto do retrato (fica a reserva de iniciais).
     const idsAvatar = [...brutos.values()].flatMap((lista) => lista.slice(0, RETRATOS_NO_DESTAQUE).map((m) => m.avatarId))
       .filter((id): id is string => !!id);
-    const urls = await assinarDownloadUrls(idsAvatar, user.id).catch(() => new Map<string, string>());
+    const urls = await enderecosFixos(idsAvatar, user.id).catch(() => new Map<string, string>());
     minhasCampanhas = minhasCampanhas.map((c) => ({
       ...c,
       elenco: (brutos.get(c.campaign.id) ?? []).slice(0, RETRATOS_NO_DESTAQUE).map(({ avatarId, ...m }) => ({
