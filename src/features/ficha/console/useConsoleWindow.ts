@@ -18,7 +18,6 @@ import type { PedidoAberturaConsole } from "./ConsoleCloseContext";
 import {
   areaLivreDaMesa,
   geometriaFlutuante,
-  geometriaInicial,
   geometriaMaximizada,
   limitarPosicao,
   redimensionar,
@@ -112,11 +111,9 @@ export function useConsoleWindow(aberto: boolean, opts?: OpcoesConsoleWindow) {
 
   const ajustarAutomaticamente = useCallback(() => {
     const vp = viewport();
-    const alvo = opts?.ancorado
-      ? geometriaFlutuante(vp, areaUtil(vp, true), larguraMaximaEfetiva)
-      : geometriaInicial(vp, alturaMaximaEfetiva, larguraMaximaEfetiva);
+    const alvo = geometriaFlutuante(vp, areaUtil(vp, !!opts?.ancorado), larguraMaximaEfetiva);
     setGeo((atual) => atual && atual.x === alvo.x && atual.y === alvo.y && atual.w === alvo.w && atual.h === alvo.h ? atual : alvo);
-  }, [alturaMaximaEfetiva, larguraMaximaEfetiva, opts?.ancorado]);
+  }, [larguraMaximaEfetiva, opts?.ancorado]);
 
   // Geometria inicial só no cliente (depende da viewport e do painel reais).
   useEffect(() => {

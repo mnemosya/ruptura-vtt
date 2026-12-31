@@ -62,7 +62,7 @@
    O Console tem cromo próprio, com valores já resolvidos (ver o
    comentário em `console.css`): sem isto ele ficaria marinho no meio
    de uma mesa petróleo. */
-[data-tema="forja"] :is(.rc-window-wrap, .rc-cursor-scope, .rc-fichaheader) {
+[data-tema="forja"] :is(.rc-window-wrap, .rc-cursor-scope) {
   --rc-line: #1a3a4b;
   --rc-line-soft: #122a38;
   --rc-surface: rgba(12, 31, 43, 0.96);

@@ -277,6 +277,8 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
 }
 
 /* ── Janela ────────────────────────────────────────────────────── */
+/* Com a ficha aberta, a página de baixo não rola. Minimizada não tem véu, e rola. */
+html:has(.rc-backdrop) { overflow: hidden; }
 .rc-backdrop {
   position: fixed; inset: 0; z-index: 500;
   background: rgba(4, 9, 12, 0.66);
@@ -363,29 +365,6 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
      já foi tentado e desfeito (ver a nota em `.rc-window-wrap`); o que
      muda aqui é só a peça que fica ombro a ombro com o VTT. */
   --rc-trilho-ativo: #00d4ff;  /* = --rv-cy */
-}
-
-/* Os TOKENS valem também para o cabeçalho de /ficha, que é irmão da
-   janela e não descendente dela: sem isto, `var(--rc-text)` ali não
-   resolve e a tinta cai no padrão do navegador. Foi o que aconteceu ao
-   trocar os literais por tokens, e só apareceu porque as cores
-   computadas foram comparadas antes e depois.
-   Só as cores são compartilhadas — o layout continua sendo da janela. */
-.rc-fichaheader {
-  --rc-cy: #00d4ff;
-  --rc-am: #ff8a1f;
-  --rc-line: #1c3645;
-  --rc-line-soft: #162d3a;
-  --rc-surface: rgba(12, 25, 32, 0.96);
-  --rc-panel: rgba(17, 37, 49, 0.72);
-  --rc-text: #b8d8e8;
-  --rc-dim: #7f95b3;
-  --rc-danger: #ff5f74;
-  --rc-ok: #4fae82;
-  --rc-text-forte: #eaf7ff;
-  --rc-teal: #00d4ff;
-  --rc-surface-2: #0c1f2b;
-  --rc-surface-3: #06121c;
 }
 
 .rc-window-wrap {
@@ -2471,55 +2450,6 @@ span.rc-ncond-abrir { cursor: default; }
 }
 .rc-aux-defesa-aviso svg { flex-shrink: 0; margin-top: 1px; color: var(--rc-am, var(--rc-am)); }
 .rc-aux-defesa-aviso strong { color: var(--rc-am); }
-
-/* ── FichaHeader (/ficha) ──────────────────────────────────────────
-   Cabeçalho que envolve o Console por FORA (ver docblock de
-   `FichaHeader.tsx`) — renderiza ACIMA de `.rc-window-wrap`, fora do
-   escopo onde essa classe declara `--cy`/`--rc-*`. Paleta própria,
-   valores literais (nunca foram computados/derivados em TypeScript,
-   só um objeto de constantes — mover pra CSS não perde nada). Migrado
-   na Fase 6 (auditoria pós-fechamento): antes eram os últimos tokens
-   de `_shell/theme.ts` (área de campanha) importados cruzando pra
-   `/ficha`; agora são só desta folha, sem acoplar com nenhuma outra
-   área. */
-/* `position: fixed` + `z-index: 510` (auditoria pós-Fase-6, 2ª rodada):
-   acima de `.rc-backdrop` (500) e `.rc-window-wrap` (501) — sem isso o
-   header ficava atrás do backdrop em QUALQUER rota (direta ou modal),
-   clicável só na aparência (o backdrop é semi-transparente com blur,
-   deixa o texto visível mas intercepta o clique); abaixo de
-   `.rc-aux-backdrop` (520) de propósito — um modal auxiliar do Console
-   (ex.: confirmar remoção de item) deve continuar bloqueando o header
-   enquanto aberto. Fixo ao viewport também resolve o outro problema
-   (fluxo de documento empurrando o header pra baixo quando aberto via
-   `@modal`) com o mesmo código — ver docblock de `FichaHeader.tsx`. */
-.rc-fichaheader {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 510;
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; height: 52px; padding: 0 20px; box-sizing: border-box;
-  background: #061012;
-  border-bottom: 1px solid var(--rc-line);
-  color: var(--rc-text);
-}
-.rc-fichaheader-crumbs { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.rc-fichaheader-voltar { color: #5ec8ff; font-size: 12px; text-decoration: none; white-space: nowrap; }
-.rc-fichaheader-sep { opacity: 0.3; }
-.rc-fichaheader-nome {
-  font-size: 13px; font-weight: 600; white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis; max-width: 220px;
-}
-.rc-fichaheader-badge {
-  display: inline-flex; align-items: center; gap: 4px;
-  font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
-}
-.rc-fichaheader-badge--narrator { background: color-mix(in srgb, var(--rc-am) 20%, #0c1920); border: 1px solid color-mix(in srgb, var(--rc-am) 45%, var(--rc-surface-3)); color: color-mix(in srgb, var(--rc-am) 75%, #fff); }
-.rc-fichaheader-badge--player { background: #112531; border: 1px solid var(--rc-line); color: #5ec8ff; }
-.rc-fichaheader-seletor { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.rc-fichaheader-seletor-rotulo { opacity: 0.6; }
-.rc-fichaheader-select {
-  background: #0c1920; color: inherit;
-  border: 1px solid #333; border-radius: var(--rc-r);
-  padding: 6px 10px; font-size: 13px; max-width: 220px;
-}
 
 /* ── Enquadramento de imagem (`_console/RecorteImagem.tsx`) ─────────
    A prévia é recortada pela MESMA forma de destino — hoje o quadrado
@@ -4974,27 +4904,16 @@ body.rc-livro-por-cima .fj-shell { z-index: 700; }
 /* ════════════════════════ FICHA COMPACTA (celular) ════════════════════════
    Abaixo de 768px de TELA (o Console é portado para o `body`), a janela
    flutuante vira a tela inteira: sem arrastar, redimensionar, minimizar
-   nem maximizar (`useFichaCompacta`, em `_console/`), o cabeçalho de
-   /ficha numa linha, o topo do console com o nome da aba e os chips, e o
+   nem maximizar (`useFichaCompacta`, em `_console/`), o topo do console com o nome da aba e os chips, e o
    trilho de abas numa barra fixa embaixo. Cada aba é uma coluna que rola
    na vertical; nada rola de lado. De 768px para cima nada aqui vale. */
 @media (max-width: 767.98px) {
-  /* ── Cabeçalho de /ficha: voltar + seletor, numa linha de 48px ── */
-  .rc-fichaheader { flex-wrap: nowrap; height: 48px; padding: 0 12px; gap: 10px; }
-  .rc-fichaheader-crumbs { flex: none; }
-  .rc-fichaheader-voltar { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; }
-  .rc-fichaheader-sep, .rc-fichaheader-nome, .rc-fichaheader-badge, .rc-fichaheader-seletor-rotulo { display: none; }
-  .rc-fichaheader-seletor { flex: 1; min-width: 0; justify-content: flex-end; }
-  /* 16px: abaixo disso o iOS dá zoom na página ao focar o campo. */
-  .rc-fichaheader-select { min-width: 0; max-width: 100%; min-height: 36px; font-size: 16px; }
-
-  /* ── A janela ocupa a tela, abaixo do cabeçalho quando ele existe ── */
+  /* ── A janela ocupa a tela ── */
   .rc-window-wrap[data-compacta] {
     left: 0; right: 0; top: 0; bottom: 0; z-index: 505;
     display: flex; flex-direction: column; align-items: stretch;
     animation: none;
   }
-  body:has(.ficha-com-cabecalho) .rc-window-wrap[data-compacta] { top: 48px; }
   .rc-window-wrap[data-compacta] .rc-window {
     flex: 1; min-height: 0; width: 100%;
     border: 0; border-radius: 0; clip-path: none; box-shadow: none; padding: 0;

@@ -300,7 +300,8 @@ export function ConsoleWindow({
     <div className={`rc-cursor-scope ${oxanium.variable}`}>
       <HudCursor enabled={cursorHabilitado} />
 
-      {!minimizada && modal && <div className="rc-backdrop" onMouseDown={(e) => e.preventDefault()} />}
+      {/* Clique fora fecha, como o X. Sem `preventDefault`: o campo em edição perde o foco e grava antes. */}
+      {!minimizada && modal && <div className="rc-backdrop" onClick={() => { if (camada.ehTopo()) fechar(); }} />}
 
       <div
         ref={windowRef}

@@ -26,7 +26,7 @@ interface PageProps {
 export default function InterceptedFichaModal({ searchParams }: PageProps) {
   return (
     <ConsoleModalWrapper>
-      <FichaPageContent searchParams={searchParams} comCabecalho />
+      <FichaPageContent searchParams={searchParams} />
     </ConsoleModalWrapper>
   );
 }

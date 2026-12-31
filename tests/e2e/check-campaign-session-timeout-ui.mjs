@@ -37,16 +37,16 @@ try {
   await page.addScriptTag({ content: bundle.outputFiles.find(f => f.path.endsWith('.js')).text });
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
-  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Continuar');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Continuar por 30 min');
   await page.keyboard.press('Escape');
   assert.ok(await dialog.isVisible(), 'Escape não deve confirmar nem dispensar o prazo');
   await page.keyboard.press('Tab');
-  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Encerrar');
-  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Encerrar agora');
+  await page.getByRole('button', { name: 'Continuar por 30 min', exact: true }).click();
   await page.waitForFunction(() => window.reloads === 1);
   assert.equal((await page.evaluate(() => window.calls))[0].type, 'continue');
   await page.evaluate(() => { window.fail = true; });
-  await page.getByRole('button', { name: 'Encerrar', exact: true }).click();
+  await page.getByRole('button', { name: 'Encerrar agora', exact: true }).click();
   await page.getByRole('alert').waitFor();
   assert.ok(await dialog.isVisible(), 'Erro mantém aviso aberto');
   assert.deepEqual((await page.evaluate(() => window.calls))[1], { type: 'end', args: ['campaign-test', false, 'session-test'] });
@@ -57,7 +57,7 @@ try {
   }
   await page.evaluate(() => { window.fail = false; window.renderDialog(0); });
   await page.getByText('Prazo esgotado. Sincronizando encerramento…').waitFor();
-  assert.ok(await page.getByRole('button', { name: 'Continuar', exact: true }).isDisabled());
+  assert.ok(await page.getByRole('button', { name: 'Continuar por 30 min', exact: true }).isDisabled());
   console.log('OK: modal real, foco, teclado, confirmação, erro, expiração e largura de 320px (ações simuladas).');
 } finally {
   await browser.close();

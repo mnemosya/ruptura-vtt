@@ -878,10 +878,6 @@ function CreateCampaignModal({
           </label>
           {erro && <span role="alert" className="v1-campo-erro v1-desliza-a">{erro}</span>}
           <div className="v1-modal-rodape">
-            <span className="v1-modal-nota">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f5a200" strokeWidth={2.2} aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>
-              Você entra como narrador.
-            </span>
             <button type="button" className="v1-u v1-ghost v1-btn-cancelar" onClick={onClose} disabled={busy}>Cancelar</button>
             <button type="button" className="v1-u v1-criar v1-btn-primario" data-testid="dash-criar-mesa" onClick={handleCreate} disabled={busy || !nomeOk}>
               {/* Rótulos empilhados: com o spinner o botão encolhia e o Cancelar deslizava. */}

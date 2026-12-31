@@ -23,7 +23,6 @@ import { resolveCampaignAccess } from "@/lib/campaign/access";
 import { listCharactersForNarratorCampaign, listControlledCharacters } from "@/lib/character/storage";
 import type { CharacterRecord } from "@/lib/character";
 import { CharacterSheetView } from "@/features/ficha/CharacterSheetView";
-import { FichaHeader } from "./FichaHeader";
 import { MesaDaFicha } from "./MesaDaFicha";
 import { ProvedorDaTroca, type PersonagemDaTroca } from "./console/TrocarPersonagem";
 import { CLASSES } from "@/lib/campaign/fichasDoOrganizador";
@@ -53,43 +52,33 @@ async function paraTroca(personagens: CharacterRecord[]): Promise<PersonagemDaTr
   });
 }
 
-export async function FichaPageContent({ searchParams, comCabecalho = false }: {
+export async function FichaPageContent({ searchParams, comTroca = false }: {
   searchParams: Promise<FichaPageContentParams>;
-  /** Barra com campanha e troca de personagem: só na janela sobre Personagens. */
-  comCabecalho?: boolean;
+  /** Troca de personagem na barra do Console: só em `/ficha` aberta direto. */
+  comTroca?: boolean;
 }) {
   const params = await searchParams;
   const campaignId = params.campaignId ?? null;
   const characterId = params.characterId ?? null;
 
-  let header: React.ReactNode = null;
   let mesa: string | null = null;
   let troca: PersonagemDaTroca[] = [];
   if (campaignId) {
     const access = await resolveCampaignAccess(campaignId);
     if (access.kind === "ok") {
       mesa = campaignId;
-    }
-    if (access.kind === "ok") {
-      let personagens: CharacterRecord[] = [];
-      try {
-        personagens =
-          access.role === "narrator"
-            ? (await listCharactersForNarratorCampaign(campaignId)).filter((c) => !c.archived_at)
-            : await listControlledCharacters(campaignId);
-      } catch {
-        personagens = [];
+      if (comTroca) {
+        let personagens: CharacterRecord[] = [];
+        try {
+          personagens =
+            access.role === "narrator"
+              ? (await listCharactersForNarratorCampaign(campaignId)).filter((c) => !c.archived_at)
+              : await listControlledCharacters(campaignId);
+        } catch {
+          personagens = [];
+        }
+        troca = await paraTroca(personagens);
       }
-      if (!comCabecalho) troca = await paraTroca(personagens);
-      else header = (
-        <FichaHeader
-          campaignId={campaignId}
-          campaignName={access.campaign.name}
-          role={access.role}
-          currentCharacterId={characterId}
-          personagens={personagens}
-        />
-      );
     }
   }
 
@@ -99,8 +88,7 @@ export async function FichaPageContent({ searchParams, comCabecalho = false }: {
   // reserva a faixa do cabeçalho desde o primeiro quadro, em vez de
   // descer quando o portal do cabeçalho monta (`console.css`).
   return (
-    <div className={header ? "ficha-com-cabecalho" : undefined}>
-      {header}
+    <div>
       <MesaDaFicha campaignId={mesa} realtimeAccessToken={tokens?.access_token ?? null}>
         {/* `key`: outro personagem é outra ficha — desmonta a atual, que grava o que faltava. */}
         <ProvedorDaTroca personagens={troca}>

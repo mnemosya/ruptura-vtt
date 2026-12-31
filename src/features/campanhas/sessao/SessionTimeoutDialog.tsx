@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { changeOnlineSession, continueOnlineSession, type OnlineSession } from "@/lib/campaign/onlineSessionActions";
 import styles from "./SessionTimeoutDialog.module.css";
+
+/** Segundos entre o aviso e o encerramento (`confirmation_deadline`, migração 0140). */
+const PRAZO = 600;
 
 export function SessionTimeoutDialog({ campaignId, session, clockOffset, syncError, reload }: {
   campaignId: string; session: OnlineSession; clockOffset: number;
@@ -49,27 +52,24 @@ export function SessionTimeoutDialog({ campaignId, session, clockOffset, syncErr
     }
   }
 
-  return <dialog ref={ref} className={styles.dialog} aria-labelledby={titleId} aria-describedby={descriptionId}
+  const parado = busy || remaining === 0;
+  // Faixa de ponta a ponta, com a mesa à vista em cima e embaixo. O `<dialog>`
+  // nativo a põe por cima de qualquer janela aberta.
+  return <dialog ref={ref} className={styles.faixa} aria-labelledby={titleId} aria-describedby={descriptionId}
+    style={{ "--parte": Math.min(1, remaining / PRAZO) } as CSSProperties}
     onCancel={event => event.preventDefault()} onKeyDown={event => event.stopPropagation()}>
-    <header className={styles.header}>
-      <span className={styles.label}>SESSÃO ONLINE</span>
-      <span className={styles.code} aria-hidden="true">SYS.TIMEOUT // 30M</span>
-    </header>
-    <div className={styles.body}>
-      <h2 id={titleId}>Manter a sessão aberta?</h2>
-      <p id={descriptionId} className={styles.description}>Nenhum jogador está conectado há 30 minutos. Você pode continuar sozinho ou encerrar a sessão. O histórico será preservado.</p>
-      <div className={styles.status}>
-        <span className={styles.statusLabel}>ENCERRAMENTO AUTOMÁTICO</span>
-        <p className={styles.countdown} role="timer" aria-live="off">
-          {remaining > 0 ? `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` : "Prazo esgotado. Sincronizando encerramento…"}
-        </p>
+    <i className={styles.fio} aria-hidden="true" />
+    <div className={styles.dentro}>
+      <b className={styles.numero} role="timer" aria-live="off">{`${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`}</b>
+      <div className={styles.texto}>
+        <h2 id={titleId}>A sessão vai encerrar</h2>
+        <p id={descriptionId}>{remaining > 0 ? "Nenhum jogador está conectado há 30 minutos." : "Prazo esgotado. Sincronizando encerramento…"}</p>
+        {(error || syncError) && <p className={styles.erro} role="alert">{error || syncError}</p>}
       </div>
-      <p className={styles.hint}>Continuar inicia um novo prazo de 30 minutos. Se um jogador voltar, este aviso será cancelado.</p>
-      {(error || syncError) && <p className={styles.error} role="alert">{error || syncError}</p>}
-    </div>
-    <div className={styles.actions}>
-      <button autoFocus disabled={busy || remaining === 0} onClick={() => void respond(true)}>Continuar</button>
-      <button className={styles.danger} disabled={busy || remaining === 0} onClick={() => void respond(false)}>Encerrar</button>
+      <div className={styles.acoes}>
+        <button type="button" className="botao botao--solid" disabled={parado} onClick={() => void respond(true)}>Continuar por 30 min</button>
+        <button type="button" className="botao botao--neutro botao--ghost" disabled={parado} onClick={() => void respond(false)}>Encerrar agora</button>
+      </div>
     </div>
   </dialog>;
 }

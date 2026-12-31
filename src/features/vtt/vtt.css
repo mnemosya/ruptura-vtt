@@ -4174,7 +4174,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 /* A caixa e as linhas são as dos cartões (`combate/Cartao.tsx`). */
 .rv-menu-mesa { position: fixed; z-index: 95; }
 .rv-session { padding: 2px 0 14px; }
-.rv-session-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rv-session-line { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
 .rv-session-status { display: flex; align-items: center; gap: 7px; font-family: var(--rv-display), sans-serif; font-size: 13px; font-weight: 600; letter-spacing: .06em; color: var(--txt-dim); }
 .rv-session-status[data-online="true"] { color: #77cdb5; }
 .rv-session-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }

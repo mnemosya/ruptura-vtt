@@ -1030,6 +1030,8 @@
 /* Por cima da mesa inteira. Abaixo do Console (500+) e da janela de
    recorte do avatar (521); os Códex (486) e o mapa grande (1000) por cima. */
 .fj-janela { position: fixed; inset: 0; z-index: 480; }
+/* A página de baixo (Personagens) não rola, nem mostra barra, com a Forja aberta. */
+html:has(.fj-janela) { overflow: hidden; }
 .fj-janela__carregando { display: grid; height: 100%; place-items: center; background: var(--fj-abismo); }
 .fj-janela__carregando p { font: 400 12px var(--fj-mono); text-transform: uppercase; letter-spacing: 0.2em; color: var(--fj-cy); }
 .fj-janela__carregando p[role="alert"] { color: var(--fj-perigo); text-transform: none; letter-spacing: 0; font: var(--fj-corpo-peso) 15px var(--fj-corpo); }

@@ -7,9 +7,8 @@
  * autorizado inteiramente pela RLS de `characters` (ver
  * src/lib/character/storage.ts `getCharacterForCampaign`).
  *
- * A ficha ocupa a página inteira, sem barra no topo: campanha e troca
- * de personagem saíram daqui; a troca vive na barra do Console
- * (`TrocarPersonagem`), e a barra antiga só na janela sobre Personagens.
+ * A ficha ocupa a página inteira, sem barra no topo: a troca de
+ * personagem vive na barra do Console (`TrocarPersonagem`).
  *
  * O conteúdo em si vive em `FichaPageContent.tsx` — reusado também
  * pela rota interceptada em `app/mesas/@modal/(...)ficha/page.tsx`
@@ -38,7 +37,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 export default function FichaPage({ searchParams }: PageProps) {
   return (
     <FichaEmPagina>
-      <FichaPageContent searchParams={searchParams} />
+      <FichaPageContent searchParams={searchParams} comTroca />
     </FichaEmPagina>
   );
 }
