@@ -185,15 +185,14 @@ export async function setCampaignArchived(campaignId: string, arquivada: boolean
 }
 
 /**
- * Exclui a campanha de vez. Só o dono (RLS `campaigns_owner_delete`).
- * Cenas, registros e participações caem em cascata; os personagens ficam
- * sem campanha, na conta de quem os criou.
+ * Exclui a campanha de vez (RPC `excluir_campanha`, só o dono; o nome é
+ * conferido lá também). Cenas, registros e participações caem em
+ * cascata; os personagens ficam sem campanha, na conta de quem os criou.
  */
-export async function deleteCampaign(campaignId: string): Promise<void> {
+export async function deleteCampaign(campaignId: string, nomeConfirmacao: string): Promise<void> {
   const client = await getScopedTableClient();
-  const { data, error } = await client.from(CAMPAIGNS_TABLE).delete().eq("id", campaignId).select("id");
+  const { error } = await client.rpc("excluir_campanha", { p_campaign_id: campaignId, p_nome_confirmacao: nomeConfirmacao });
   if (error) throw new TableStorageError(`Falha ao excluir a mesa "${campaignId}": ${error.message}`, error);
-  if (!data?.length) throw new TableStorageError(`A mesa "${campaignId}" não foi excluída.`);
 }
 
 /** Passa a narração a outro participante ativo (RPC `passar_narracao_da_campanha`). */

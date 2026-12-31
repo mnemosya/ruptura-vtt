@@ -132,7 +132,7 @@ export async function excluirCampanhaAction(campaignId: string, nomeDigitado: st
   if (v.erro) return { ok: false, erro: v.erro };
   if (nomeDigitado.trim() !== v.acesso!.campaign.name.trim()) return { ok: false, erro: "O nome digitado não é o da campanha." };
   try {
-    await deleteCampaign(campaignId);
+    await deleteCampaign(campaignId, nomeDigitado);
     return { ok: true };
   } catch {
     return { ok: false, erro: "Não foi possível excluir a campanha." };
